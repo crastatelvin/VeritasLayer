@@ -15,15 +15,15 @@
 | Design status | Approved — [`docs/DESIGN.md`](./DESIGN.md) v2.0 |
 | Plan status | Active — [`docs/IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) v2.0 |
 | Current milestone | **M0 — Foundations** (not started) |
-| Next task | **M0.3 — API skeleton** |
+| Next task | **M0.4 — Test harness** |
 | In progress | none |
 | Blockers | none |
 | LLM keys | none set; zero-key mode is the default and required for all tests |
 | Docker | absent; do not introduce a Docker requirement into dev/test |
 
-**What is done:** complete v2 design + plan + continuity docs; M0.1 uv workspace (`apps/api`, `packages/verifier`, `packages/sdk-python`, `Makefile`, `.env.example`); M0.2 local Postgres helper (`scripts/pg.sh`, cluster at `.pgdata` on `127.0.0.1:55432`) and idempotent migration runner (`db/migrate.py`, `0001_identity.sql`). Legacy v1 code is still present until M0.9 removes it.
+**What is done:** complete v2 design + plan + continuity docs; M0.1 uv workspace (`apps/api`, `packages/verifier`, `packages/sdk-python`, `Makefile`, `.env.example`); M0.2 local Postgres helper (`scripts/pg.sh`, cluster at `.pgdata` on `127.0.0.1:55432`) and idempotent migration runner (`db/migrate.py`, `0001_identity.sql`); M0.3 API skeleton (`veritas_api`: typed settings with production validation, JSON logging, RFC 9457 errors, request-ID/security-header middleware, `/healthz`, `/readyz`, `/metrics`, `/v1/version`). Legacy v1 code is still present until M0.9 removes it.
 
-**What is next (in order):** M0.3 → M0.4 → M0.7 → M0.5 → M0.6 → M0.8 → M0.9, then tag `milestone-M0` and start M1.1. Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
+**What is next (in order):** M0.4 → M0.7 → M0.5 → M0.6 → M0.8 → M0.9, then tag `milestone-M0` and start M1.1. Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
 
 ---
 
@@ -43,6 +43,14 @@
 ---
 
 ## 3. Session log (newest first)
+
+### 2026-12-21 — M0.3 API skeleton
+
+- **Done:** M0.3 — `veritas_api` app factory + `settings.py` (all `VERITAS_*` fields, production validation refusing insecure defaults), `log.py` (JSON formatter + request-ID contextvar + scrub), `errors.py` (VeritasError hierarchy + RFC 9457 `problem+json` handlers), `middleware.py` (pure-ASGI RequestContext with request ID/access log/metrics and SecurityHeaders), `metrics.py` (Prometheus registry), `routes/health.py` (`/healthz`, `/readyz` with DB+migrations probe, `/metrics`, `/v1/version`), CORS from config.
+- **Verified:** `make check` green (27 tests: health/readyz/version/metrics, CORS, security headers, request-ID propagation, problem+json for 404/405/409/422/429/500, production settings validation, JSON logging); uvicorn smoke on `:8000` returned 200 healthz, readyz `{"status":"ready","checks":{"database":"ok","migrations":"ok"}}` against local Postgres.
+- **Next task:** M0.4 — test harness (Postgres fixture on `veritas_test`, Hypothesis profile, coverage config, `make test/lint/check` refinements).
+- **Decisions:** unhandled exceptions are caught by `RequestContextMiddleware` (outside FastAPI's ExceptionMiddleware but inside SecurityHeaders) so 500 responses still carry `request_id` and security headers; middleware order is SecurityHeaders → RequestContext → CORS → router. `/metrics` is open in dev; access protection lands in M4.7.
+- **Working tree:** clean on `master` after commit.
 
 ### 2026-12-21 — M0.2 local Postgres + migration runner
 
