@@ -106,16 +106,19 @@ async def checkpoint_stream(
             return None
         to_seq: int = head["seq"]
 
+        # The Merkle root is a cumulative tree head over every event up to to_seq
+        # (RFC 6962 style), so inclusion and consistency proofs are standard; from_seq
+        # only marks which events are new since the previous checkpoint. See ADR 0017.
         rows = await fetchall(
             conn,
             """
             SELECT seq, event_hash FROM ledger_events
-            WHERE org_id = %s AND stream_id = %s AND seq > %s AND seq <= %s
+            WHERE org_id = %s AND stream_id = %s AND seq <= %s
             ORDER BY seq
             """,
-            (org_id, stream_id, from_seq, to_seq),
+            (org_id, stream_id, to_seq),
         )
-        if [row["seq"] for row in rows] != list(range(from_seq + 1, to_seq + 1)):
+        if [row["seq"] for row in rows] != list(range(1, to_seq + 1)):
             raise LedgerIntegrityError("ledger stream has a sequence gap; refusing to checkpoint")
         event_hashes = [row["event_hash"] for row in rows]
         root = merkle_root(event_hashes)
@@ -134,7 +137,7 @@ async def checkpoint_stream(
                 "stream_id": stream_id,
                 "from_seq": from_seq,
                 "to_seq": to_seq,
-                "event_count": len(event_hashes),
+                "event_count": to_seq - from_seq,
                 "merkle_root": format_hash(root),
                 "head_event_hash": format_hash(event_hashes[-1]),
                 "prev_checkpoint_hash": format_hash(prev_checkpoint_hash),
@@ -182,7 +185,7 @@ async def checkpoint_stream(
                 stream_id,
                 to_seq,
                 from_seq,
-                len(event_hashes),
+                to_seq - from_seq,
                 root,
                 event_hashes[-1],
                 prev_checkpoint_hash,

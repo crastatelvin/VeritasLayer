@@ -67,7 +67,7 @@
   - *Verify:* batch atomic; replay returns same receipts; concurrent same-stream writes have no gaps/dupes; cross-tenant 404; wrong-body replay 409.
 - [x] **M1.7 Jobs + worker + checkpoints** — `jobs` table, leases/heartbeat, `FOR UPDATE SKIP LOCKED`, backoff/dead-letter, scheduler leader, `vl-worker`; checkpoint every 60 s or 1,000 events, Merkle root + signature + checkpoint chain + object store
   - *Verify:* contiguous checkpoint chain; idempotent rerun; lag metric; checkpoint verifies with public key.
-- [ ] **M1.8 Ledger + decision query API** — streams, events, event detail, checkpoints, keys/trust anchors, inclusion + consistency proofs, decisions list/detail/trace; keyset pagination + filters
+- [x] **M1.8 Ledger + decision query API** — streams, events, event detail, checkpoints, keys/trust anchors, inclusion + consistency proofs, decisions list/detail/trace; keyset pagination + filters
   - *Verify:* proofs verify with verifier library; pagination stable under inserts; RLS enforced.
 - [ ] **M1.9 `veritas-verify` CLI + library** — full + proof bundle modes, trust-anchor pinning, payload hash checks, tombstone handling, anchors hook, human + JSON output, exit codes; golden valid/invalid bundles
   - *Verify:* offline verify from CLI; `--trust` mismatch fails; tamper suite detects all cases; unpinned without flag exits non-zero.

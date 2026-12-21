@@ -6,9 +6,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import __version__
+from .decisions.routes import router as decisions_router
 from .errors import register_error_handlers
 from .identity.routes import router as identity_router
 from .ingest.routes import router as ingest_router
+from .ledger.routes import router as ledger_router
 from .log import configure_logging
 from .metrics import BUILD_INFO
 from .middleware import (
@@ -46,6 +48,8 @@ def create_app(
     app.include_router(health_router)
     app.include_router(identity_router)
     app.include_router(ingest_router)
+    app.include_router(ledger_router)
+    app.include_router(decisions_router)
 
     if resolved.cors_origin_list:
         app.add_middleware(

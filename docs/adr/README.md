@@ -22,6 +22,7 @@ This directory records decisions that are expensive to reverse. For v2.0 the acc
 | 0014 | **Jobs via Postgres `jobs` table + leases + LISTEN/NOTIFY wake-up; SSE cursor reads from DB** | Accepted | Durable, no broker, notifications never carry state; reconnect replay is lossless | Notification loss is harmless; long-running workflows use job state, not in-memory timers |
 | 0015 | **Open-core Apache-2.0 (SDKs, verifier, CE core) + commercial cloud/enterprise features** | Accepted | Trust requires open verifier and SDK; monetization via scale, governance packs, enterprise controls, support | README license corrected to Apache-2.0; enterprise feature gating must not cripple core ledger/verification |
 | 0016 | **Repository-local continuity protocol (`AGENTS.md`, `HANDOFF.md`, `TRACKER.md`, `CONVENTIONS.md`) for provider-neutral execution** | Accepted | Work must survive switching coding providers/agents and sessions; no chat-history dependency | Every session updates handoff + tracker; continuity check script added in P1 |
+| 0017 | [**Checkpoint Merkle tree heads are cumulative stream prefixes**](./0017-checkpoint-tree-heads.md) (RFC 6962 tree over `1..to_seq`) | Accepted | Range-only roots cannot support the RFC 9162 consistency proofs the design promises; cumulative heads are the transparency-log standard | Proofs use `index = seq - 1`, `tree_size = to_seq`; `from_seq`/`event_count` stay range metadata; frontier optimization deferred to measured scale |
 
 ---
 

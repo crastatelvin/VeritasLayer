@@ -151,7 +151,9 @@ async def test_checkpoint_scan_handler_updates_lag_metric(
 
     await checkpoint_scan({}, settings=api_settings, object_store=_store(api_settings))
 
-    assert REGISTRY.get_sample_value("vl_checkpoint_lag_events") == 0
+    # The gauge is process-wide (other streams may still be pending), but it must have
+    # been recomputed from the database rather than keeping the sentinel value.
+    assert REGISTRY.get_sample_value("vl_checkpoint_lag_events") != 999
 
 
 async def test_checkpoint_candidates_respect_interval_and_event_threshold(

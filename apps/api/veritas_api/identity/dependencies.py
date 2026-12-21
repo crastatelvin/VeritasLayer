@@ -138,6 +138,28 @@ async def require_api_key_read(principal: PrincipalDep) -> Principal:
     return principal
 
 
+def scoped_project_id(principal: Principal, requested: uuid.UUID | None) -> uuid.UUID | None:
+    """Force a project-bound API key's project; reject conflicting requests."""
+    if principal.project_id is None:
+        return requested
+    if requested is not None and requested != principal.project_id:
+        from ..errors import ValidationFailed
+
+        raise ValidationFailed("this API key is bound to a different project")
+    return principal.project_id
+
+
+async def require_read(principal: PrincipalDep) -> Principal:
+    """Any authenticated console member, or an API key with the ``read`` scope.
+
+    The full role matrix lands in M4.1; until then all org roles can read and
+    API keys are limited by their scopes.
+    """
+    if principal.kind == "api_key" and not has_scope(principal, "read"):
+        raise Forbidden("API key lacks the 'read' scope")
+    return principal
+
+
 async def require_api_key_manage(principal: PrincipalDep) -> Principal:
     _require_key_manage(principal)
     return principal
@@ -145,3 +167,4 @@ async def require_api_key_manage(principal: PrincipalDep) -> Principal:
 
 ApiKeyReadDep = Annotated[Principal, Depends(require_api_key_read)]
 ApiKeyManageDep = Annotated[Principal, Depends(require_api_key_manage)]
+ReadDep = Annotated[Principal, Depends(require_read)]
