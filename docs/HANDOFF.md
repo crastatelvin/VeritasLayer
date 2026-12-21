@@ -11,7 +11,7 @@
 | Date | 2026-12-21 |
 | Branch | `master` (tracks `origin/master`) |
 | Remote | `https://github.com/crastatelvin/VeritasLayer.git` |
-| Last verified commit | `HEAD` of the docs/continuity commit that added this file (run `git log -1 --format='%H %s'`) |
+| Last verified baseline commit | `94bc90dff8be04ee8a9cdf4658a73bdd5c9f971b` — `docs: add v2 design, implementation plan, tracker and continuity protocol` (docs plan + continuity baseline; this handoff was refreshed in the docs-only commit immediately after) |
 | Design status | Approved — [`docs/DESIGN.md`](./DESIGN.md) v2.0 |
 | Plan status | Active — [`docs/IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) v2.0 |
 | Current milestone | **M0 — Foundations** (not started) |
@@ -43,6 +43,13 @@
 ---
 
 ## 3. Session log (newest first)
+
+### 2026-12-21 — Baseline docs committed and pushed (`94bc90d`)
+
+- **Done:** committed and pushed D0.1–D0.8 on `master` (`94bc90d`): `docs/DESIGN.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/TRACKER.md`, `docs/CONVENTIONS.md`, `docs/HANDOFF.md`, `docs/adr/README.md`, `AGENTS.md`, `LICENSE`, README v2 banner and license correction.
+- **Verified:** `git push -u origin master` succeeded (`1596d6a..94bc90d`); relative-link check, fenced-code balance and Markdown table checks passed locally; no code/tests exist yet.
+- **Next task:** M0.1 — monorepo workspace. First action: create root `pyproject.toml` (uv workspace with `apps/api`, `packages/verifier`, `packages/sdk-python`), `Makefile`, `.env.example`, and update `.gitignore` for `.pgdata/`, `.data/`, `.veritas/`.
+- **Working tree:** clean on `master` after this docs-only handoff refresh.
 
 ### 2026-12-21 — Planning complete, implementation not started
 
