@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     test_database_url: str = "postgresql://127.0.0.1:55432/veritas_test"
     db_pool_min: int = 1
     db_pool_max: int = 10
+    db_role: str = ""
 
     # --- Storage and keys ---
     data_dir: str = ".data"

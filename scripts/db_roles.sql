@@ -28,6 +28,11 @@ BEGIN
 END;
 $$;
 
+-- The schema-owner role may bypass RLS so the SECURITY DEFINER authentication
+-- lookups (0003_auth.sql) can read identity rows before a tenant context exists.
+-- The runtime role veritas_app never bypasses RLS.
+ALTER ROLE veritas_migrator BYPASSRLS;
+
 -- Let the current operator switch into the roles (SET ROLE) for migrations and tests.
 DO $$
 BEGIN
@@ -64,3 +69,11 @@ TO veritas_app;
 
 -- Identity sequence for ledger_events.global_seq.
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO veritas_app;
+
+-- Login rate limiting (fixed windows, hashed keys; no tenant data).
+GRANT SELECT, INSERT, UPDATE, DELETE ON rate_limits TO veritas_app;
+
+-- Narrow cross-tenant lookups used before a tenant context exists (0003_auth.sql).
+GRANT EXECUTE ON FUNCTION vl_auth_memberships(uuid) TO veritas_app;
+GRANT EXECUTE ON FUNCTION vl_auth_session(text) TO veritas_app;
+GRANT EXECUTE ON FUNCTION vl_auth_api_key(text) TO veritas_app;

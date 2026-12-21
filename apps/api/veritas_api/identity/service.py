@@ -1,0 +1,457 @@
+"""Authentication and API-key persistence.
+
+All SQL lives here (CONVENTIONS §2). Tenant-scoped statements rely on the
+connection's ``app.org_id`` (forced RLS); authentication lookups go through the
+narrow SECURITY DEFINER functions in ``0003_auth.sql`` because they happen
+before a tenant context exists.
+"""
+
+from __future__ import annotations
+
+import re
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+
+import psycopg
+
+from ..db import DbConnection, DbRow, set_org
+from ..errors import Conflict, Forbidden, NotFound, RateLimited, Unauthenticated
+from ..settings import Settings
+from .passwords import hash_password, verify_password
+from .schemas import (
+    ApiKeyCreateRequest,
+    AuthContext,
+    LoginRequest,
+    OrgSummary,
+    RegisterRequest,
+    UserSummary,
+)
+from .tokens import api_key_hash, generate_api_key, new_csrf_token, new_session_token, sha256_hex
+
+
+@dataclass(frozen=True)
+class AuthResult:
+    """A freshly authenticated session with the raw cookie tokens (never stored)."""
+
+    user_id: uuid.UUID
+    email: str
+    name: str
+    org_id: uuid.UUID
+    org_name: str
+    org_slug: str
+    role: str
+    session_token: str
+    csrf_token: str
+    expires_at: datetime
+
+
+@dataclass(frozen=True)
+class SessionAuth:
+    session_id: uuid.UUID
+    user_id: uuid.UUID
+    email: str
+    name: str
+    org_id: uuid.UUID
+    org_name: str
+    org_slug: str
+    role: str
+    csrf_hash: str
+    expires_at: datetime
+
+
+@dataclass(frozen=True)
+class ApiKeyAuth:
+    key_id: uuid.UUID
+    org_id: uuid.UUID
+    org_name: str
+    org_slug: str
+    project_id: uuid.UUID | None
+    scopes: frozenset[str]
+
+
+async def _fetchone(
+    conn: DbConnection, query: str, params: tuple[object, ...] = ()
+) -> DbRow | None:
+    async with conn.cursor() as cur:
+        await cur.execute(query, params)
+        return await cur.fetchone()
+
+
+async def _fetchall(conn: DbConnection, query: str, params: tuple[object, ...] = ()) -> list[DbRow]:
+    async with conn.cursor() as cur:
+        await cur.execute(query, params)
+        return list(await cur.fetchall())
+
+
+async def _execute(conn: DbConnection, query: str, params: tuple[object, ...] = ()) -> int:
+    async with conn.cursor() as cur:
+        await cur.execute(query, params)
+        return cur.rowcount
+
+
+def _slugify(value: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")[:40].strip("-")
+    return slug or "org"
+
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+async def _create_session(
+    conn: DbConnection,
+    settings: Settings,
+    *,
+    user_id: uuid.UUID,
+    org_id: uuid.UUID,
+    ip: str | None,
+    user_agent: str | None,
+) -> tuple[str, str, datetime]:
+    token = new_session_token()
+    csrf = new_csrf_token()
+    expires_at = _utcnow() + timedelta(days=settings.session_absolute_days)
+    await _execute(
+        conn,
+        """
+        INSERT INTO sessions (user_id, org_id, token_hash, csrf_hash, expires_at, ip, user_agent)
+        VALUES (%s, %s, %s, %s, %s, %s::inet, %s)
+        """,
+        (user_id, org_id, sha256_hex(token), sha256_hex(csrf), expires_at, ip, user_agent),
+    )
+    return token, csrf, expires_at
+
+
+async def register_user(
+    conn: DbConnection,
+    settings: Settings,
+    payload: RegisterRequest,
+    *,
+    org_id: uuid.UUID,
+    ip: str | None,
+    user_agent: str | None,
+) -> AuthResult:
+    """Create user, org, owner membership, default project/environment and a session."""
+    user_id = uuid.uuid4()
+    slug = f"{_slugify(payload.org_name)}-{uuid.uuid4().hex[:6]}"
+    try:
+        await _execute(
+            conn,
+            "INSERT INTO orgs (id, name, slug) VALUES (%s, %s, %s)",
+            (org_id, payload.org_name.strip(), slug),
+        )
+        await _execute(
+            conn,
+            "INSERT INTO users (id, email, password_hash, name) VALUES (%s, %s, %s, %s)",
+            (user_id, payload.email, hash_password(payload.password), payload.name.strip()),
+        )
+        await _execute(
+            conn,
+            "INSERT INTO org_memberships (org_id, user_id, role) VALUES (%s, %s, 'owner')",
+            (org_id, user_id),
+        )
+        project_id = uuid.uuid4()
+        await _execute(
+            conn,
+            "INSERT INTO projects (id, org_id, name, slug) VALUES (%s, %s, 'Default', 'default')",
+            (project_id, org_id),
+        )
+        await _execute(
+            conn,
+            """
+            INSERT INTO environments (project_id, org_id, name, is_production)
+            VALUES (%s, %s, 'production', true)
+            """,
+            (project_id, org_id),
+        )
+        token, csrf, expires_at = await _create_session(
+            conn, settings, user_id=user_id, org_id=org_id, ip=ip, user_agent=user_agent
+        )
+    except psycopg.errors.UniqueViolation as exc:
+        raise Conflict("email or organization is already registered") from exc
+
+    return AuthResult(
+        user_id=user_id,
+        email=payload.email,
+        name=payload.name.strip(),
+        org_id=org_id,
+        org_name=payload.org_name.strip(),
+        org_slug=slug,
+        role="owner",
+        session_token=token,
+        csrf_token=csrf,
+        expires_at=expires_at,
+    )
+
+
+async def login_user(
+    conn: DbConnection,
+    settings: Settings,
+    payload: LoginRequest,
+    *,
+    ip: str | None,
+    user_agent: str | None,
+) -> AuthResult:
+    user = await _fetchone(
+        conn,
+        "SELECT id, email, name, password_hash, status FROM users WHERE email = %s",
+        (payload.email,),
+    )
+    if user is None or not verify_password(payload.password, user["password_hash"]):
+        raise Unauthenticated("invalid email or password")
+    if user["status"] != "active":
+        raise Unauthenticated("invalid email or password")
+
+    memberships = await _fetchall(
+        conn, "SELECT org_id, role, org_name FROM vl_auth_memberships(%s)", (user["id"],)
+    )
+    if not memberships:
+        raise Unauthenticated("invalid email or password")
+    if payload.org_id is not None:
+        matching = [row for row in memberships if row["org_id"] == payload.org_id]
+        if not matching:
+            raise Forbidden("not a member of that organization")
+        membership = matching[0]
+    else:
+        membership = memberships[0]
+
+    org_id: uuid.UUID = membership["org_id"]
+    await set_org(conn, org_id)
+    org = await _fetchone(conn, "SELECT slug FROM orgs WHERE id = %s", (org_id,))
+    if org is None:  # pragma: no cover - RLS guarantees the membership org exists
+        raise Unauthenticated("invalid email or password")
+    token, csrf, expires_at = await _create_session(
+        conn, settings, user_id=user["id"], org_id=org_id, ip=ip, user_agent=user_agent
+    )
+    return AuthResult(
+        user_id=user["id"],
+        email=user["email"],
+        name=user["name"],
+        org_id=org_id,
+        org_name=membership["org_name"],
+        org_slug=org["slug"],
+        role=membership["role"],
+        session_token=token,
+        csrf_token=csrf,
+        expires_at=expires_at,
+    )
+
+
+async def resolve_session(conn: DbConnection, settings: Settings, token: str) -> SessionAuth | None:
+    row = await _fetchone(conn, "SELECT * FROM vl_auth_session(%s)", (sha256_hex(token),))
+    if row is None or row["revoked_at"] is not None:
+        return None
+    now = _utcnow()
+    idle_expired = now - row["last_used_at"] > timedelta(hours=settings.session_idle_hours)
+    if idle_expired or row["expires_at"] <= now:
+        await set_org(conn, row["org_id"])
+        await _execute(
+            conn,
+            "UPDATE sessions SET revoked_at = now() WHERE id = %s AND revoked_at IS NULL",
+            (row["session_id"],),
+        )
+        # Commit: the caller raises 401 after this, which would otherwise roll back
+        # the revocation and leave an expired session reusable.
+        await conn.commit()
+        return None
+
+    await set_org(conn, row["org_id"])
+    user = await _fetchone(
+        conn, "SELECT email, name, status FROM users WHERE id = %s", (row["user_id"],)
+    )
+    if user is None or user["status"] != "active":
+        return None
+    org = await _fetchone(conn, "SELECT name, slug FROM orgs WHERE id = %s", (row["org_id"],))
+    membership = await _fetchone(
+        conn,
+        "SELECT role FROM org_memberships WHERE org_id = %s AND user_id = %s",
+        (row["org_id"], row["user_id"]),
+    )
+    if org is None or membership is None:  # pragma: no cover - RLS-guaranteed consistency
+        return None
+    await _execute(
+        conn, "UPDATE sessions SET last_used_at = now() WHERE id = %s", (row["session_id"],)
+    )
+    return SessionAuth(
+        session_id=row["session_id"],
+        user_id=row["user_id"],
+        email=user["email"],
+        name=user["name"],
+        org_id=row["org_id"],
+        org_name=org["name"],
+        org_slug=org["slug"],
+        role=membership["role"],
+        csrf_hash=row["csrf_hash"],
+        expires_at=row["expires_at"],
+    )
+
+
+async def revoke_session(conn: DbConnection, session_id: uuid.UUID) -> None:
+    await _execute(
+        conn,
+        "UPDATE sessions SET revoked_at = now() WHERE id = %s AND revoked_at IS NULL",
+        (session_id,),
+    )
+
+
+async def resolve_api_key(
+    conn: DbConnection, settings: Settings, raw_key: str
+) -> ApiKeyAuth | None:
+    key_hash = api_key_hash(settings.api_key_pepper, raw_key)
+    row = await _fetchone(conn, "SELECT * FROM vl_auth_api_key(%s)", (key_hash,))
+    if row is None or row["revoked_at"] is not None:
+        return None
+    now = _utcnow()
+    if row["expires_at"] is not None and row["expires_at"] <= now:
+        return None
+    await set_org(conn, row["org_id"])
+    org = await _fetchone(conn, "SELECT name, slug FROM orgs WHERE id = %s", (row["org_id"],))
+    if org is None:  # pragma: no cover - FK guarantees the org exists
+        return None
+    await _execute(conn, "UPDATE api_keys SET last_used_at = now() WHERE id = %s", (row["key_id"],))
+    return ApiKeyAuth(
+        key_id=row["key_id"],
+        org_id=row["org_id"],
+        org_name=org["name"],
+        org_slug=org["slug"],
+        project_id=row["project_id"],
+        scopes=frozenset(row["scopes"]),
+    )
+
+
+# --- Login rate limiting -----------------------------------------------------
+
+
+def _window_start(now: datetime, window_seconds: int) -> datetime:
+    epoch = int(now.timestamp())
+    return datetime.fromtimestamp(epoch - epoch % window_seconds, tz=UTC)
+
+
+async def enforce_login_rate_limit(
+    conn: DbConnection, settings: Settings, *, ip: str | None, email: str
+) -> None:
+    """Fixed-window limit per IP and per account hash; commits the counters first.
+
+    The counters are committed before a possible rejection so that failed
+    attempts always count (a rolled-back increment would defeat the limit).
+    """
+    limit = settings.rate_limit_login_per_min
+    window_seconds = 60
+    window = _window_start(_utcnow(), window_seconds)
+    keys = [
+        f"login:ip:{sha256_hex(ip or 'unknown')}",
+        f"login:acct:{sha256_hex(email)}",
+    ]
+    counts: list[int] = []
+    for key in keys:
+        row = await _fetchone(
+            conn,
+            """
+            INSERT INTO rate_limits (key, window_start, count) VALUES (%s, %s, 1)
+            ON CONFLICT (key, window_start) DO UPDATE SET count = rate_limits.count + 1
+            RETURNING count
+            """,
+            (key, window),
+        )
+        counts.append(int(row["count"]) if row else 0)
+    await _execute(conn, "DELETE FROM rate_limits WHERE window_start < now() - interval '1 day'")
+    await conn.commit()
+    if any(count > limit for count in counts):
+        retry_after = max(
+            1, int((window + timedelta(seconds=window_seconds) - _utcnow()).total_seconds())
+        )
+        raise RateLimited("too many login attempts; try again later", retry_after=retry_after)
+
+
+# --- API keys ---------------------------------------------------------------
+
+
+async def list_api_keys(conn: DbConnection, org_id: uuid.UUID, limit: int) -> list[DbRow]:
+    return await _fetchall(
+        conn,
+        """
+        SELECT id, name, key_prefix, scopes, project_id, expires_at, last_used_at,
+               revoked_at, created_at
+        FROM api_keys
+        WHERE org_id = %s
+        ORDER BY created_at DESC, id
+        LIMIT %s
+        """,
+        (org_id, limit),
+    )
+
+
+async def create_api_key(
+    conn: DbConnection,
+    settings: Settings,
+    payload: ApiKeyCreateRequest,
+    *,
+    org_id: uuid.UUID,
+    created_by: uuid.UUID | None,
+) -> tuple[DbRow, str, str]:
+    """Insert a key. Returns ``(row, full_key, last4)``; the full key is never stored."""
+    if payload.project_id is not None:
+        project = await _fetchone(
+            conn,
+            "SELECT 1 AS ok FROM projects WHERE id = %s AND org_id = %s",
+            (payload.project_id, org_id),
+        )
+        if project is None:
+            raise NotFound("Project not found")
+    full_key, prefix, last4, key_hash = generate_api_key(settings.api_key_pepper)
+    row = await _fetchone(
+        conn,
+        """
+        INSERT INTO api_keys (
+            org_id, project_id, name, key_prefix, key_hash, scopes, created_by, expires_at
+        )
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        RETURNING id, name, key_prefix, scopes, project_id, expires_at, last_used_at,
+                  revoked_at, created_at
+        """,
+        (
+            org_id,
+            payload.project_id,
+            payload.name.strip(),
+            prefix,
+            key_hash,
+            payload.scopes,
+            created_by,
+            payload.expires_at,
+        ),
+    )
+    assert row is not None
+    return row, full_key, last4
+
+
+async def revoke_api_key(conn: DbConnection, org_id: uuid.UUID, key_id: uuid.UUID) -> bool:
+    """Revoke a key. Returns False only when it does not exist for this org."""
+    updated = await _execute(
+        conn,
+        """
+        UPDATE api_keys SET revoked_at = now()
+        WHERE id = %s AND org_id = %s AND revoked_at IS NULL
+        """,
+        (key_id, org_id),
+    )
+    if updated:
+        return True
+    existing = await _fetchone(
+        conn, "SELECT 1 AS ok FROM api_keys WHERE id = %s AND org_id = %s", (key_id, org_id)
+    )
+    return existing is not None
+
+
+def as_user_context(result: AuthResult) -> AuthContext:
+    return AuthContext(
+        auth="session",
+        user=UserSummary(id=result.user_id, email=result.email, name=result.name),
+        org=OrgSummary(
+            id=result.org_id,
+            name=result.org_name,
+            slug=result.org_slug,
+            role=result.role,
+        ),
+        scopes=[],
+        session_expires_at=result.expires_at,
+    )

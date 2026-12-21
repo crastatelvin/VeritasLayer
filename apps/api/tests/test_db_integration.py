@@ -29,6 +29,7 @@ def test_identity_tables_exist(db_conn: psycopg.Connection[tuple[object, ...]]) 
         "orgs",
         "project_members",
         "projects",
+        "rate_limits",
         "schema_migrations",
         "sessions",
         "signing_keys",

@@ -56,6 +56,8 @@ jobs:
           apps/api/veritas_api
           packages/verifier/veritas_verify
           packages/sdk-python/veritaslayer
+      - name: OpenAPI snapshot
+        run: uv run python scripts/openapi.py --check
       - name: Test with coverage
         run: uv run pytest --cov --cov-report=term-missing
       - name: Dependency audit (pip-audit)

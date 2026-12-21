@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import importlib.util
 import os
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from pathlib import Path
 from types import ModuleType
 
+import httpx
 import psycopg
 import pytest
 from hypothesis import HealthCheck
 from hypothesis import settings as hypothesis_settings
+
+from veritas_api.main import create_app
 
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_TEST_DB_URL = "postgresql://127.0.0.1:55432/veritas_test"
@@ -88,6 +91,47 @@ def db_conn(migrated_test_db: str) -> Iterator[psycopg.Connection[tuple[object, 
     finally:
         conn.rollback()
         conn.close()
+
+
+@pytest.fixture
+def api_settings(migrated_test_db: str):
+    """Test settings whose DB connections SET ROLE to the real runtime role (RLS enforced)."""
+    from veritas_api.settings import Settings
+
+    return Settings(
+        _env_file=None,
+        env="test",
+        log_level="WARNING",
+        cors_origins="http://127.0.0.1:5173",
+        database_url=migrated_test_db,
+        db_role="veritas_app",
+        session_secret="test-session-secret-" + "x" * 32,
+        api_key_pepper="test-api-key-pepper-" + "y" * 32,
+        rate_limit_login_per_min=1000,
+    )
+
+
+@pytest.fixture
+async def client_factory(api_settings) -> AsyncIterator[Callable[[], httpx.AsyncClient]]:
+    """Create independent HTTP clients (separate cookie jars) for the same app."""
+    app = create_app(api_settings)
+    transport = httpx.ASGITransport(app=app)
+    clients: list[httpx.AsyncClient] = []
+
+    def make() -> httpx.AsyncClient:
+        client = httpx.AsyncClient(transport=transport, base_url="http://testserver")
+        clients.append(client)
+        return client
+
+    yield make
+    for client in clients:
+        await client.aclose()
+
+
+@pytest.fixture
+async def api_client(client_factory) -> AsyncIterator[httpx.AsyncClient]:
+    """HTTP client against the FastAPI app using the migrated test database."""
+    yield client_factory()
 
 
 def _register_hypothesis_profiles() -> None:
