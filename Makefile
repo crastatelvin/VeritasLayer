@@ -48,8 +48,8 @@ db-test: ## reset the test database (once M0.2 exists)
 migrate: ## apply database migrations
 	@if [ -f db/migrate.py ]; then $(PY) db/migrate.py; else echo "db/migrate.py not created yet (M0.2)"; fi
 
-dev: ## run API, worker and web (once M0.2/M0.5 exist)
-	@echo "make dev will be wired in M0.5 (run make dev-api and make dev-web in separate shells for now)"
+dev: ## run API and web dev servers together (Ctrl-C stops both)
+	./scripts/dev.sh
 
 dev-api: ## run API with reload
 	$(UV) run uvicorn veritas_api.main:app --reload --host 127.0.0.1 --port 8000

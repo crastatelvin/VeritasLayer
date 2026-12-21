@@ -11,19 +11,19 @@
 | Date | 2026-12-21 |
 | Branch | `master` (tracks `origin/master`) |
 | Remote | `https://github.com/crastatelvin/VeritasLayer.git` |
-| Last verified commit | see `git log -1` — M0.7 verifier core (`feat(verifier): ...`) |
+| Last verified commit | see `git log -1` — M0.5 web skeleton (`feat(web): ...`) |
 | Design status | Approved — [`docs/DESIGN.md`](./DESIGN.md) v2.0 |
 | Plan status | Active — [`docs/IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) v2.0 |
-| Current milestone | **M0 — Foundations** (in progress: M0.1–M0.4, M0.7 done) |
-| Next task | **M0.5 — Web skeleton** |
+| Current milestone | **M0 — Foundations** (in progress: M0.1–M0.5, M0.7 done) |
+| Next task | **M0.6 — CI workflow** |
 | In progress | none |
 | Blockers | none |
 | LLM keys | none set; zero-key mode is the default and required for all tests |
 | Docker | absent; do not introduce a Docker requirement into dev/test |
 
-**What is done:** complete v2 design + plan + continuity docs; M0.1 uv workspace (`apps/api`, `packages/verifier`, `packages/sdk-python`, `Makefile`, `.env.example`); M0.2 local Postgres helper (`scripts/pg.sh`, cluster at `.pgdata` on `127.0.0.1:55432`) and idempotent migration runner (`db/migrate.py`, `0001_identity.sql`); M0.3 API skeleton (`veritas_api`: typed settings with production validation, JSON logging, RFC 9457 errors, request-ID/security-header middleware, `/healthz`, `/readyz`, `/metrics`, `/v1/version`); M0.4 test harness (Postgres test-DB fixture resetting/migrating `veritas_test` per session, Hypothesis dev/ci profiles, branch coverage gate at 85% wired into `make check` via `make coverage`, sample integration + property tests); M0.7 verifier core (`packages/verifier/veritas_verify`: `canonical.py` RFC 8785 JCS + hash formatting, `events.py` `vl:event:v1` hash + chain checks, `merkle.py` RFC 6962/9162 tree + inclusion/consistency proofs, `checkpoints.py` Ed25519/ECDSA P-256 signing + checkpoint chain/trust verification, `bundle.py` manifest/key schema v1 + file digest verification; 79 tests incl. RFC vectors and Hypothesis mutation properties, 100% branch coverage on verifier). Legacy v1 code is still present until M0.9 removes it.
+**What is done:** complete v2 design + plan + continuity docs; M0.1 uv workspace (`apps/api`, `packages/verifier`, `packages/sdk-python`, `Makefile`, `.env.example`); M0.2 local Postgres helper (`scripts/pg.sh`, cluster at `.pgdata` on `127.0.0.1:55432`) and idempotent migration runner (`db/migrate.py`, `0001_identity.sql`); M0.3 API skeleton (`veritas_api`: typed settings with production validation, JSON logging, RFC 9457 errors, request-ID/security-header middleware, `/healthz`, `/readyz`, `/metrics`, `/v1/version`); M0.4 test harness (Postgres test-DB fixture resetting/migrating `veritas_test` per session, Hypothesis dev/ci profiles, branch coverage gate at 85% wired into `make check` via `make coverage`, sample integration + property tests); M0.7 verifier core (`packages/verifier/veritas_verify`: `canonical.py` RFC 8785 JCS + hash formatting, `events.py` `vl:event:v1` hash + chain checks, `merkle.py` RFC 6962/9162 tree + inclusion/consistency proofs, `checkpoints.py` Ed25519/ECDSA P-256 signing + checkpoint chain/trust verification, `bundle.py` manifest/key schema v1 + file digest verification; 79 tests incl. RFC vectors and Hypothesis mutation properties, 100% branch coverage on verifier); M0.5 web skeleton (`apps/web`: Vite 8 + React 19 + TS strict + Tailwind v4 "The Ledger" token layer with light/dark themes, TanStack Router/Query, app shell with sidebar/topbar, overview with honest empty/error states, login placeholder, 404 and `/design/tokens` token sheet; initial JS 140.87 kB gzip / CSS 5.62 kB gzip, under the 250 kB budget). Legacy v1 code is still present until M0.9 removes it.
 
-**What is next (in order):** M0.5 → M0.6 → M0.8 → M0.9, then tag `milestone-M0` and start M1.1. Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
+**What is next (in order):** M0.6 → M0.8 → M0.9, then tag `milestone-M0` and start M1.1. Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
 
 ---
 
@@ -43,6 +43,14 @@
 ---
 
 ## 3. Session log (newest first)
+
+### 2026-12-21 — M0.5 web skeleton
+
+- **Done:** M0.5 — `apps/web` Vite 8 + React 19 + TypeScript strict (incl. `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`) + Tailwind v4 "The Ledger" token layer (`src/styles/tokens.css`: paper/graphite light/dark, Verdict Blue, verified/warning/blocked/inferred semantics, Inter/IBM Plex Mono/Newsreader stacks, radii/elevation/motion); TanStack Router code-based routes (`/`, `/login`, `/design/tokens`, 404) + TanStack Query client; app shell with sidebar/topbar, honest "not connected" states, theme toggle persisted in `localStorage`; design-system primitives (Button, Badge, ProvenanceChip, HashCopy, Input, Kbd, EmptyState, PageHeader); typed fetch wrapper with RFC 9457 parsing + Zod; `scripts/dev.sh` + `make dev` run API and web together.
+- **Verified:** `npm run typecheck` clean; `npm run build` succeeds — initial JS 140.87 kB gzip, CSS 5.62 kB gzip (budget 250 kB); `make check` green (113 Python tests, 97.76% coverage + web typecheck/build); headless Chromium render check of `/`, `/login`, `/design/tokens`, unknown route, light/dark toggle and client navigation with no console errors.
+- **Next task:** M0.6 — GitHub Actions CI (Postgres 18 service, uv/ruff/mypy/pytest, web typecheck/build, gitleaks, pip-audit/npm audit, docs link check).
+- **Decisions:** the M0.5 skeleton shows only honest empty/not-connected states — no placeholder metrics or fake data; heavy web deps (`@xyflow/react`, uPlot, TanStack Table/Virtual, Radix primitives) are deferred until the features that use them (M1.13+); initial bundle stays under budget without code splitting.
+- **Working tree:** clean on `master` after commit.
 
 ### 2026-12-21 — M0.7 verifier core
 

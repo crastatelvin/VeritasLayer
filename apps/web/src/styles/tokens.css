@@ -1,0 +1,172 @@
+/*
+ * "The Ledger" design tokens — VeritasLayer v2.
+ *
+ * Raw palette values are fixed brand constants; semantic tokens map them to
+ * roles and are overridden for the dark theme. Components use semantic
+ * Tailwind utilities (bg-surface, text-ink, border-hairline, ...) and must not
+ * hard-code colour values.
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+
+  /* Raw palette (DESIGN §10.1) */
+  --vl-palette-paper: #faf9f6;
+  --vl-palette-surface: #ffffff;
+  --vl-palette-ink: #111318;
+  --vl-palette-muted: #5b6472;
+  --vl-palette-hairline: #e4e1da;
+  --vl-palette-graphite: #0e1116;
+  --vl-palette-panel: #161b22;
+  --vl-palette-raised: #1c232d;
+  --vl-palette-dark-text: #e6e8ec;
+  --vl-palette-dark-muted: #94a0b2;
+  --vl-palette-dark-hairline: #2a323d;
+  --vl-palette-verdict: #1f4fd8;
+  --vl-palette-verified: #0e7a5f;
+  --vl-palette-warning: #b4690e;
+  --vl-palette-blocked: #b42318;
+  --vl-palette-inferred: #6b4eff;
+
+  /* Semantic — light theme (default) */
+  --vl-paper: var(--vl-palette-paper);
+  --vl-surface: var(--vl-palette-surface);
+  --vl-raised: #f3f1eb;
+  --vl-ink: var(--vl-palette-ink);
+  --vl-muted: var(--vl-palette-muted);
+  --vl-hairline: var(--vl-palette-hairline);
+  --vl-hairline-strong: #cfcac0;
+
+  --vl-verdict: var(--vl-palette-verdict);
+  --vl-verdict-solid: var(--vl-palette-verdict);
+  --vl-verdict-hover: #1a43b8;
+  --vl-on-solid: #ffffff;
+  --vl-verdict-bg: #e9eefc;
+
+  --vl-verified: var(--vl-palette-verified);
+  --vl-verified-solid: var(--vl-palette-verified);
+  --vl-verified-bg: #e7f4ef;
+
+  --vl-warning: var(--vl-palette-warning);
+  --vl-warning-strong: #8f5409;
+  --vl-warning-solid: var(--vl-palette-warning);
+  --vl-warning-bg: #fbf1e3;
+
+  --vl-blocked: var(--vl-palette-blocked);
+  --vl-blocked-solid: var(--vl-palette-blocked);
+  --vl-blocked-bg: #fbeae8;
+
+  --vl-inferred: var(--vl-palette-inferred);
+  --vl-inferred-strong: #5b3fe0;
+  --vl-inferred-bg: #efecff;
+
+  --vl-focus: var(--vl-palette-verdict);
+  --vl-shadow-1: 0 1px 2px rgb(17 19 24 / 0.06);
+  --vl-shadow-2: 0 4px 16px rgb(17 19 24 / 0.08);
+  --vl-overlay: rgb(17 19 24 / 0.4);
+
+  /* Typography */
+  --vl-font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --vl-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --vl-font-editorial: "Newsreader", ui-serif, Georgia, serif;
+
+  /* Shape, spacing scale is 4px (Tailwind default) */
+  --vl-radius-sm: 4px;
+  --vl-radius-md: 6px;
+  --vl-radius-lg: 8px;
+
+  /* Motion — functional only */
+  --vl-motion-fast: 150ms;
+  --vl-motion-base: 180ms;
+  --vl-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* Semantic — dark theme */
+  --vl-paper: var(--vl-palette-graphite);
+  --vl-surface: var(--vl-palette-panel);
+  --vl-raised: var(--vl-palette-raised);
+  --vl-ink: var(--vl-palette-dark-text);
+  --vl-muted: var(--vl-palette-dark-muted);
+  --vl-hairline: var(--vl-palette-dark-hairline);
+  --vl-hairline-strong: #3a4452;
+
+  --vl-verdict: #8aa4ff;
+  --vl-verdict-solid: var(--vl-palette-verdict);
+  --vl-verdict-hover: #2c5be6;
+  --vl-on-solid: #ffffff;
+  --vl-verdict-bg: #17213d;
+
+  --vl-verified: #34b596;
+  --vl-verified-solid: var(--vl-palette-verified);
+  --vl-verified-bg: #10261f;
+
+  --vl-warning: #e0a04a;
+  --vl-warning-strong: #e0a04a;
+  --vl-warning-solid: var(--vl-palette-warning);
+  --vl-warning-bg: #2a1f10;
+
+  --vl-blocked: #f27d72;
+  --vl-blocked-solid: var(--vl-palette-blocked);
+  --vl-blocked-bg: #2c1614;
+
+  --vl-inferred: #a696ff;
+  --vl-inferred-strong: #a696ff;
+  --vl-inferred-bg: #1e1b36;
+
+  --vl-focus: #8aa4ff;
+  --vl-shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --vl-shadow-2: 0 8px 24px rgb(0 0 0 / 0.45);
+  --vl-overlay: rgb(0 0 0 / 0.6);
+}
+
+@theme inline {
+  --color-paper: var(--vl-paper);
+  --color-surface: var(--vl-surface);
+  --color-raised: var(--vl-raised);
+  --color-ink: var(--vl-ink);
+  --color-muted: var(--vl-muted);
+  --color-hairline: var(--vl-hairline);
+  --color-hairline-strong: var(--vl-hairline-strong);
+
+  --color-verdict: var(--vl-verdict);
+  --color-verdict-solid: var(--vl-verdict-solid);
+  --color-verdict-hover: var(--vl-verdict-hover);
+  --color-on-solid: var(--vl-on-solid);
+  --color-verdict-bg: var(--vl-verdict-bg);
+
+  --color-verified: var(--vl-verified);
+  --color-verified-solid: var(--vl-verified-solid);
+  --color-verified-bg: var(--vl-verified-bg);
+
+  --color-warning: var(--vl-warning);
+  --color-warning-strong: var(--vl-warning-strong);
+  --color-warning-solid: var(--vl-warning-solid);
+  --color-warning-bg: var(--vl-warning-bg);
+
+  --color-blocked: var(--vl-blocked);
+  --color-blocked-solid: var(--vl-blocked-solid);
+  --color-blocked-bg: var(--vl-blocked-bg);
+
+  --color-inferred: var(--vl-inferred);
+  --color-inferred-strong: var(--vl-inferred-strong);
+  --color-inferred-bg: var(--vl-inferred-bg);
+
+  --color-focus: var(--vl-focus);
+  --color-overlay: var(--vl-overlay);
+
+  --font-sans: var(--vl-font-sans);
+  --font-mono: var(--vl-font-mono);
+  --font-editorial: var(--vl-font-editorial);
+
+  --radius-sm: var(--vl-radius-sm);
+  --radius-md: var(--vl-radius-md);
+  --radius-lg: var(--vl-radius-lg);
+
+  --shadow-elev-1: var(--vl-shadow-1);
+  --shadow-elev-2: var(--vl-shadow-2);
+}
