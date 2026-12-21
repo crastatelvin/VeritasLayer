@@ -1,0 +1,232 @@
+# VeritasLayer v2 — Build Tracker
+
+**Living checklist and single source of truth for status.** A box is ticked only when its acceptance check passes — not when the code exists. Evidence (test name, command, commit) goes in the commit message; the session state goes in [`HANDOFF.md`](./HANDOFF.md).
+
+**Legend:** `[ ]` not started · `[~]` in progress · `[x]` done & verified
+**Current milestone:** M0 — Foundations
+**Next task:** M0.1
+**Design:** [`DESIGN.md`](./DESIGN.md) · **Plan:** [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) · **Rules:** [`CONVENTIONS.md`](./CONVENTIONS.md) · **Resume here:** [`HANDOFF.md`](./HANDOFF.md)
+
+> **Protocol for any provider/agent:** read `HANDOFF.md` → this file → `CONVENTIONS.md` → task's DESIGN section. Claim the first `[~]`/`[ ]` task in the current milestone by changing it to `[~]`, do the work, run the acceptance command, tick `[x]`, update `HANDOFF.md`, commit (`type(scope): summary`), push. Never tick without evidence. Parallel work uses a branch and one workstream per branch.
+
+---
+
+## D0 — Documentation and continuity  ✅ (committed with the plan)
+
+- [x] D0.1 `docs/DESIGN.md` — complete v2 design (architecture, ledger spec, features, UI/UX, security, scale, testing, business)
+- [x] D0.2 `docs/IMPLEMENTATION_PLAN.md` — milestones M0–M5 + M6, task breakdown, provider-switch protocol, release flow
+- [x] D0.3 `docs/TRACKER.md` — this checklist
+- [x] D0.4 `docs/CONVENTIONS.md` — code, SQL, API, security, git and provider-switch rules
+- [x] D0.5 `docs/HANDOFF.md` — resume protocol, current snapshot, session-close checklist
+- [x] D0.6 `docs/adr/README.md` — accepted decision index + ADR policy
+- [x] D0.7 `AGENTS.md` — universal instructions for any coding agent/provider
+- [x] D0.8 `LICENSE` (Apache-2.0) + README v2 banner and license correction
+
+---
+
+## M0 — Foundations (weeks 1–2)
+
+**Exit gate:** `make bootstrap && make db && make migrate && make check` passes on a clean machine with no Docker and no API keys; CI green; verifier property tests pass; docs/handoff current.
+
+- [ ] **M0.1 Monorepo workspace** — root `pyproject.toml` (uv workspace: `apps/api`, `packages/verifier`, `packages/sdk-python`), skeleton packages, `Makefile`, `.env.example`, `.gitignore` (`.pgdata/`, `.data/`, `.veritas/`, `.venv/`), `make help`
+  - *Verify:* `uv sync` succeeds; `python -c "import veritas_api, veritas_verify, veritaslayer"` works; `make help` lists targets.
+- [ ] **M0.2 Local Postgres + migration runner** — `scripts/pg.sh` (init/start/stop/status on 127.0.0.1:55432), `db/migrate.py` (idempotent, `$$`-aware, `schema_migrations`), `db/migrations/0001_identity.sql` (orgs, users, sessions, projects, environments, memberships, api_keys), `make db`, `make migrate`, `make db-test`
+  - *Verify:* fresh `make db && make migrate` succeeds; second run is a no-op; test DB reset works.
+- [ ] **M0.3 API skeleton** — typed settings (`VERITAS_*`, production validation), structured JSON logging + request IDs, RFC 9457 `problem+json`, `/healthz`, `/readyz`, `/metrics`, `/v1/version`, CORS from config, security headers
+  - *Verify:* `pytest apps/api/tests/test_health.py`; production mode refuses insecure defaults.
+- [ ] **M0.4 Test harness** — pytest + pytest-asyncio + httpx ASGI client + Postgres fixture + Hypothesis profile + coverage; `make test`, `make lint`, `make check`
+  - *Verify:* `make check` green with sample unit + integration tests.
+- [ ] **M0.5 Web skeleton** — `apps/web`: Vite 8 + React 19 + TS strict + Tailwind v4 token layer ("The Ledger" light/dark), TanStack Router/Query, app shell (sidebar/topbar), login placeholder, 404, token sheet route; remove legacy Vite leftovers
+  - *Verify:* `npm run build` succeeds; `npm run typecheck` clean; bundle size noted in HANDOFF.
+- [ ] **M0.6 CI workflow** — GitHub Actions: backend job with `pgvector/pgvector:pg18` service + uv + ruff + mypy + pytest; web job with npm + typecheck + build; gitleaks + pip-audit/npm audit; docs link check
+  - *Verify:* workflow green on pushed commit; required checks documented.
+- [ ] **M0.7 Verifier core (test-first)** — `packages/verifier`: JCS wrapper + RFC 8785 vectors, `event_hash` formula, RFC 6962/9162 Merkle tree + inclusion + consistency proofs, checkpoint hash/signature verify, bundle schema v1; Hypothesis property tests (any mutation fails, valid bundle passes)
+  - *Verify:* `pytest packages/verifier/tests`; 100% branch coverage on verifier core; RFC vectors pass.
+- [ ] **M0.8 Threat model + data map** — `docs/security/THREAT_MODEL.md`, `docs/security/DATA_MAP.md` derived from DESIGN §5.9/§11
+  - *Verify:* STRIDE table reviewed against controls; linked from DESIGN.
+- [ ] **M0.9 Remove legacy v1 + README v2** — delete legacy `backend/`, `frontend/`, `sdk/`, `tests/`, old `docker-compose.yml` after new skeleton is green; rewrite README for v2 (legacy note, quickstart placeholder, docs links)
+  - *Verify:* CI green after removal; no imports of deleted code; README links valid.
+
+---
+
+## M1 — Verifiable ledger (weeks 3–5)
+
+**Exit gate:** ingest → decision visible in UI → proof bundle download → `veritas-verify --trust <fp>` exits 0 offline; `tamper_sim` detects every scenario; fault injection loses zero acknowledged events; verifier 100% branch coverage; checkpoint chain verifies.
+
+- [ ] **M1.1 Ledger schema + roles** — `0002_ledger.sql`: `ledger_events` (append-only, RLS, partition-ready), `ledger_idempotency`, `encryption_keys`, `ledger_checkpoints`, `ledger_anchors`, `signing_keys`, `agents`, `traces`, `spans`, `decisions`, `decision_evidence`; triggers blocking UPDATE/DELETE; separate app/migration roles + grants; `scripts/db_roles.sql`
+  - *Verify:* app role UPDATE/DELETE on ledger fails; RLS cross-org read/write blocked; migrations idempotent.
+- [ ] **M1.2 Crypto module** — `KeyProvider` (local master key, tenant DEK wrap, per-event key wrap/unwrap/destroy, rotation), `Signer` (Ed25519 local, fingerprint, verify), AES-256-GCM + AAD, zstd, production guardrails
+  - *Verify:* unit tests: wrap/unwrap, destroy → decrypt fails, AAD tamper fails, rotation preserves old events.
+- [ ] **M1.3 ObjectStore LocalFS** — write-once (`O_EXCL`), fsync, 0444, content path, read/verify hash, exists; S3 protocol stub
+  - *Verify:* overwrite refused; existing object hash mismatch fails; orphan write safe.
+- [ ] **M1.4 Identity + auth API** — register/login/logout/me, Argon2id, opaque session cookie + CSRF, org/project bootstrap, API keys CRUD (scopes, hash, prefix, expiry, revoke), login rate limiting
+  - *Verify:* integration tests for login/logout/CSRF/revocation/key scopes; no secrets in logs.
+- [ ] **M1.5 Redaction engine v2** — shared structured-JSON recursion, sensitive-key rules, value recognizers, modes, custom rules; labeled PII corpus
+  - *Verify:* PII corpus zero leaks incl. `"api_key": "sk-…"`, nested objects, arrays, headers.
+- [ ] **M1.6 Ingest service + `POST /v1/ingest`** — validation/limits, server redaction, encryption, object write, advisory-locked transaction, chain + projections + idempotency, receipts, NOTIFY, RFC 9457 errors
+  - *Verify:* batch atomic; replay returns same receipts; concurrent same-stream writes have no gaps/dupes; cross-tenant 404; wrong-body replay 409.
+- [ ] **M1.7 Jobs + worker + checkpoints** — `jobs` table, leases/heartbeat, `FOR UPDATE SKIP LOCKED`, backoff/dead-letter, scheduler leader, `vl-worker`; checkpoint every 60 s or 1,000 events, Merkle root + signature + checkpoint chain + object store
+  - *Verify:* contiguous checkpoint chain; idempotent rerun; lag metric; checkpoint verifies with public key.
+- [ ] **M1.8 Ledger + decision query API** — streams, events, event detail, checkpoints, keys/trust anchors, inclusion + consistency proofs, decisions list/detail/trace; keyset pagination + filters
+  - *Verify:* proofs verify with verifier library; pagination stable under inserts; RLS enforced.
+- [ ] **M1.9 `veritas-verify` CLI + library** — full + proof bundle modes, trust-anchor pinning, payload hash checks, tombstone handling, anchors hook, human + JSON output, exit codes; golden valid/invalid bundles
+  - *Verify:* offline verify from CLI; `--trust` mismatch fails; tamper suite detects all cases; unpinned without flag exits non-zero.
+- [ ] **M1.10 Export bundle v1** — proof/evidence bundle export (sync small / job large), `POST/GET /v1/exports`, download, manifest hash, `export.completed` event, download ledgered
+  - *Verify:* exported bundle verifies with CLI; failed build never marked ready.
+- [ ] **M1.11 Tamper + fault suite** — `scripts/tamper_sim.py` + tests: SQL update/delete as app role, trigger drop + edit as owner, object swap, checkpoint forgery, key substitution, truncation, reorder, missing tombstone; fault injection: DB rollback, object-store 503, worker kill, NOTIFY loss
+  - *Verify:* every tamper case fails verification; zero acknowledged loss/duplicates under faults.
+- [ ] **M1.12 Audit-of-auditors** — `access.logged` events for auth, key ops, member changes, exports, reveal; `GET /v1/audit-log`; privileged-route test
+  - *Verify:* every privileged route emits an access event; access stream verifies.
+- [ ] **M1.13 Web ledger flow** — login + session handling, app shell, decisions feed (virtualized, filters, URL state), decision detail (Overview + Integrity tab with hashes/checkpoint/proof/verify + Raw), basic trace view, ledger status strip
+  - *Verify:* Playwright login → decision → verify proof; axe clean on core screens; empty/loading/error states.
+
+---
+
+## M2 — Explainability and Python SDK (weeks 6–8)
+
+**Exit gate:** zero-key flow works fully; mock provider produces verified explanations with citations and abstains when evidence is missing; switching providers changes only config/metadata; SDK sync/async/spool/redaction tests pass; injection corpus blocked; eval harness reports gates.
+
+- [ ] **M2.1 Evidence pack + template explainer** — collect decision/trace/spans/policies/evidence, stable `ev_…` IDs, pack hash, redaction awareness; `explanations` table + job + explain/list/get endpoints
+  - *Verify:* template explanation with zero keys; deterministic pack hash; citations resolve.
+- [ ] **M2.2 LLM provider abstraction** — protocol, request/response, capability registry, factory, config (`none|auto|…`), `none` + `mock` adapters, fallback chain, timeouts, budgets, artifact provider metadata, encrypted BYOK schema
+  - *Verify:* config/auto/fallback/budget tests; `none` and `mock` share contract; no provider fields leak (I7).
+- [ ] **M2.3 Provider adapters** — `openai`, `anthropic`, `google`, `openai_compatible` (Azure/Ollama/vLLM/LM Studio/Groq/etc.), JSON schema handling, usage/cost normalization, mock HTTP servers + contract tests, opt-in live smoke
+  - *Verify:* contract tests green without keys; timeout/error normalization tests.
+- [ ] **M2.4 Explanation pipeline** — prompt v1 + schema v1, nonce-delimited untrusted evidence, injection heuristics, structural verification, optional entailment verification, abstention, caching, versioning/supersede, `explanation.generated` ledger event, fallback recording
+  - *Verify:* uncited/unsupported claims removed; abstention on missing evidence; cache hit; version history; ledger event recorded.
+- [ ] **M2.5 Eval harness** — golden dataset (300+ synthetic traces), injection corpus (50+), deterministic metrics + provider gate report (`scripts/eval_explanations.py`), CI zero-key + mock suites
+  - *Verify:* gates enforced for baseline/mock; report generated; injection corpus 100% blocked.
+- [ ] **M2.6 Web explainability** — Reasoning tab (template skeleton, AI steps, citation chips → evidence panel, per-step verification, abstention banner, regenerate + version selector, AI-generated chip), Evidence Graph real DAG, Trace explorer waterfall + inspector
+  - *Verify:* Playwright template + mock-provider paths; citation click highlights evidence; axe clean; accessible graph fallback.
+- [ ] **M2.7 Python SDK core** — config, sync/async `@AuditTrace`, contextvars, `vl.span`, `record_decision`, batching/gzip/timeouts/retries/jitter/429, idempotency, SQLite spool + bounded fail modes, flush/shutdown, redaction v2, exception safety, packaging + tests
+  - *Verify:* sync/async/nested/concurrent tests; API down → spool → redeliver no dupes; README example runs.
+- [ ] **M2.8 SDK auto-instrumentation** — OpenAI SDK wrapper + LangChain/LangGraph callback handler (LLM/tool/retrieval spans, model/token attrs), opt-in `vl.instrument()`
+  - *Verify:* example agent trace has LLM + tool spans; fake-client tests; SDK error never breaks app.
+- [ ] **M2.9 Quickstart example + seed + docs** — runnable example app, `make seed`, `docs/quickstart.md`, smoke script
+  - *Verify:* clean checkout quickstart works; smoke passes; decision appears and verifies.
+- [ ] **M2.10 Provider-switch invariant E2E** — same evidence pack through `none`, mock A, mock B; assert identical API/DB/UI shape + valid chain
+  - *Verify:* test fails on provider-specific field or schema drift (I7).
+
+---
+
+## M3 — Governance workflows (weeks 9–11)
+
+**Exit gate:** policy→approval→decision e2e; dry-run prevents regressions; incident clocks correct; compliance center shows real evidence/gaps; audit packet verifies offline; erasure keeps chain valid; live tail + signed webhooks work.
+
+- [ ] **M3.1 Policy spec + CEL engine** — YAML schema, compile/cache/evaluate, cost limits + timeout, deterministic ordering, actions, validation paths, sandbox tests
+  - *Verify:* validation + truth table + limit/escape tests; no Python `eval`.
+- [ ] **M3.2 Policy API + lifecycle + hot path** — CRUD, versions, activation (two-person for production), retire/rollback, cache invalidation via NOTIFY, ledger events, `POST /v1/policies/evaluate` + latency histogram, audit recording
+  - *Verify:* evaluate p99 < 50 ms microbench; self-activation blocked; ledger event recorded; fail-open/closed tested.
+- [ ] **M3.3 Policy simulation + Policy Studio UI** — worker job + API + editor, test panel, dry-run range, action distribution, changed decisions, diff, activate flow
+  - *Verify:* simulation matches live on fixtures; dry-run writes no ledger events; author activation blocked; tests + axe.
+- [ ] **M3.4 Approvals backend** — tables, create from policy/API, decide API, separation of duties, SLA/escalation jobs, timeout action, signed attestation, ledger events, notification hook
+  - *Verify:* e2e policy→approval→decide→status; self-approval 403; double-decide 409; timeout denies with system actor.
+- [ ] **M3.5 Approvals UI** — inbox with SLA countdown, detail with evidence preview, approve/deny with reason, history, decision Human review tab
+  - *Verify:* Playwright approval flow + conflict state; axe clean.
+- [ ] **M3.6 Incidents** — tables, API, timeline, decision links, transitions, Art. 73 clock calculators (15/10/2 days), export hook, list/detail UI with deadlines
+  - *Verify:* clock unit tests incl. timezone boundaries; transitions ledgered; export packet works.
+- [ ] **M3.7 Compliance center** — seed YAML frameworks (EU AI Act, NIST AI RMF, ISO 42001, SOC 2 subset, Colorado AI Act), controls + automation checks, status computation, attestations with expiry, API + UI
+  - *Verify:* controls render with status/evidence; period recompute; stale attestation reverts; checks tested with fixtures.
+- [ ] **M3.8 Data lifecycle** — retention policies + resolver, legal holds, DSAR intake/approval/execution, crypto-shredding job, tombstones, S3 lifecycle hook stub, restore-drill key replay, Data UI
+  - *Verify:* expiry destroys keys + tombstone + verifier passes; hold blocks; erasure unreadable + chain valid; DSAR export complete; replay test.
+- [ ] **M3.9 Exports + audit packets** — generalized export job (evidence/proof/audit packet: report.html + summary.json + bundle), expiry, list/download UI, offline verify integration, download ledgered
+  - *Verify:* audit packet ZIP verifies offline; expired export 410; manifest hash recorded; Playwright flow.
+- [ ] **M3.10 Search + audit log** — FTS over redacted projections + filters; `GET /v1/search`; audit log UI with filters + event detail
+  - *Verify:* RLS respected; redacted summary searchable, raw PII not; audit log shows privileged actions.
+- [ ] **M3.11 Real-time + webhooks** — SSE cursor replay + LISTEN/NOTIFY wake-up + heartbeat; live tail UI pause/resume/"N new"; signed webhooks CRUD + delivery jobs + retries + SSRF-safe validation + test endpoint
+  - *Verify:* SSE reconnect no loss/dupes; webhook signature/retry/private-IP block tests; live tail Playwright.
+- [ ] **M3.12 Usage metering + plan limits** — `usage_meters` updates, `/v1/usage`, internal plans, soft/hard caps (`402`), usage UI
+  - *Verify:* usage equals receipts; cap enforcement 402 without dropping acknowledged data; idempotent metering.
+
+---
+
+## M4 — Enterprise hardening (weeks 12–15)
+
+**Exit gate:** authz matrix 100%; OIDC SSO + MFA tested; OTLP fixtures ingest; load/soak targets met or documented; fault tests pass; deployment artifacts build/render; restore drill passes; zero high/critical findings; docs complete.
+
+- [ ] **M4.1 RBAC matrix** — full role/permission registry, project roles, central FastAPI dependency, every route declares permission, generated route × role × tenant tests, cross-tenant 404 tests, RLS raw-SQL tests
+  - *Verify:* matrix covers 100% routes; CI fails on undeclared route; zero cross-tenant leaks.
+- [ ] **M4.2 MFA TOTP + session hardening** — enroll/verify/recovery codes, admin MFA policy, session rotation/idle+absolute expiry/revoke all, login throttling/backoff
+  - *Verify:* TOTP flow tests; policy blocks un-MFA'd admin; revocation immediate.
+- [ ] **M4.3 OIDC SSO** — discovery, auth code + PKCE, state/nonce, domain verification, JIT provisioning default role, basic group→role mapping, IdP config UI
+  - *Verify:* mock OIDC IdP tests (login, JIT, state/nonce failures, role mapping); UI config tested.
+- [ ] **M4.4 OTLP/HTTP ingest** — JSON + protobuf decode, GenAI semconv + OpenInference mapping to trace/spans/decisions, `POST /v1/otlp/v1/traces`, partialSuccess, limits, tests, Collector example
+  - *Verify:* JSON + protobuf fixtures ingest; malformed rows partialSuccess never 500; kind/decision inference tested.
+- [ ] **M4.5 TypeScript SDK alpha** — config, client, `startTrace`/`span`/`recordDecision`, batch + retry + idempotency, basic redaction, Vitest + mock-server tests, npm build
+  - *Verify:* unit + integration tests; example runs against local API.
+- [ ] **M4.6 Hardening** — rate limits per key/IP/org, size caps, CSP/HSTS/security headers, CSRF coverage, SSRF egress checks, log scrubbing tests, gitleaks/Semgrep/CodeQL configs, dependency audit gates
+  - *Verify:* 429 + Retry-After tests; header tests; log scan finds no secrets; CI scanners green.
+- [ ] **M4.7 Observability** — complete Prometheus metrics, Grafana dashboard JSON, alert rules (SLO burn, checkpoint lag, verification failure, queue depth, LLM fallback spike), structured logs, optional OTel traces + Sentry, `/metrics` protection
+  - *Verify:* metrics cover SLOs; dashboard imports; alert rules validated.
+- [ ] **M4.8 Load/soak/fault harness** — `scripts/loadtest.py`, scenarios (burst 1k/s, soak 250 ev/s, evaluate latency, SSE clients), `scripts/bench.py`, fault hooks, tuning, `docs/SCALING.md` with measured numbers
+  - *Verify:* documented results meet or explicitly miss targets with remediation; zero loss/valid chain in soak; reproducible.
+- [ ] **M4.9 Deployment artifacts + DR** — Dockerfiles (non-root), CE compose, Helm chart, Terraform/OpenTofu skeleton (VPC/RDS/S3 Object Lock/KMS), backup/restore scripts, runbooks, restore drill
+  - *Verify:* Helm template renders; compose/Docker linted/built where available; backup→restore drill passes with RPO/RTO evidence.
+- [ ] **M4.10 Security review** — threat model update, SBOM script, ZAP baseline or equivalent, `security.txt`, vuln disclosure policy, bug bounty brief, pentest scope, fix internal findings
+  - *Verify:* zero high/critical open from internal scans; docs published; pentest booked.
+- [ ] **M4.11 Documentation set** — quickstart, API reference, self-host guide, verifier guide, security whitepaper, DPA/ToS/Privacy drafts for counsel, trust center draft, `docs/SCALING.md`
+  - *Verify:* link check green; commands tested from clean checkout.
+- [ ] **M4.12 Web polish** — ⌘K command palette, keyboard shortcuts + map, density/theme toggle, responsive/tablet pass, loading/empty/error audit, accessibility fixes, component tests
+  - *Verify:* Playwright keyboard + a11y suite green; no axe contrast violations; bundle within budget.
+
+---
+
+## M5 — Beta to GA (weeks 16–20)
+
+**Exit gate (GA):** all P0 items checked with evidence; production SLOs met 30 days; pentest clean; SOC 2 Type I readiness; 3 paying customers/pilots; docs/releases published; handoff current.
+
+- [ ] **M5.1 Design partners** — onboard 5–10 partners, weekly feedback, triage into tracker, activation metrics
+  - *Verify:* ≥ 5 active partners; feedback log; fixes merged.
+- [ ] **M5.2 Billing (cloud)** — Stripe products/prices, checkout + portal, webhook handling (signature, idempotency), plan sync, overage reporting, 402 integration, test-mode E2E
+  - *Verify:* Stripe test-mode subscribe→limits→cancel; webhook replay safe; no billing secrets in repo.
+- [ ] **M5.3 Transactional email** — adapter (SMTP/Postmark/console dev), invites, password reset, approval notifications, headers; templates tested
+  - *Verify:* dev logs links; invite/reset E2E; no email enumeration; rate limited.
+- [ ] **M5.4 Onboarding wizard + first event** — wizard, SDK snippet, first-event live indicator, verify step, invite team, sample selector, empty states
+  - *Verify:* Playwright register → onboarding → first event → verify → invite; < 15 min manual run.
+- [ ] **M5.5 Performance pass** — query plans/indexes, bundle analysis, Lighthouse, job tuning, cache headers
+  - *Verify:* DESIGN §12.3 p99 targets on reference data; initial JS ≤ 250 KB gz; Lighthouse ≥ 90 perf/a11y core pages.
+- [ ] **M5.6 Security + compliance launch gate** — external pentest + fixes + retest, SOC 2 Type I readiness pack, DPIA template, vendor reviews, access reviews
+  - *Verify:* pentest high/critical = 0 open; readiness checklist signed; evidence collected.
+- [ ] **M5.7 API v1 freeze + releases** — OpenAPI snapshot, changelog, semver/deprecation policy; SDK 1.0.0 + verifier 1.0.0 builds; CE release
+  - *Verify:* OpenAPI diff clean; packages build; CE install guide tested clean.
+- [ ] **M5.8 GTM assets** — docs/marketing site, current screenshots, tamper demo script, status page, launch posts, comparison pages
+  - *Verify:* demo runs in one command; screenshots match current UI; links checked.
+- [ ] **M5.9 GA release** — `v2.0.0` tag + changelog, production deploy via canary, 30-day SLO watch, 3 paying/design partners, on-call live
+  - *Verify:* tag pushed; production smoke; SLOs 30 days; ≥ 3 paying/pilots; post-GA review.
+
+---
+
+## M6+ — Post-GA (P1, months 7–12)
+
+- [ ] **M6.1 Enterprise identity:** SAML 2.0 SSO, SCIM 2.0, WebAuthn, custom roles/ABAC
+- [ ] **M6.2 Guest auditor portal:** time-boxed, watermarked, scoped read-only access, ledgered
+- [ ] **M6.3 Scale tier:** ClickHouse/Parquet archive, lifecycle automation, multi-region org pinning, read replicas
+- [ ] **M6.4 Key custody:** per-tenant BYOK, production RFC 3161 + Rekor anchoring, continuous verification at scale
+- [ ] **M6.5 Collaboration:** Slack/Teams approval actions, email action links, scheduled reports/digests, server-side PDF audit packets
+- [ ] **M6.6 Integrations:** SIEM exports, Snowflake/BigQuery/S3 export, Jira/Linear, PagerDuty, OTel exporter, TS SDK GA
+- [ ] **M6.7 Detection & evals:** anomaly rules, expanded eval harness, gateway/MCP proxy, WASM verifier
+- [ ] **M6.8 Product breadth:** mobile PWA, i18n DE/FR/ES, framework marketplace, HIPAA BAA
+- [ ] **M6.9 Certifications:** SOC 2 Type II, ISO/IEC 27001, ISO/IEC 42001; FedRAMP readiness (P2)
+
+---
+
+## Backlog (not scheduled — do not start without plan edit)
+
+- [ ] Tokenize/reversible pseudonymization redaction mode
+- [ ] Browser-side bundle verification page (WASM/JS verifier)
+- [ ] Post-hoc anomaly detection rules beyond consistency checks
+- [ ] Prompt playground / evaluation platform (explicit non-goal for v2.0)
+- [ ] GraphQL API (REST v1 only)
+- [ ] Native mobile apps (PWA only in P1)
+- [ ] Custom model fine-tuning (never)
+
+---
+
+## Milestone tags
+
+- [ ] `milestone-M0` tagged and pushed
+- [ ] `milestone-M1` tagged and pushed
+- [ ] `milestone-M2` tagged and pushed
+- [ ] `milestone-M3` tagged and pushed
+- [ ] `milestone-M4` tagged and pushed
+- [ ] `v2.0.0` tagged and pushed

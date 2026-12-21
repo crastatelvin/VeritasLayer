@@ -2,6 +2,13 @@
 
 <img src="docs/images/veritas-logo.png" alt="VeritasLayer logo" width="180"/>
 
+> **v2 rebuild in progress — planning complete, implementation starting at M0.**
+> The legacy v1 prototype described below is being replaced from scratch. The authoritative
+> production design is in [`docs/DESIGN.md`](docs/DESIGN.md), with the
+> [implementation plan](docs/IMPLEMENTATION_PLAN.md), [build tracker](docs/TRACKER.md),
+> [engineering conventions](docs/CONVENTIONS.md) and [handoff](docs/HANDOFF.md).
+> Claims in the legacy sections below are superseded by the v2 design.
+
 # 🛡️ VeritasLayer
 
 ### The Truth Layer for AI — Explainable Governance & Immutable Audit Trails
@@ -11,7 +18,7 @@
 [![React](https://img.shields.io/badge/React-19.x-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
 [![Gemini](https://img.shields.io/badge/AI-Gemini_Flash-4285F4?style=for-the-badge&logo=google-gemini&logoColor=white)](https://deepmind.google/technologies/gemini/)
 [![ChromaDB](https://img.shields.io/badge/Vector-ChromaDB-36cfc9?style=for-the-badge)](https://www.trychroma.com/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue?style=for-the-badge&logo=apache&logoColor=white)](LICENSE)
 
 <br/>
 
@@ -212,7 +219,7 @@ def execute_trade(symbol: str, amount: float):
 
 ## License
 
-This project is licensed under the MIT License.
+Licensed under the [Apache License, Version 2.0](LICENSE). The v1 README previously stated MIT without a license file; this is corrected in the v2 rebuild.
 
 <br/>
 

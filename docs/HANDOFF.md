@@ -1,0 +1,93 @@
+# VeritasLayer v2 — Handoff
+
+**Purpose:** the first file any human or coding provider/agent reads. It captures the exact state of the rebuild so work can resume without chat history. Update it in every session that changes the repository.
+
+---
+
+## 1. Current snapshot
+
+| Field | Value |
+|---|---|
+| Date | 2026-12-21 |
+| Branch | `master` (tracks `origin/master`) |
+| Remote | `https://github.com/crastatelvin/VeritasLayer.git` |
+| Last verified commit | `HEAD` of the docs/continuity commit that added this file (run `git log -1 --format='%H %s'`) |
+| Design status | Approved — [`docs/DESIGN.md`](./DESIGN.md) v2.0 |
+| Plan status | Active — [`docs/IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) v2.0 |
+| Current milestone | **M0 — Foundations** (not started) |
+| Next task | **M0.1 — Monorepo workspace** |
+| In progress | none |
+| Blockers | none |
+| LLM keys | none set; zero-key mode is the default and required for all tests |
+| Docker | absent; do not introduce a Docker requirement into dev/test |
+
+**What is done:** complete v2 design, implementation plan, tracker, conventions, ADR index, handoff, `AGENTS.md`, Apache-2.0 `LICENSE`, README v2 banner. No application code has been written yet; legacy v1 code is still present until M0.9 removes it.
+
+**What is next (in order):** M0.1 → M0.2 → M0.3 → M0.4 → M0.7 → M0.5 → M0.6 → M0.8 → M0.9, then tag `milestone-M0` and start M1.1. Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
+
+---
+
+## 2. How to resume (any provider, any session)
+
+1. Read, in order: this file → `docs/TRACKER.md` (current milestone + next task) → `docs/CONVENTIONS.md` → the relevant section of `docs/DESIGN.md` → `AGENTS.md`.
+2. Run `git status` and `git log -3 --oneline`; the tree should be clean and match this handoff. If not, record the discrepancy before changing anything.
+3. If the workspace is fresh: `make bootstrap`, `make db`, `make check` (these targets are created by M0.1–M0.4; until then follow the task's acceptance notes in the tracker).
+4. Claim the first `[~]` task (or first `[ ]` in the current milestone): change it to `[~]` in `TRACKER.md`.
+5. Implement exactly what the task and its DESIGN section specify; add the tests listed in the acceptance line.
+6. Run the acceptance command; tick `[x]` only on pass; add verification evidence to the commit message (`Verify: ...`).
+7. Update this file (section 3), commit with a conventional message (`Refs: <task-id>`), and push to `origin` (solo flow) or open/update a PR (parallel flow).
+8. If you stop mid-task: commit to `wip/<task-id>-<slug>`, push the branch, and fill in section 3 with exactly what is done, what fails, and the next command.
+
+**Parallel work:** one workstream per branch/worktree. Safe splits: (a) verifier + ledger/API, (b) web, (c) SDK, (d) docs/tests/scripts. Task IDs are unique so tracker merges are mechanical; never have two agents edit the same feature folder on separate branches without coordinating in `HANDOFF.md`.
+
+---
+
+## 3. Session log (newest first)
+
+### 2026-12-21 — Planning complete, implementation not started
+
+- **Done:** wrote `DESIGN.md`, `IMPLEMENTATION_PLAN.md`, `TRACKER.md`, `CONVENTIONS.md`, `HANDOFF.md`, `docs/adr/README.md`, `AGENTS.md`; added Apache-2.0 `LICENSE`; corrected README license + added v2 rebuild banner.
+- **Verified:** docs committed and pushed; legacy v1 untouched (still contains known defects; do not build on it — M0.9 deletes it after the new skeleton is green).
+- **Next command after checkout:** start M0.1 (create root `pyproject.toml` uv workspace, `apps/api`, `packages/verifier`, `packages/sdk-python`, `Makefile`, `.env.example`, `.gitignore` updates). Acceptance: `uv sync` succeeds and `python -c "import veritas_api, veritas_verify, veritaslayer"` works.
+- **Decisions made this session:** defaults D1–D10 in DESIGN §16.2 (Apache-2.0; React 19 + Vite SPA; no hard CE caps; AWS primary cloud; `none` LLM default; pricing hypothesis; keep name; Python verifier first; SOC 2 Type I readiness at GA). None require founder input before M0; D3/D4/D5/D7/D8 should be confirmed by their revisit milestones.
+- **Known issues / cautions:**
+  - Local Postgres server binaries exist (`/usr/bin/postgres`, `initdb`, `pg_ctl`) and `psql` is 18.7, but **no cluster is initialized or running yet**; M0.2 creates `.pgdata` on port `55432`.
+  - `vector` 0.8.7, `pg_trgm`, `pgcrypto` are available; Docker/Podman are absent; pnpm/bun are absent (use npm).
+  - Legacy v1 (`backend/`, `frontend/`, `sdk/`, `tests/`) is broken (e.g. `sqlite3` in requirements, MIT claim without LICENSE, unredacted JSON API keys). Do not run or extend it; delete at M0.9.
+  - `docs/screenshots/` still contains legacy v1 screenshots until replaced in M5.8.
+
+---
+
+## 4. Locked technical quick reference
+
+- **Product:** verifiable evidence ledger + evidence-grounded explainability + governance workflows for AI decisions. Three invariants to protect above all: durable chained acknowledgement (I1), offline tamper detection (I2), grounded/abstaining explanations (I3). Full list in DESIGN §1.3.
+- **Stack:** Python 3.14 + FastAPI + Pydantic v2 + psycopg3 + PostgreSQL 18; React 19 + Vite 8 + TypeScript + Tailwind v4 + Radix + TanStack + `@xyflow/react`; uv workspace + npm; pytest/Hypothesis/Playwright; Postgres jobs (`SKIP LOCKED`) + LISTEN/NOTIFY; `ObjectStore` LocalFS/S3 Object Lock; `KeyProvider`/`Signer` local/KMS; provider-agnostic LLM adapters (`none` default).
+- **Ports/DB:** Postgres `127.0.0.1:55432` (`veritas_dev`, `veritas_test`), API `:8000`, web `:5173`.
+- **Do not add to v2.0:** Docker requirement for dev, Kafka/Redis/ClickHouse/microservices before measured thresholds, Next.js, ORM, LLM keys in tests, blockchain, fake metrics, provider-specific fields in schema/UI.
+- **Commands (once M0.1–M0.4 land):** `make bootstrap`, `make db`, `make migrate`, `make dev`, `make seed`, `make check`, `make test`, `make e2e`, `make bench`, `make load`, `make smoke`, `make reset`. Until then, each task's acceptance line is the command.
+
+---
+
+## 5. Session close template (copy into section 3)
+
+```
+### YYYY-MM-DD — <short session title>
+
+- **Done:** <task IDs + summary>
+- **Verified:** <commands/tests run and results>
+- **Next task:** <task ID + first action>
+- **Blockers / open questions:** <none or specifics>
+- **Decisions made:** <if any; link ADR/design edit>
+- **Working tree:** clean / branch wip/<task-id> pushed with <state>
+- **Last commit:** <SHA> <subject>
+```
+
+## 6. Never do
+
+- Never commit secrets, `.env`, real customer data, or private keys.
+- Never tick a tracker box without running its acceptance check.
+- Never push failing tests or broken migrations to `master`.
+- Never change the canonical event schema, hash formula, bundle format, or verifier trust model without updating `DESIGN.md`, ADRs, verifier tests and the tracker together.
+- Never let a provider-specific field, SDK, or prompt leak outside its adapter.
+- Never weaken or skip a tamper, authz, cross-tenant, or security test to make CI pass.
+- Never leave a session without updating this file and pushing.
