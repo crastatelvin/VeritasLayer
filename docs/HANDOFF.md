@@ -44,6 +44,14 @@
 
 ## 3. Session log (newest first)
 
+### 2026-12-21 — M2.9 quickstart example + seed + smoke
+
+- **Done:** M2.9 — `docs/quickstart.md` (install, database and roles, run the stack, register an account and API key, run the example, verify a bundle offline, seed demo data, environment checks, troubleshooting); `packages/sdk-python/examples/quickstart.py` (factory-built `@AuditTrace` agent with a tool span and a refund decision); `scripts/seed.py` (idempotent demo workspace: Acme AI org, owner, project/environment, admin ingest key, 25 traces × 8 decisions = 200 decisions spread over 30 days, prints credentials once); `scripts/smoke.py` (end-to-end against a running API: health/ready/version, register, key, ingest, decision read, explanation, proof export, download, offline verification with `veritas_verify`; injectable async client so it also runs in tests).
+- **Verified:** `make check` green — 489 tests, 1 skipped (live), 94.10% coverage; seed test runs twice (second is a no-op); the smoke test runs the full flow inside pytest and reports the bundle verified; the SDK quickstart example delivers a tool span and a decision through a mock transport.
+- **Next task:** M2.10 — provider-switch invariant E2E (same evidence pack through `none`, mock A and mock B; identical API/DB/UI shape and a valid chain).
+- **Decisions:** the seed connects as the database owner (development tool, documented) and is idempotent by demo-org existence rather than by replaying batch receipts; the smoke script is a library function plus CLI so CI/tests can run it without a live server; the quickstart documents the current lack of a sign-up screen (onboarding is M5.4).
+- **Working tree:** clean on `master` after commit.
+
 ### 2026-12-21 — M2.7 Python SDK core
 
 - **Done:** M2.7 — `packages/sdk-python/veritaslayer/`: `config.py` (validated frozen `Config` with `from_env`), `context.py` (contextvars trace/span state shared safely across threads/tasks), `errors.py` (`VeritasError` hierarchy), `spool.py` (SQLite WAL spool with idempotency-key rows, attempts/next-attempt scheduling and bounded fail modes), `transport.py` (gzip POST with bearer token and `Idempotency-Key`, exponential backoff with jitter, 429 `Retry-After`, 5xx/network retries, 4xx drop), `client.py` (`VeritasClient` with trace/span/decision capture, local redaction, per-trace payload chunking, spooled enqueue, background flusher, `flush`/`async_flush`/`shutdown`), `decorators.py` (`@AuditTrace` for sync and async functions, nested calls as child spans, metadata capture mode), package exports and `README.md` quickstart.
