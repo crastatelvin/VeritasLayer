@@ -11,19 +11,19 @@
 | Date | 2026-12-21 |
 | Branch | `master` (tracks `origin/master`) |
 | Remote | `https://github.com/crastatelvin/VeritasLayer.git` |
-| Last verified commit | see `git log -1` — M0.5 web skeleton (`feat(web): ...`) |
+| Last verified commit | see `git log -1` — M0.6 CI workflow (`ci: ...`) + `fix(web): track src/lib` |
 | Design status | Approved — [`docs/DESIGN.md`](./DESIGN.md) v2.0 |
 | Plan status | Active — [`docs/IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) v2.0 |
-| Current milestone | **M0 — Foundations** (in progress: M0.1–M0.5, M0.7 done) |
-| Next task | **M0.6 — CI workflow** |
+| Current milestone | **M0 — Foundations** (in progress: M0.1–M0.7 done) |
+| Next task | **M0.8 — Threat model + data map** |
 | In progress | none |
 | Blockers | none |
 | LLM keys | none set; zero-key mode is the default and required for all tests |
 | Docker | absent; do not introduce a Docker requirement into dev/test |
 
-**What is done:** complete v2 design + plan + continuity docs; M0.1 uv workspace (`apps/api`, `packages/verifier`, `packages/sdk-python`, `Makefile`, `.env.example`); M0.2 local Postgres helper (`scripts/pg.sh`, cluster at `.pgdata` on `127.0.0.1:55432`) and idempotent migration runner (`db/migrate.py`, `0001_identity.sql`); M0.3 API skeleton (`veritas_api`: typed settings with production validation, JSON logging, RFC 9457 errors, request-ID/security-header middleware, `/healthz`, `/readyz`, `/metrics`, `/v1/version`); M0.4 test harness (Postgres test-DB fixture resetting/migrating `veritas_test` per session, Hypothesis dev/ci profiles, branch coverage gate at 85% wired into `make check` via `make coverage`, sample integration + property tests); M0.7 verifier core (`packages/verifier/veritas_verify`: `canonical.py` RFC 8785 JCS + hash formatting, `events.py` `vl:event:v1` hash + chain checks, `merkle.py` RFC 6962/9162 tree + inclusion/consistency proofs, `checkpoints.py` Ed25519/ECDSA P-256 signing + checkpoint chain/trust verification, `bundle.py` manifest/key schema v1 + file digest verification; 79 tests incl. RFC vectors and Hypothesis mutation properties, 100% branch coverage on verifier); M0.5 web skeleton (`apps/web`: Vite 8 + React 19 + TS strict + Tailwind v4 "The Ledger" token layer with light/dark themes, TanStack Router/Query, app shell with sidebar/topbar, overview with honest empty/error states, login placeholder, 404 and `/design/tokens` token sheet; initial JS 140.87 kB gzip / CSS 5.62 kB gzip, under the 250 kB budget). Legacy v1 code is still present until M0.9 removes it.
+**What is done:** complete v2 design + plan + continuity docs; M0.1 uv workspace (`apps/api`, `packages/verifier`, `packages/sdk-python`, `Makefile`, `.env.example`); M0.2 local Postgres helper (`scripts/pg.sh`, cluster at `.pgdata` on `127.0.0.1:55432`) and idempotent migration runner (`db/migrate.py`, `0001_identity.sql`); M0.3 API skeleton (`veritas_api`: typed settings with production validation, JSON logging, RFC 9457 errors, request-ID/security-header middleware, `/healthz`, `/readyz`, `/metrics`, `/v1/version`); M0.4 test harness (Postgres test-DB fixture resetting/migrating `veritas_test` per session, Hypothesis dev/ci profiles, branch coverage gate at 85% wired into `make check` via `make coverage`, sample integration + property tests); M0.7 verifier core (`packages/verifier/veritas_verify`: `canonical.py` RFC 8785 JCS + hash formatting, `events.py` `vl:event:v1` hash + chain checks, `merkle.py` RFC 6962/9162 tree + inclusion/consistency proofs, `checkpoints.py` Ed25519/ECDSA P-256 signing + checkpoint chain/trust verification, `bundle.py` manifest/key schema v1 + file digest verification; 79 tests incl. RFC vectors and Hypothesis mutation properties, 100% branch coverage on verifier); M0.5 web skeleton (`apps/web`: Vite 8 + React 19 + TS strict + Tailwind v4 "The Ledger" token layer with light/dark themes, TanStack Router/Query, app shell with sidebar/topbar, overview with honest empty/error states, login placeholder, 404 and `/design/tokens` token sheet; initial JS 140.87 kB gzip / CSS 5.62 kB gzip, under the 250 kB budget); M0.6 CI workflow (`.github/workflows/ci.yml` with backend Postgres 18 service + ruff/mypy/pytest/pip-audit, web npm ci/typecheck/build/npm audit, full-history gitleaks, docs link checker `scripts/check_docs_links.py`; actions pinned by SHA; required checks in CONVENTIONS §7.1). Legacy v1 code is still present until M0.9 removes it.
 
-**What is next (in order):** M0.6 → M0.8 → M0.9, then tag `milestone-M0` and start M1.1. Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
+**What is next (in order):** M0.8 → M0.9, then tag `milestone-M0` and start M1.1. Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
 
 ---
 
@@ -43,6 +43,14 @@
 ---
 
 ## 3. Session log (newest first)
+
+### 2026-12-21 — M0.6 CI workflow
+
+- **Done:** M0.6 — `.github/workflows/ci.yml`: `Backend (Python 3.14)` with `pgvector/pgvector:pg18` service on `127.0.0.1:55432`, uv 0.14 + Python 3.14, ruff check/format, mypy strict, pytest with coverage, pip-audit; `Web (Node 26)` with `npm ci`, typecheck, build, `npm audit --audit-level=high`; `Secret scan (gitleaks)` full history using `.gitleaks.toml` (allowlists only the design-doc `Idempotency-Key` example); `Docs link check` via `scripts/check_docs_links.py` (relative links + GitHub heading anchors, unit tested); all actions pinned by commit SHA; required checks documented in `docs/CONVENTIONS.md` §7.1. Also fixed `.gitignore`: Python `lib/` rule was hiding `apps/web/src/lib/` (now root-anchored `/lib/`, `/lib64/`), tracked the four missing web lib files, and added `scripts/dev.sh` + `make dev` wiring from M0.5.
+- **Verified:** GitHub Actions run [50793064214](https://github.com/crastatelvin/VeritasLayer/actions/runs/50793064214) on `67d625d` — all four jobs `success` (Backend, Web, Secret scan, Docs link check); local `make check` green (118 Python tests, 97.76% coverage + web build); `actionlint` clean; local gitleaks scan no leaks; docs link check 71 links in 9 files. The first CI run (`89a75d2`) caught the missing `src/lib` files in the Web job; fixed in `67d625d`.
+- **Next task:** M0.8 — threat model + data map (`docs/security/THREAT_MODEL.md`, `docs/security/DATA_MAP.md` derived from DESIGN §5.9/§11).
+- **Decisions:** CI backend runs on Python 3.14 with uv 0.14.0 and Node 26 matching local toolchains; web dependency audit fails only on high/critical; docs link check does not fetch external URLs so CI has no third-party network dependency; workflow uses `push` to `master`, PRs and manual dispatch with concurrency cancel-in-progress.
+- **Working tree:** clean on `master` after commit.
 
 ### 2026-12-21 — M0.5 web skeleton
 
