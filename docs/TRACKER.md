@@ -98,7 +98,7 @@
   - *Verify:* gates enforced for baseline/mock; report generated; injection corpus 100% blocked.
 - [x] **M2.6 Web explainability** — Reasoning tab (template skeleton, AI steps, citation chips → evidence panel, per-step verification, abstention banner, regenerate + version selector, AI-generated chip), Evidence Graph real DAG, Trace explorer waterfall + inspector
   - *Verify:* Playwright template + mock-provider paths; citation click highlights evidence; axe clean; accessible graph fallback.
-- [ ] **M2.7 Python SDK core** — config, sync/async `@AuditTrace`, contextvars, `vl.span`, `record_decision`, batching/gzip/timeouts/retries/jitter/429, idempotency, SQLite spool + bounded fail modes, flush/shutdown, redaction v2, exception safety, packaging + tests
+- [x] **M2.7 Python SDK core** — config, sync/async `@AuditTrace`, contextvars, `vl.span`, `record_decision`, batching/gzip/timeouts/retries/jitter/429, idempotency, SQLite spool + bounded fail modes, flush/shutdown, redaction v2, exception safety, packaging + tests
   - *Verify:* sync/async/nested/concurrent tests; API down → spool → redeliver no dupes; README example runs.
 - [ ] **M2.8 SDK auto-instrumentation** — OpenAI SDK wrapper + LangChain/LangGraph callback handler (LLM/tool/retrieval spans, model/token attrs), opt-in `vl.instrument()`
   - *Verify:* example agent trace has LLM + tool spans; fake-client tests; SDK error never breaks app.

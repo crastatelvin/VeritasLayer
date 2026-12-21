@@ -11,11 +11,11 @@
 | Date | 2026-12-21 |
 | Branch | `master` (tracks `origin/master`) |
 | Remote | `https://github.com/crastatelvin/VeritasLayer.git` |
-| Last verified commit | see `git log -1` — M2.6 web explainability (`feat(web): ...`) |
+| Last verified commit | see `git log -1` — M2.7 Python SDK core (`feat(sdk): ...`) |
 | Design status | Approved — [`docs/DESIGN.md`](./DESIGN.md) v2.0 |
 | Plan status | Active — [`docs/IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) v2.0 |
-| Current milestone | **M2 — Explainability and Python SDK** (in progress: M2.1–M2.6 done) |
-| Next task | **M2.7 — Python SDK core** |
+| Current milestone | **M2 — Explainability and Python SDK** (in progress: M2.1–M2.7 done) |
+| Next task | **M2.8 — SDK auto-instrumentation** |
 | In progress | none |
 | Blockers | none |
 | LLM keys | none set; zero-key mode is the default and required for all tests |
@@ -23,7 +23,7 @@
 
 **What is done:** complete v2 design + plan + continuity docs; M0.1 uv workspace (`apps/api`, `packages/verifier`, `packages/sdk-python`, `Makefile`, `.env.example`); M0.2 local Postgres helper (`scripts/pg.sh`, cluster at `.pgdata` on `127.0.0.1:55432`) and idempotent migration runner (`db/migrate.py`, `0001_identity.sql`); M0.3 API skeleton (`veritas_api`: typed settings with production validation, JSON logging, RFC 9457 errors, request-ID/security-header middleware, `/healthz`, `/readyz`, `/metrics`, `/v1/version`); M0.4 test harness (Postgres test-DB fixture resetting/migrating `veritas_test` per session, Hypothesis dev/ci profiles, branch coverage gate at 85% wired into `make check` via `make coverage`, sample integration + property tests); M0.7 verifier core (`packages/verifier/veritas_verify`: `canonical.py` RFC 8785 JCS + hash formatting, `events.py` `vl:event:v1` hash + chain checks, `merkle.py` RFC 6962/9162 tree + inclusion/consistency proofs, `checkpoints.py` Ed25519/ECDSA P-256 signing + checkpoint chain/trust verification, `bundle.py` manifest/key schema v1 + file digest verification; 79 tests incl. RFC vectors and Hypothesis mutation properties, 100% branch coverage on verifier); M0.5 web skeleton (`apps/web`: Vite 8 + React 19 + TS strict + Tailwind v4 "The Ledger" token layer with light/dark themes, TanStack Router/Query, app shell with sidebar/topbar, overview with honest empty/error states, login placeholder, 404 and `/design/tokens` token sheet; initial JS 140.87 kB gzip / CSS 5.62 kB gzip, under the 250 kB budget); M0.6 CI workflow (`.github/workflows/ci.yml` with backend Postgres 18 service + ruff/mypy/pytest/pip-audit, web npm ci/typecheck/build/npm audit, full-history gitleaks, docs link checker `scripts/check_docs_links.py`; actions pinned by SHA; required checks in CONVENTIONS §7.1); M0.8 security docs (`docs/security/THREAT_MODEL.md` — trust boundaries, STRIDE + supply chain review mapped to controls/verification/milestones, ledger abuse cases, preliminary OWASP LLM Top 10 mapping, residual risks, invariant verification map; `docs/security/DATA_MAP.md` — data subjects, inventory by category with storage/protection/retention/access, flows, encryption/key hierarchy, DSAR/legal hold/crypto-shredding, sub-processors/LLM/residency, open items; both linked from DESIGN §5.9/§11.1/§11.5); M0.9 legacy v1 removed (`backend/`, `frontend/`, `sdk/`, `tests/`, `docker-compose.yml`, legacy screenshots) and README rewritten for v2 (honest status, quickstart, docs/security links, legacy note); ruff/mypy legacy excludes and `.gitignore` legacy entries removed, workspace tests now linted.
 
-**What is next (in order):** M2.7 → M2.10 (Explainability and Python SDK). Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
+**What is next (in order):** M2.8 → M2.10 (Explainability and Python SDK). Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
 
 ---
 
@@ -43,6 +43,14 @@
 ---
 
 ## 3. Session log (newest first)
+
+### 2026-12-21 — M2.7 Python SDK core
+
+- **Done:** M2.7 — `packages/sdk-python/veritaslayer/`: `config.py` (validated frozen `Config` with `from_env`), `context.py` (contextvars trace/span state shared safely across threads/tasks), `errors.py` (`VeritasError` hierarchy), `spool.py` (SQLite WAL spool with idempotency-key rows, attempts/next-attempt scheduling and bounded fail modes), `transport.py` (gzip POST with bearer token and `Idempotency-Key`, exponential backoff with jitter, 429 `Retry-After`, 5xx/network retries, 4xx drop), `client.py` (`VeritasClient` with trace/span/decision capture, local redaction, per-trace payload chunking, spooled enqueue, background flusher, `flush`/`async_flush`/`shutdown`), `decorators.py` (`@AuditTrace` for sync and async functions, nested calls as child spans, metadata capture mode), package exports and `README.md` quickstart.
+- **Verified:** `make check` green — 476 tests, 1 skipped (live), 94.11% coverage; 26 SDK tests cover sync/async capture, nested spans with parent IDs, exception re-raise with error status, concurrent traces isolated by contextvars, outage → spool → redelivery with the same idempotency key (no duplicates), 4xx drop, 429 handling, spool fail modes, redaction of captured values, metadata capture, active-trace requirements, config validation/env, background flush, shutdown flush, transport retries and the README quickstart shape.
+- **Next task:** M2.8 — SDK auto-instrumentation (OpenAI SDK wrapper, LangChain/LangGraph callback handler, opt-in `vl.instrument()`).
+- **Decisions:** the SDK is sync-first with a background flusher thread (async code uses the same non-network path; `async_flush` offloads the blocking flush); one ingest payload per trace chunk with the trace repeated when a trace exceeds the server item limit (projection upserts keep the trace consistent); the spool row id doubles as the idempotency key so retries after a restart are deduplicated by the server; transport tests inject `httpx.MockTransport` instead of running a server.
+- **Working tree:** clean on `master` after commit.
 
 ### 2026-12-21 — M2.6 web explainability
 
