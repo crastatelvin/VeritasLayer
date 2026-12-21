@@ -71,6 +71,7 @@ cd VeritasLayer
 make bootstrap   # uv sync --all-packages + npm install in apps/web
 make db          # initialize (if needed) and start local PostgreSQL 18 on 127.0.0.1:55432
 make migrate     # apply db/migrations
+make db-roles    # create runtime/migration roles and grants
 make check       # ruff + format + mypy + pytest with coverage + web typecheck/build
 make dev         # API on :8000 and web console on :5173 (Ctrl-C stops both)
 ```

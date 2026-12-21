@@ -1,0 +1,68 @@
+"""Job handlers dispatched by the worker."""
+
+from __future__ import annotations
+
+from functools import partial
+from typing import Any
+
+from ..db import fetchall, tenant_connection
+from ..ledger.checkpoints import checkpoint_stream
+from ..metrics import CHECKPOINT_AGE_SECONDS, CHECKPOINT_LAG_EVENTS
+from ..services import build_object_store
+from ..settings import Settings
+from ..storage import ObjectStore
+from ..timeutil import utcnow
+
+CHECKPOINT_SCAN = "checkpoint.scan"
+_CANDIDATE_LIMIT = 100
+_LAG_SAMPLE_LIMIT = 1000
+
+
+async def _candidates(
+    settings: Settings,
+    *,
+    max_age_seconds: int,
+    min_events: int,
+    limit: int = _CANDIDATE_LIMIT,
+) -> list[dict[str, Any]]:
+    async with tenant_connection(settings) as conn:
+        return await fetchall(
+            conn,
+            "SELECT * FROM vl_checkpoint_candidates(%s, %s, %s)",
+            (limit, max_age_seconds, min_events),
+        )
+
+
+async def checkpoint_scan(
+    payload: dict[str, Any],
+    *,
+    settings: Settings,
+    object_store: ObjectStore,
+) -> None:
+    """Checkpoint eligible streams and refresh checkpoint lag/age metrics."""
+    candidates = await _candidates(
+        settings,
+        max_age_seconds=settings.checkpoint_interval_seconds,
+        min_events=settings.checkpoint_max_events,
+    )
+    for candidate in candidates:
+        await checkpoint_stream(
+            settings, candidate["org_id"], candidate["stream_id"], object_store=object_store
+        )
+
+    pending = await _candidates(settings, max_age_seconds=0, min_events=0, limit=_LAG_SAMPLE_LIMIT)
+    CHECKPOINT_LAG_EVENTS.set(sum(row["head_seq"] - row["checkpointed_seq"] for row in pending))
+    now = utcnow()
+    ages = [
+        (now - row["last_checkpoint_at"]).total_seconds()
+        for row in pending
+        if row["last_checkpoint_at"] is not None
+    ]
+    CHECKPOINT_AGE_SECONDS.set(max(ages) if ages else 0.0)
+
+
+def default_handlers(settings: Settings) -> dict[str, Any]:
+    object_store = build_object_store(settings)
+    return {
+        CHECKPOINT_SCAN: partial(checkpoint_scan, settings=settings, object_store=object_store),
+    }

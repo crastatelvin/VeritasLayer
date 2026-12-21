@@ -27,6 +27,25 @@ HTTP_REQUEST_DURATION_SECONDS = Histogram(
     registry=REGISTRY,
 )
 
+CHECKPOINT_LAG_EVENTS = Gauge(
+    "vl_checkpoint_lag_events",
+    "Ledger events not yet covered by a signed checkpoint (all streams).",
+    registry=REGISTRY,
+)
+
+CHECKPOINT_AGE_SECONDS = Gauge(
+    "vl_checkpoint_age_seconds",
+    "Age of the oldest active stream's latest checkpoint, in seconds.",
+    registry=REGISTRY,
+)
+
+JOBS_PROCESSED_TOTAL = Counter(
+    "vl_jobs_processed_total",
+    "Background jobs processed by the worker.",
+    ["kind", "result"],
+    registry=REGISTRY,
+)
+
 BUILD_INFO = Gauge(
     "vl_build_info",
     "Build information; always 1.",

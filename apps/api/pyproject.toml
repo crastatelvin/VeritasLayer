@@ -22,6 +22,10 @@ dependencies = [
     "veritaslayer-sdk",
 ]
 
+[project.scripts]
+vl-api = "veritas_api.cli:main"
+vl-worker = "veritas_api.jobs.worker:main"
+
 [tool.uv.sources]
 veritas-verify = { workspace = true }
 veritaslayer-sdk = { workspace = true }

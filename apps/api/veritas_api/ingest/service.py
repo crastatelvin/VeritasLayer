@@ -31,7 +31,7 @@ from ..crypto import (
     payload_aad,
     wrap_event_key,
 )
-from ..db import DbConnection, execute, fetchone
+from ..db import DbConnection, advisory_lock, execute, fetchone
 from ..errors import (
     IdempotencyKeyReused,
     LedgerIntegrityError,
@@ -168,10 +168,6 @@ def _redaction_config(project_settings: dict[str, Any]) -> RedactionConfig:
         return RedactionConfig()
 
 
-async def _lock(conn: DbConnection, key: str) -> None:
-    await fetchone(conn, "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (key,))
-
-
 async def _resolve_project(
     conn: DbConnection, org_id: uuid.UUID, project_id: uuid.UUID | None
 ) -> dict[str, Any]:
@@ -242,7 +238,7 @@ async def _get_or_create_tenant_dek(
     conn: DbConnection, org_id: uuid.UUID, key_provider: LocalKeyProvider
 ) -> bytes:
     """Return the active tenant DEK, creating it under an advisory lock if absent."""
-    await _lock(conn, f"tenant-dek:{org_id}")
+    await advisory_lock(conn, f"tenant-dek:{org_id}")
     row = await fetchone(
         conn,
         """
@@ -291,7 +287,7 @@ async def ingest_batch(
     """Persist one ingest batch atomically. Returns ``(response, replayed)``."""
     org_id: uuid.UUID = principal.org_id
 
-    await _lock(conn, f"idem:{org_id}:{idempotency_key}")
+    await advisory_lock(conn, f"idem:{org_id}:{idempotency_key}")
     existing = await fetchone(
         conn,
         """
@@ -321,7 +317,7 @@ async def ingest_batch(
     redaction = _redaction_config(project["settings"] or {})
 
     stream_id = f"agent:{request.agent.name}:{request.environment}"
-    await _lock(conn, f"{org_id}:{stream_id}")
+    await advisory_lock(conn, f"{org_id}:{stream_id}")
     head = await fetchone(
         conn,
         """

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the API and the web dev server together. Ctrl-C stops both.
+# Run the API, the background worker and the web dev server together. Ctrl-C stops all.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -15,6 +15,7 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 uv run uvicorn veritas_api.main:app --reload --host 127.0.0.1 --port 8000 &
+uv run vl-worker &
 (
   cd apps/web
   npm run dev

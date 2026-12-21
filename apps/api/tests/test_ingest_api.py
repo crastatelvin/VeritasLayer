@@ -5,9 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import uuid
-from datetime import UTC
 from pathlib import Path
-from typing import Any
 
 import httpx
 import pytest
@@ -23,103 +21,13 @@ from veritas_api.storage import LocalFSStore
 from veritas_verify.canonical import sha256_bytes
 from veritas_verify.events import verify_event_chain
 
-from .helpers import create_api_key, register_user
-
-
-def _iso(offset_seconds: int = 0) -> str:
-    from datetime import datetime, timedelta
-
-    value = datetime.now(UTC) + timedelta(seconds=offset_seconds)
-    return value.isoformat(timespec="milliseconds").replace("+00:00", "Z")
-
-
-def _ingest_body(
-    agent_name: str, *, decision_summary: str = "Denied claim CLM-8841"
-) -> dict[str, Any]:
-    return {
-        "agent": {
-            "name": agent_name,
-            "version": "2.3.1",
-            "framework": "langgraph",
-            "risk_class": "high",
-        },
-        "environment": "production",
-        "trace": {
-            "trace_id": uuid.uuid4().hex,
-            "name": "evaluate_claim",
-            "status": "ok",
-            "started_at": _iso(),
-            "ended_at": _iso(1),
-            "attributes": {"model": "test-model"},
-        },
-        "spans": [
-            {
-                "span_id": "s1",
-                "kind": "retrieval",
-                "name": "policy_docs",
-                "started_at": _iso(),
-                "ended_at": _iso(1),
-                "attributes": {"doc_ids": ["pol-17", "pol-42"]},
-            },
-            {
-                "span_id": "s2",
-                "parent_span_id": "s1",
-                "kind": "llm",
-                "name": "reason",
-                "started_at": _iso(),
-                "ended_at": _iso(1),
-                "attributes": {"input_tokens": 912, "output_tokens": 144},
-            },
-        ],
-        "decisions": [
-            {
-                "decision_type": "claim_denial",
-                "subject_ref": "customer:9f2c",
-                "outcome": "deny",
-                "risk": "high",
-                "summary": decision_summary,
-                "rationale": (
-                    "Policy 17 section 4.2 excludes conditions documented within 12 months."
-                ),
-                "evidence": [
-                    {
-                        "kind": "document",
-                        "label": "Policy 17 §4.2",
-                        "content": {
-                            "text": "contact alice@example.com",
-                            "api_key": "sk-super-secret-1234567890",
-                        },
-                        "source_uri": "kb://policies/17#4.2",
-                    }
-                ],
-                "attributes": {"amount_usd": 4200},
-            }
-        ],
-    }
-
-
-async def _ingest_auth(client: httpx.AsyncClient) -> tuple[dict, dict]:
-    """Register a user and return (registration body, an ingest-scoped API key)."""
-    user = await register_user(client)
-    key = await create_api_key(client, ["ingest"], name="ingest key")
-    return user, key
-
-
-async def _ingest(
-    client: httpx.AsyncClient,
-    key: str,
-    body: dict[str, Any],
-    *,
-    idempotency_key: str | None = None,
-) -> httpx.Response:
-    return await client.post(
-        "/v1/ingest",
-        json=body,
-        headers={
-            "Authorization": f"Bearer {key}",
-            "Idempotency-Key": idempotency_key or uuid.uuid4().hex,
-        },
-    )
+from .helpers import (
+    create_api_key,
+    register_user,
+)
+from .helpers import ingest as _ingest
+from .helpers import ingest_auth as _ingest_auth
+from .helpers import ingest_body as _ingest_body
 
 
 async def test_ingest_records_chained_encrypted_events(

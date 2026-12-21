@@ -94,6 +94,19 @@ def db_conn(migrated_test_db: str) -> Iterator[psycopg.Connection[tuple[object, 
 
 
 @pytest.fixture
+async def async_db_conn(migrated_test_db: str) -> AsyncIterator[psycopg.AsyncConnection]:
+    """Async connection with dict rows for testing async DB helpers."""
+    from psycopg.rows import dict_row
+
+    conn = await psycopg.AsyncConnection.connect(migrated_test_db, row_factory=dict_row)
+    try:
+        yield conn
+    finally:
+        await conn.rollback()
+        await conn.close()
+
+
+@pytest.fixture
 def api_settings(migrated_test_db: str, tmp_path: Path):
     """Test settings whose DB connections SET ROLE to the real runtime role (RLS enforced)."""
     from veritas_api.settings import Settings

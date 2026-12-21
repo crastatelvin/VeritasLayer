@@ -65,7 +65,7 @@
   - *Verify:* PII corpus zero leaks incl. `"api_key": "sk-…"`, nested objects, arrays, headers.
 - [x] **M1.6 Ingest service + `POST /v1/ingest`** — validation/limits, server redaction, encryption, object write, advisory-locked transaction, chain + projections + idempotency, receipts, NOTIFY, RFC 9457 errors
   - *Verify:* batch atomic; replay returns same receipts; concurrent same-stream writes have no gaps/dupes; cross-tenant 404; wrong-body replay 409.
-- [ ] **M1.7 Jobs + worker + checkpoints** — `jobs` table, leases/heartbeat, `FOR UPDATE SKIP LOCKED`, backoff/dead-letter, scheduler leader, `vl-worker`; checkpoint every 60 s or 1,000 events, Merkle root + signature + checkpoint chain + object store
+- [x] **M1.7 Jobs + worker + checkpoints** — `jobs` table, leases/heartbeat, `FOR UPDATE SKIP LOCKED`, backoff/dead-letter, scheduler leader, `vl-worker`; checkpoint every 60 s or 1,000 events, Merkle root + signature + checkpoint chain + object store
   - *Verify:* contiguous checkpoint chain; idempotent rerun; lag metric; checkpoint verifies with public key.
 - [ ] **M1.8 Ledger + decision query API** — streams, events, event detail, checkpoints, keys/trust anchors, inclusion + consistency proofs, decisions list/detail/trace; keyset pagination + filters
   - *Verify:* proofs verify with verifier library; pagination stable under inserts; RLS enforced.

@@ -62,8 +62,8 @@ dev: ## run API and web dev servers together (Ctrl-C stops both)
 dev-api: ## run API with reload
 	$(UV) run uvicorn veritas_api.main:app --reload --host 127.0.0.1 --port 8000
 
-dev-worker: ## run worker (once M1.7 exists)
-	@echo "vl-worker not implemented yet (M1.7)"
+dev-worker: ## run the background worker (jobs, checkpoints)
+	$(UV) run vl-worker
 
 dev-web: ## run web dev server (once M0.5 exists)
 	@if [ -f apps/web/package.json ]; then cd apps/web && npm run dev; else echo "apps/web not created yet (M0.5)"; fi

@@ -49,6 +49,11 @@ async def execute(conn: DbConnection, query: str, params: tuple[object, ...] = (
         return cur.rowcount
 
 
+async def advisory_lock(conn: DbConnection, key: str) -> None:
+    """Take a transaction-scoped advisory lock (released on commit/rollback)."""
+    await fetchone(conn, "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (key,))
+
+
 async def set_org(conn: DbConnection, org_id: uuid.UUID) -> None:
     """Bind the tenant for the rest of the session (RLS reads ``app.org_id``)."""
     await conn.execute("SELECT set_config('app.org_id', %s, false)", (str(org_id),))
