@@ -61,7 +61,7 @@
   - *Verify:* overwrite refused; existing object hash mismatch fails; orphan write safe.
 - [ ] **M1.4 Identity + auth API** — register/login/logout/me, Argon2id, opaque session cookie + CSRF, org/project bootstrap, API keys CRUD (scopes, hash, prefix, expiry, revoke), login rate limiting
   - *Verify:* integration tests for login/logout/CSRF/revocation/key scopes; no secrets in logs.
-- [ ] **M1.5 Redaction engine v2** — shared structured-JSON recursion, sensitive-key rules, value recognizers, modes, custom rules; labeled PII corpus
+- [x] **M1.5 Redaction engine v2** — shared structured-JSON recursion, sensitive-key rules, value recognizers, modes, custom rules; labeled PII corpus
   - *Verify:* PII corpus zero leaks incl. `"api_key": "sk-…"`, nested objects, arrays, headers.
 - [ ] **M1.6 Ingest service + `POST /v1/ingest`** — validation/limits, server redaction, encryption, object write, advisory-locked transaction, chain + projections + idempotency, receipts, NOTIFY, RFC 9457 errors
   - *Verify:* batch atomic; replay returns same receipts; concurrent same-stream writes have no gaps/dupes; cross-tenant 404; wrong-body replay 409.

@@ -1,0 +1,146 @@
+[
+  {
+    "id": "sensitive-key-api-key",
+    "input": {"api_key": "sk-live-abc123def456ghi789jkl"},
+    "forbidden": ["sk-live-abc123def456ghi789jkl"],
+    "kinds": ["sensitive"]
+  },
+  {
+    "id": "sensitive-key-nested-object",
+    "input": {"credentials": {"password": "hunter2-correct-horse", "user": "svc"}},
+    "forbidden": ["hunter2-correct-horse"],
+    "kinds": ["sensitive"]
+  },
+  {
+    "id": "sensitive-key-x-api-key-header",
+    "input": {"headers": {"X-Api-Key": "abc123def456abc123def456"}},
+    "forbidden": ["abc123def456abc123def456"],
+    "kinds": ["sensitive"]
+  },
+  {
+    "id": "authorization-header-bearer",
+    "input": {"headers": {"Authorization": "Bearer 9f8e7d6c5b4a"}},
+    "forbidden": ["9f8e7d6c5b4a"],
+    "kinds": ["sensitive"]
+  },
+  {
+    "id": "set-cookie-header",
+    "input": {"headers": {"Set-Cookie": "vl_session=secret-session-value; HttpOnly"}},
+    "forbidden": ["secret-session-value"],
+    "kinds": ["sensitive"]
+  },
+  {
+    "id": "email-in-array",
+    "input": {"to": ["alice@example.com", "bob.smith+tag@sub.example.org"]},
+    "forbidden": ["alice@example.com", "bob.smith+tag@sub.example.org"],
+    "kinds": ["email"]
+  },
+  {
+    "id": "email-embedded-in-text",
+    "input": {"note": "Contact support at help@acme.test before Friday."},
+    "forbidden": ["help@acme.test"],
+    "kinds": ["email"]
+  },
+  {
+    "id": "nested-arrays-of-objects",
+    "input": {
+      "messages": [
+        {"role": "user", "content": {"email": "carol@example.net"}},
+        {"role": "tool", "content": [{"access_token": "tok_live_1234567890"}]}
+      ]
+    },
+    "forbidden": ["carol@example.net", "tok_live_1234567890"],
+    "kinds": ["email", "sensitive"]
+  },
+  {
+    "id": "jwt-value",
+    "input": {"header": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"},
+    "forbidden": ["eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"],
+    "kinds": ["jwt"]
+  },
+  {
+    "id": "pem-private-key",
+    "input": {"key": "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n-----END OPENSSH PRIVATE KEY-----"},
+    "forbidden": ["b3BlbnNzaC1rZXktdjEAAAAA"],
+    "kinds": ["private_key"]
+  },
+  {
+    "id": "credit-card-valid-luhn",
+    "input": {"card": "4111 1111 1111 1111"},
+    "forbidden": ["4111 1111 1111 1111"],
+    "kinds": ["credit_card"]
+  },
+  {
+    "id": "iban-valid",
+    "input": {"account": "DE89 3704 0044 0532 0130 00"},
+    "forbidden": ["DE89 3704 0044 0532 0130 00"],
+    "kinds": ["iban"]
+  },
+  {
+    "id": "ssn-with-context-key",
+    "input": {"ssn": "123-45-6789"},
+    "forbidden": ["123-45-6789"],
+    "kinds": ["ssn"]
+  },
+  {
+    "id": "ipv4-and-ipv6",
+    "input": {"client": "203.0.113.42", "peer": "2001:db8::1"},
+    "forbidden": ["203.0.113.42", "2001:db8::1"],
+    "kinds": ["ipv4", "ipv6"]
+  },
+  {
+    "id": "phone-e164",
+    "input": {"phone": "+14155550123"},
+    "forbidden": ["+14155550123"],
+    "kinds": ["phone"]
+  },
+  {
+    "id": "github-token",
+    "input": {"note": "token ghp_abcdefghijklmnopqrstuvwxyz0123456789 leaked"},
+    "forbidden": ["ghp_abcdefghijklmnopqrstuvwxyz0123456789"],
+    "kinds": ["api_key"]
+  },
+  {
+    "id": "aws-access-key",
+    "input": {"aws": "AKIAIOSFODNN7EXAMPLE"},
+    "forbidden": ["AKIAIOSFODNN7EXAMPLE"],
+    "kinds": ["api_key"]
+  },
+  {
+    "id": "slack-token",
+    "input": {"slack": "xoxb-123456789012-abcdefghijkl"},
+    "forbidden": ["xoxb-123456789012-abcdefghijkl"],
+    "kinds": ["api_key"]
+  },
+  {
+    "id": "openai-style-key-under-neutral-key",
+    "input": {"provider_value": "sk-proj-abcdefghijklmnop12345678"},
+    "forbidden": ["sk-proj-abcdefghijklmnop12345678"],
+    "kinds": ["api_key"]
+  },
+  {
+    "id": "bearer-token-in-text",
+    "input": {"message": "Retry with Bearer abcdef1234567890xyz please"},
+    "forbidden": ["abcdef1234567890xyz"],
+    "kinds": ["bearer_token"]
+  },
+  {
+    "id": "deeply-nested-mixed",
+    "input": {"a": [{"b": {"c": [{"api_key": "sk-nested-abcdefghijklmnop"}]}}]},
+    "forbidden": ["sk-nested-abcdefghijklmnop"],
+    "kinds": ["sensitive"]
+  },
+  {
+    "id": "non-string-scalars-preserved",
+    "input": {"count": 3, "ok": true, "nothing": null, "ratio": 0.5},
+    "forbidden": [],
+    "kinds": []
+  },
+  {
+    "id": "invalid-luhn-not-redacted",
+    "input": {"order": "4111 1111 1111 1112"},
+    "forbidden": [],
+    "kinds": [],
+    "kept": ["4111 1111 1111 1112"]
+  }
+]

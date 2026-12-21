@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import uuid
 from collections.abc import Callable
+from datetime import UTC
 
 import httpx
 import pytest
@@ -235,7 +236,16 @@ async def test_login_rate_limit_returns_429(
     api_client: httpx.AsyncClient,
     api_settings,
     db_conn,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # Freeze the clock mid-window so a minute boundary cannot reset the counters.
+    from datetime import datetime
+
+    from veritas_api.identity import service as identity_service
+
+    frozen = datetime(2026, 12, 21, 10, 15, 30, tzinfo=UTC)
+    monkeypatch.setattr(identity_service, "_utcnow", lambda: frozen)
+
     # Clear windows left by other tests and lower the limit for this test only.
     with db_conn.cursor() as cur:
         cur.execute("DELETE FROM rate_limits")
