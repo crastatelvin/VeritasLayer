@@ -4,7 +4,7 @@
 
 **Legend:** `[ ]` not started · `[~]` in progress · `[x]` done & verified
 **Current milestone:** M0 — Foundations
-**Next task:** M0.8
+**Next task:** M0.9
 **Design:** [`DESIGN.md`](./DESIGN.md) · **Plan:** [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) · **Rules:** [`CONVENTIONS.md`](./CONVENTIONS.md) · **Resume here:** [`HANDOFF.md`](./HANDOFF.md)
 
 > **Protocol for any provider/agent:** read `HANDOFF.md` → this file → `CONVENTIONS.md` → task's DESIGN section. Claim the first `[~]`/`[ ]` task in the current milestone by changing it to `[~]`, do the work, run the acceptance command, tick `[x]`, update `HANDOFF.md`, commit (`type(scope): summary`), push. Never tick without evidence. Parallel work uses a branch and one workstream per branch.
@@ -42,7 +42,7 @@
   - *Verify:* workflow green on pushed commit; required checks documented.
 - [x] **M0.7 Verifier core (test-first)** — `packages/verifier`: JCS wrapper + RFC 8785 vectors, `event_hash` formula, RFC 6962/9162 Merkle tree + inclusion + consistency proofs, checkpoint hash/signature verify, bundle schema v1; Hypothesis property tests (any mutation fails, valid bundle passes)
   - *Verify:* `pytest packages/verifier/tests`; 100% branch coverage on verifier core; RFC vectors pass.
-- [ ] **M0.8 Threat model + data map** — `docs/security/THREAT_MODEL.md`, `docs/security/DATA_MAP.md` derived from DESIGN §5.9/§11
+- [x] **M0.8 Threat model + data map** — `docs/security/THREAT_MODEL.md`, `docs/security/DATA_MAP.md` derived from DESIGN §5.9/§11
   - *Verify:* STRIDE table reviewed against controls; linked from DESIGN.
 - [ ] **M0.9 Remove legacy v1 + README v2** — delete legacy `backend/`, `frontend/`, `sdk/`, `tests/`, old `docker-compose.yml` after new skeleton is green; rewrite README for v2 (legacy note, quickstart placeholder, docs links)
   - *Verify:* CI green after removal; no imports of deleted code; README links valid.

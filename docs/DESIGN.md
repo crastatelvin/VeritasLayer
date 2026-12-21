@@ -389,6 +389,8 @@ bundle/
 
 **It does not prove:** that the agent actually did what the payload says (capture is only as honest as the SDK/host), that an LLM explanation is true, or that a human attestation was wise. Those are addressed by SDK provenance, optional runtime enforcement (policies/guardrails), evidence-grounded explanations with verification and abstention, signed human attestations, and audit-of-auditors. The product must never imply stronger guarantees than these.
 
+**Companion documents:** trust boundaries, STRIDE review, ledger abuse-case verification, AI-specific threats and residual risks are maintained in [`docs/security/THREAT_MODEL.md`](security/THREAT_MODEL.md); data categories, storage locations, encryption, retention and data-subject rights are inventoried in [`docs/security/DATA_MAP.md`](security/DATA_MAP.md). Both are living documents reviewed at M0.8 and updated at M4.10/M4.11.
+
 ### 5.10 Ledger-specific abuse cases and controls
 
 | Attack | Control |
@@ -891,9 +893,11 @@ Tokens (color, type, space 4 px scale, radius, elevation, motion) defined once i
 | **Elevation of privilege** | Missing route permission; IDOR; project-role bug; prompt injection causing actions; break-glass abuse | Central permission registry + route declarations + generated matrix; org/project scoping in dependency; no tool access for explainer; two-person break-glass with expiry and ledger event; CI authz check fails on undeclared routes | authz matrix, IDOR tests, injection corpus, break-glass tests |
 | **Supply chain** | Malicious dependency/package/image/CI action | Lockfiles, pinned GitHub Actions by SHA, dependency review + `pip-audit`/`npm audit`, SBOM (Syft/`cyclonedx`), minimal images (P1), signed images (cosign, P1), Renovate/Dependabot with review | CI scans, lockfile checks |
 
+Reviewed line-by-line against these controls at M0.8 in [`docs/security/THREAT_MODEL.md`](security/THREAT_MODEL.md) (trust boundaries, assumptions, per-threat verification, implementation status and residual risks). The data inventory behind this section is [`docs/security/DATA_MAP.md`](security/DATA_MAP.md).
+
 ### 11.2 Application security baseline
 
-- OWASP ASVS L2 (L3 for auth, session, crypto, access control); OWASP LLM Top 10 (2025) mapping in `docs/security/` (P1) with prompt-injection, sensitive-information disclosure, supply-chain, excessive-agency controls.
+- OWASP ASVS L2 (L3 for auth, session, crypto, access control); OWASP LLM Top 10 (2025) mapping in [`docs/security/THREAT_MODEL.md`](security/THREAT_MODEL.md#8-ai-specific-threats) (P1, preliminary mapping at M0.8, completed at M4.10) with prompt-injection, sensitive-information disclosure, supply-chain, excessive-agency controls.
 - Input validation with Pydantic strict models and size/depth limits; parameterized SQL only; output encoding via React; no `dangerouslySetInnerHTML`; CSP `default-src 'self'` with nonce/hashes in prod, `frame-ancestors 'none'`, `X-Content-Type-Options`, `Referrer-Policy`, HSTS; CORS from explicit config, never `*` with credentials.
 - CSRF: double-submit token bound to session for cookie-authenticated state-changing requests; API keys are not cookie-authenticated and are not CSRF-able. Session cookies `HttpOnly; Secure; SameSite=Lax; Path=/`.
 - SSRF: webhooks and future outbound integrations validate scheme (HTTPS; HTTP only for localhost in dev), resolve DNS and reject private, loopback, link-local, multicast and cloud metadata ranges, re-resolve on each attempt, no redirects followed; production egress via proxy allowlist.
@@ -920,7 +924,7 @@ Tokens (color, type, space 4 px scale, radius, elevation, motion) defined once i
 
 ### 11.5 Privacy and compliance program
 
-- **Data map:** customer payloads (redacted by default, encrypted), metadata, account data, usage data, logs (no payloads). No selling data, no training on customer data, no use of customer data to improve foundation models.
+- **Data map:** customer payloads (redacted by default, encrypted), metadata, account data, usage data, logs (no payloads). Full inventory of elements, storage locations, protection, retention and access is in [`docs/security/DATA_MAP.md`](security/DATA_MAP.md). No selling data, no training on customer data, no use of customer data to improve foundation models.
 - **Legal artifacts:** Terms of Service, Privacy Policy, DPA with SCCs/UK addendum, sub-processor list, trust center page, security whitepaper, DPIA template, data retention policy, incident response plan, acceptable use policy. Legal counsel reviews before GA; plan text is not legal advice.
 - **Data subject rights:** access/erasure/correction via DSAR workflow; export in JSON/CSV; erasure via crypto-shredding; legal hold conflicts recorded; response SLA tracked (e.g., 30 days).
 - **Data residency:** org pinned to a region (`us`, `eu`, `ap` later); payloads, backups, logs and LLM processing region recorded per provider; no cross-region replication unless enabled by Enterprise contract.
