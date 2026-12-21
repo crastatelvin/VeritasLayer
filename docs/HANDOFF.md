@@ -11,11 +11,11 @@
 | Date | 2026-12-21 |
 | Branch | `master` (tracks `origin/master`) |
 | Remote | `https://github.com/crastatelvin/VeritasLayer.git` |
-| Last verified commit | see `git log -1` — M0.9 legacy removal + README v2 (`refactor!: ...`) |
+| Last verified commit | see `git log -1` — M1.1 ledger schema + roles (`feat(ledger): ...`) |
 | Design status | Approved — [`docs/DESIGN.md`](./DESIGN.md) v2.0 |
 | Plan status | Active — [`docs/IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) v2.0 |
-| Current milestone | **M0 — Foundations** — complete (M0.1–M0.9 done, tagged `milestone-M0`); next: **M1 — Verifiable ledger** |
-| Next task | **M1.1 — Ledger schema + roles** |
+| Current milestone | **M1 — Verifiable ledger** (in progress: M1.1 done) |
+| Next task | **M1.2 — Crypto module** |
 | In progress | none |
 | Blockers | none |
 | LLM keys | none set; zero-key mode is the default and required for all tests |
@@ -23,7 +23,7 @@
 
 **What is done:** complete v2 design + plan + continuity docs; M0.1 uv workspace (`apps/api`, `packages/verifier`, `packages/sdk-python`, `Makefile`, `.env.example`); M0.2 local Postgres helper (`scripts/pg.sh`, cluster at `.pgdata` on `127.0.0.1:55432`) and idempotent migration runner (`db/migrate.py`, `0001_identity.sql`); M0.3 API skeleton (`veritas_api`: typed settings with production validation, JSON logging, RFC 9457 errors, request-ID/security-header middleware, `/healthz`, `/readyz`, `/metrics`, `/v1/version`); M0.4 test harness (Postgres test-DB fixture resetting/migrating `veritas_test` per session, Hypothesis dev/ci profiles, branch coverage gate at 85% wired into `make check` via `make coverage`, sample integration + property tests); M0.7 verifier core (`packages/verifier/veritas_verify`: `canonical.py` RFC 8785 JCS + hash formatting, `events.py` `vl:event:v1` hash + chain checks, `merkle.py` RFC 6962/9162 tree + inclusion/consistency proofs, `checkpoints.py` Ed25519/ECDSA P-256 signing + checkpoint chain/trust verification, `bundle.py` manifest/key schema v1 + file digest verification; 79 tests incl. RFC vectors and Hypothesis mutation properties, 100% branch coverage on verifier); M0.5 web skeleton (`apps/web`: Vite 8 + React 19 + TS strict + Tailwind v4 "The Ledger" token layer with light/dark themes, TanStack Router/Query, app shell with sidebar/topbar, overview with honest empty/error states, login placeholder, 404 and `/design/tokens` token sheet; initial JS 140.87 kB gzip / CSS 5.62 kB gzip, under the 250 kB budget); M0.6 CI workflow (`.github/workflows/ci.yml` with backend Postgres 18 service + ruff/mypy/pytest/pip-audit, web npm ci/typecheck/build/npm audit, full-history gitleaks, docs link checker `scripts/check_docs_links.py`; actions pinned by SHA; required checks in CONVENTIONS §7.1); M0.8 security docs (`docs/security/THREAT_MODEL.md` — trust boundaries, STRIDE + supply chain review mapped to controls/verification/milestones, ledger abuse cases, preliminary OWASP LLM Top 10 mapping, residual risks, invariant verification map; `docs/security/DATA_MAP.md` — data subjects, inventory by category with storage/protection/retention/access, flows, encryption/key hierarchy, DSAR/legal hold/crypto-shredding, sub-processors/LLM/residency, open items; both linked from DESIGN §5.9/§11.1/§11.5); M0.9 legacy v1 removed (`backend/`, `frontend/`, `sdk/`, `tests/`, `docker-compose.yml`, legacy screenshots) and README rewritten for v2 (honest status, quickstart, docs/security links, legacy note); ruff/mypy legacy excludes and `.gitignore` legacy entries removed, workspace tests now linted.
 
-**What is next (in order):** M1.1 → M1.13 (Verifiable ledger). Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
+**What is next (in order):** M1.2 → M1.13 (Verifiable ledger). Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
 
 ---
 
@@ -43,6 +43,14 @@
 ---
 
 ## 3. Session log (newest first)
+
+### 2026-12-21 — M1.1 ledger schema + roles
+
+- **Done:** M1.1 — `db/migrations/0002_ledger.sql`: `ledger_events` (identity `global_seq`, per-stream `(org_id, stream_id, seq)` PK, unique `(org_id, event_id)`, 32-byte hash checks), `ledger_idempotency`, `ledger_checkpoints` (range/count consistency, unique checkpoint hash), `ledger_anchors`, `signing_keys`, `encryption_keys` (event 1:1 via `ledger_events.key_id`), and rebuildable projections `agents`, `traces`, `spans`, `decisions`, `decision_evidence`; RLS enabled + forced with `app.org_id` policies on all 18 tenant tables; `BEFORE UPDATE/DELETE/TRUNCATE` triggers on append-only tables; shredder-only guard trigger on `encryption_keys` (destroy once, no delete). `scripts/db_roles.sql`: idempotent `veritas_app` (NOLOGIN/NOBYPASSRLS) and `veritas_migrator` roles, membership for the operator, and least-privilege grants (append-only ledger INSERT/SELECT; column-scoped key destruction; projection DML). `make db-roles`; conftest applies the real roles script to `veritas_test` so tests run as the runtime role. Tests: `apps/api/tests/test_ledger_db.py` (role attributes, no UPDATE/DELETE/TRUNCATE as app role, triggers block the owner, RLS cross-org read/write, key-destroy-only, migration rerun no-op, checkpoint constraint).
+- **Verified:** `make check` green — 125 tests, 97.76% coverage; migrations applied on dev and test DB; re-running `db/migrate.py` is a no-op; app role is non-superuser without BYPASSRLS; cross-org reads/writes rejected.
+- **Next task:** M1.2 — crypto module (`KeyProvider` local master key, tenant DEK wrapping, per-event key wrap/unwrap/destroy/rotation, AES-256-GCM + AAD, zstd, production guardrails).
+- **Decisions:** migrations stay owned by the connected role locally; `veritas_migrator` is the deployment schema-owner role and `veritas_app` the runtime role (local dev tests switch into it with `SET LOCAL ROLE`). `encryption_keys` is the only mutable ledger-family table and only for crypto-shredding, enforced by trigger. `ledger_events` is not partitioned yet: DESIGN’s PK omits `occurred_at`, so partitioning needs an ADR before scale work (noted in the migration).
+- **Working tree:** clean on `master` after commit.
 
 ### 2026-12-21 — M0.9 legacy v1 removed + README v2 (M0 complete)
 

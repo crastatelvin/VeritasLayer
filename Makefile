@@ -16,7 +16,7 @@ export VERITAS_TEST_DATABASE_URL ?= postgresql://$(PGUSER)@$(PGHOST):$(PGPORT)/$
 
 .DEFAULT_GOAL := help
 
-.PHONY: help bootstrap sync web-install web-check db db-stop db-status db-test migrate \
+.PHONY: help bootstrap sync web-install web-check db db-stop db-status db-test migrate db-roles \
         dev dev-api dev-worker dev-web seed test coverage lint fmt typecheck check e2e bench load smoke reset
 
 help: ## list targets
@@ -47,6 +47,11 @@ db-test: ## reset the test database (once M0.2 exists)
 
 migrate: ## apply database migrations
 	@if [ -f db/migrate.py ]; then $(PY) db/migrate.py; else echo "db/migrate.py not created yet (M0.2)"; fi
+
+db-roles: ## create runtime/migration roles and least-privilege grants (M1.1)
+	@if [ -f scripts/db_roles.sql ]; then \
+		psql -h $(PGHOST) -p $(PGPORT) -U $(PGUSER) -d $(DB) -v ON_ERROR_STOP=1 -q -f scripts/db_roles.sql; \
+	else echo "scripts/db_roles.sql not created yet (M1.1)"; fi
 
 dev: ## run API and web dev servers together (Ctrl-C stops both)
 	./scripts/dev.sh

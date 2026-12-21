@@ -15,14 +15,25 @@ def test_identity_tables_exist(db_conn: psycopg.Connection[tuple[object, ...]]) 
         )
         tables = {row[0] for row in cur.fetchall()}
     expected = {
+        "agents",
         "api_keys",
+        "decision_evidence",
+        "decisions",
+        "encryption_keys",
         "environments",
+        "ledger_anchors",
+        "ledger_checkpoints",
+        "ledger_events",
+        "ledger_idempotency",
         "org_memberships",
         "orgs",
         "project_members",
         "projects",
         "schema_migrations",
         "sessions",
+        "signing_keys",
+        "spans",
+        "traces",
         "users",
     }
     assert expected <= tables
@@ -45,11 +56,22 @@ def test_tenant_tables_have_forced_rls(db_conn: psycopg.Connection[tuple[object,
                     "project_members",
                     "sessions",
                     "api_keys",
+                    "signing_keys",
+                    "encryption_keys",
+                    "ledger_events",
+                    "ledger_idempotency",
+                    "ledger_checkpoints",
+                    "ledger_anchors",
+                    "agents",
+                    "traces",
+                    "spans",
+                    "decisions",
+                    "decision_evidence",
                 ],
             ),
         )
         rows = cur.fetchall()
-    assert len(rows) == 7
+    assert len(rows) == 18
     for name, enabled, forced in rows:
         assert enabled and forced, f"{name} must have RLS enabled and forced"
 

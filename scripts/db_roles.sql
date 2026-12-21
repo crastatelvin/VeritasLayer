@@ -1,0 +1,66 @@
+-- db_roles.sql — runtime and migration roles plus least-privilege grants.
+--
+-- Idempotent: safe to run repeatedly after every migration. Run it as a role that can
+-- create roles (locally the OS user / CI postgres superuser):
+--
+--   make db-roles
+--
+-- Roles:
+--   veritas_app       runtime role for vl-api / vl-worker. Non-superuser, NOBYPASSRLS,
+--                     NOLOGIN locally (deployments provision a login/password or IAM auth).
+--   veritas_migrator  schema-owner role used by deployments to run migrations. Not used by
+--                     the application at runtime. Locally the connected OS user acts as owner.
+--
+-- The ledger tables are append-only for the runtime role: INSERT/SELECT only. The
+-- encryption_keys table additionally allows the shredder to destroy a key, enforced by a
+-- trigger transition check (0002_ledger.sql).
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'veritas_app') THEN
+        CREATE ROLE veritas_app
+            NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'veritas_migrator') THEN
+        CREATE ROLE veritas_migrator
+            NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+    END IF;
+END;
+$$;
+
+-- Let the current operator switch into the roles (SET ROLE) for migrations and tests.
+DO $$
+BEGIN
+    EXECUTE format('GRANT veritas_app, veritas_migrator TO %I', current_user);
+END;
+$$;
+
+GRANT USAGE ON SCHEMA public TO veritas_app;
+
+-- Migration metadata is read-only for the runtime (readiness probe).
+GRANT SELECT ON schema_migrations TO veritas_app;
+
+-- Identity and tenancy: full DML, still constrained by RLS.
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+    orgs, users, org_memberships, projects, environments, project_members, sessions, api_keys
+TO veritas_app;
+
+-- Ledger evidence: append-only.
+GRANT SELECT, INSERT ON
+    ledger_events, ledger_idempotency, ledger_checkpoints, ledger_anchors
+TO veritas_app;
+
+-- Signing keys are managed (retire/rotate) but never deleted.
+GRANT SELECT, INSERT, UPDATE ON signing_keys TO veritas_app;
+
+-- Encryption keys: the shredder may only destroy (trigger enforces the transition).
+GRANT SELECT, INSERT ON encryption_keys TO veritas_app;
+GRANT UPDATE (wrapped_key, status, destroyed_at, destroy_reason) ON encryption_keys TO veritas_app;
+
+-- Rebuildable capture projections.
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+    agents, traces, spans, decisions, decision_evidence
+TO veritas_app;
+
+-- Identity sequence for ledger_events.global_seq.
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO veritas_app;

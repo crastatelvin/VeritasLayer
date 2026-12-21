@@ -4,7 +4,7 @@
 
 **Legend:** `[ ]` not started · `[~]` in progress · `[x]` done & verified
 **Current milestone:** M0 — Foundations
-**Next task:** M1.1
+**Next task:** M1.2
 **Design:** [`DESIGN.md`](./DESIGN.md) · **Plan:** [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) · **Rules:** [`CONVENTIONS.md`](./CONVENTIONS.md) · **Resume here:** [`HANDOFF.md`](./HANDOFF.md)
 
 > **Protocol for any provider/agent:** read `HANDOFF.md` → this file → `CONVENTIONS.md` → task's DESIGN section. Claim the first `[~]`/`[ ]` task in the current milestone by changing it to `[~]`, do the work, run the acceptance command, tick `[x]`, update `HANDOFF.md`, commit (`type(scope): summary`), push. Never tick without evidence. Parallel work uses a branch and one workstream per branch.
@@ -53,7 +53,7 @@
 
 **Exit gate:** ingest → decision visible in UI → proof bundle download → `veritas-verify --trust <fp>` exits 0 offline; `tamper_sim` detects every scenario; fault injection loses zero acknowledged events; verifier 100% branch coverage; checkpoint chain verifies.
 
-- [ ] **M1.1 Ledger schema + roles** — `0002_ledger.sql`: `ledger_events` (append-only, RLS, partition-ready), `ledger_idempotency`, `encryption_keys`, `ledger_checkpoints`, `ledger_anchors`, `signing_keys`, `agents`, `traces`, `spans`, `decisions`, `decision_evidence`; triggers blocking UPDATE/DELETE; separate app/migration roles + grants; `scripts/db_roles.sql`
+- [x] **M1.1 Ledger schema + roles** — `0002_ledger.sql`: `ledger_events` (append-only, RLS, partition-ready), `ledger_idempotency`, `encryption_keys`, `ledger_checkpoints`, `ledger_anchors`, `signing_keys`, `agents`, `traces`, `spans`, `decisions`, `decision_evidence`; triggers blocking UPDATE/DELETE; separate app/migration roles + grants; `scripts/db_roles.sql`
   - *Verify:* app role UPDATE/DELETE on ledger fails; RLS cross-org read/write blocked; migrations idempotent.
 - [ ] **M1.2 Crypto module** — `KeyProvider` (local master key, tenant DEK wrap, per-event key wrap/unwrap/destroy, rotation), `Signer` (Ed25519 local, fingerprint, verify), AES-256-GCM + AAD, zstd, production guardrails
   - *Verify:* unit tests: wrap/unwrap, destroy → decrypt fails, AAD tamper fails, rotation preserves old events.

@@ -30,10 +30,16 @@ def _database_url() -> str:
 
 
 @pytest.fixture(scope="session")
-def migrated_test_db() -> Iterator[str]:
-    """Recreate the public schema in veritas_test and apply all migrations once."""
+def migrate_module() -> ModuleType:
+    """The db/migrate.py module, for tests that exercise the migration runner."""
+    return _load_migrate_module()
+
+
+@pytest.fixture(scope="session")
+def migrated_test_db(migrate_module: ModuleType) -> Iterator[str]:
+    """Recreate the public schema in veritas_test, apply migrations and roles once."""
     url = _database_url()
-    migrate = _load_migrate_module()
+    migrate = migrate_module
     try:
         conn = psycopg.connect(url, autocommit=True, connect_timeout=3)
     except Exception as exc:  # pragma: no cover - environment error path
@@ -51,6 +57,22 @@ def migrated_test_db() -> Iterator[str]:
     conn = migrate.connect(url)
     try:
         applied = migrate.apply_migrations(conn, ROOT / "db" / "migrations")
+        # Apply the real role/grant script so tests exercise veritas_app exactly as
+        # deployments do (idempotent; run after tables exist).
+        roles_script = ROOT / "scripts" / "db_roles.sql"
+        if roles_script.is_file():
+            statements = [
+                statement
+                for statement in (
+                    migrate._strip_leading_comments(stmt)
+                    for stmt in migrate.split_statements(roles_script.read_text(encoding="utf-8"))
+                )
+                if statement
+            ]
+            with conn.cursor() as cur:
+                for statement in statements:
+                    cur.execute(statement)
+            conn.commit()
     finally:
         conn.close()
     assert applied, "expected at least one migration to be applied"
