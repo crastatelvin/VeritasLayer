@@ -82,7 +82,7 @@
 
 ---
 
-## M2 — Explainability and Python SDK (weeks 6–8)
+## M2 — Explainability and Python SDK (weeks 6–8)  ✅
 
 **Exit gate:** zero-key flow works fully; mock provider produces verified explanations with citations and abstains when evidence is missing; switching providers changes only config/metadata; SDK sync/async/spool/redaction tests pass; injection corpus blocked; eval harness reports gates.
 
@@ -104,7 +104,7 @@
   - *Verify:* example agent trace has LLM + tool spans; fake-client tests; SDK error never breaks app.
 - [x] **M2.9 Quickstart example + seed + docs** — runnable example app, `make seed`, `docs/quickstart.md`, smoke script
   - *Verify:* clean checkout quickstart works; smoke passes; decision appears and verifies.
-- [ ] **M2.10 Provider-switch invariant E2E** — same evidence pack through `none`, mock A, mock B; assert identical API/DB/UI shape + valid chain
+- [x] **M2.10 Provider-switch invariant E2E** — same evidence pack through `none`, mock A, mock B; assert identical API/DB/UI shape + valid chain
   - *Verify:* test fails on provider-specific field or schema drift (I7).
 
 ---

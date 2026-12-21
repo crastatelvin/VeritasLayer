@@ -44,6 +44,14 @@
 
 ## 3. Session log (newest first)
 
+### 2026-12-21 — M2.10 provider-switch invariant E2E (M2 complete)
+
+- **Done:** M2.10 — `apps/api/tests/test_provider_switch.py`: the same evidence pack is explained by the deterministic template and two different mock providers; asserts identical output keys, step keys, verification key sets, stored artifact columns, evidence-pack hash and supersede/current transitions, that only prose and provider metadata differ, that no provider-specific keys appear in stored output, that the governance explanation chain verifies, and that the OpenAPI schema contains no provider-specific fields.
+- **Verified:** `make check` green — 492 tests, 1 skipped (live), 94.10% coverage; all three provider-switch tests pass.
+- **Next task:** M3.1 — policy spec + CEL engine (YAML schema, compile/cache/evaluate, cost limits and timeout, deterministic ordering, actions, validation paths, sandbox tests; no Python `eval`).
+- **Decisions:** the provider-switch check is enforced at the shape level (keys/columns/hashes/chain) rather than by diffing prose, since providers may write different text but must never change the contract; the OpenAPI check guards the UI contract.
+- **Working tree:** clean on `master` after commit.
+
 ### 2026-12-21 — M2.9 quickstart example + seed + smoke
 
 - **Done:** M2.9 — `docs/quickstart.md` (install, database and roles, run the stack, register an account and API key, run the example, verify a bundle offline, seed demo data, environment checks, troubleshooting); `packages/sdk-python/examples/quickstart.py` (factory-built `@AuditTrace` agent with a tool span and a refund decision); `scripts/seed.py` (idempotent demo workspace: Acme AI org, owner, project/environment, admin ingest key, 25 traces × 8 decisions = 200 decisions spread over 30 days, prints credentials once); `scripts/smoke.py` (end-to-end against a running API: health/ready/version, register, key, ingest, decision read, explanation, proof export, download, offline verification with `veritas_verify`; injectable async client so it also runs in tests).
