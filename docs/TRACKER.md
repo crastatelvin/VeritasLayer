@@ -69,7 +69,7 @@
   - *Verify:* contiguous checkpoint chain; idempotent rerun; lag metric; checkpoint verifies with public key.
 - [x] **M1.8 Ledger + decision query API** — streams, events, event detail, checkpoints, keys/trust anchors, inclusion + consistency proofs, decisions list/detail/trace; keyset pagination + filters
   - *Verify:* proofs verify with verifier library; pagination stable under inserts; RLS enforced.
-- [ ] **M1.9 `veritas-verify` CLI + library** — full + proof bundle modes, trust-anchor pinning, payload hash checks, tombstone handling, anchors hook, human + JSON output, exit codes; golden valid/invalid bundles
+- [x] **M1.9 `veritas-verify` CLI + library** — full + proof bundle modes, trust-anchor pinning, payload hash checks, tombstone handling, anchors hook, human + JSON output, exit codes; golden valid/invalid bundles
   - *Verify:* offline verify from CLI; `--trust` mismatch fails; tamper suite detects all cases; unpinned without flag exits non-zero.
 - [ ] **M1.10 Export bundle v1** — proof/evidence bundle export (sync small / job large), `POST/GET /v1/exports`, download, manifest hash, `export.completed` event, download ledgered
   - *Verify:* exported bundle verifies with CLI; failed build never marked ready.

@@ -55,6 +55,13 @@ from .merkle import (
     verify_consistency_proof,
     verify_inclusion_proof,
 )
+from .verify import (
+    BundleFormatError,
+    VerificationReport,
+    VerifyOptions,
+    open_bundle,
+    verify_bundle,
+)
 
 __version__ = "2.0.0"
 
@@ -63,6 +70,7 @@ __all__ = [
     "EMPTY_ROOT",
     "EVENT_HASH_DOMAIN",
     "GENESIS_HASH",
+    "BundleFormatError",
     "BundleManifest",
     "BundleStream",
     "CanonicalizationError",
@@ -71,6 +79,8 @@ __all__ = [
     "KeyEntry",
     "MerkleTree",
     "PublicKey",
+    "VerificationReport",
+    "VerifyOptions",
     "__version__",
     "canonical_sha256",
     "canonicalize",
@@ -91,12 +101,14 @@ __all__ = [
     "node_hash",
     "normalize_fingerprint",
     "normalize_hash",
+    "open_bundle",
     "parse_hash",
     "parse_utc_timestamp",
     "sha256_bytes",
     "sha256_hex",
     "sign_checkpoint",
     "utc_now_iso",
+    "verify_bundle",
     "verify_checkpoint_chain",
     "verify_checkpoint_signature",
     "verify_consistency_proof",
