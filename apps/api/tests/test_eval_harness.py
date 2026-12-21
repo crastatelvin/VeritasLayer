@@ -103,8 +103,10 @@ async def test_baseline_passes_and_mock_is_not_eligible() -> None:
     assert template_metrics["injection_blocked"] == 1.0
 
     mock_gates = providers["mock"]["gates"]
-    assert mock_gates["groundedness"]["passed"] is False
+    # The mock always abstains, so abstention accuracy fails and it is not eligible;
+    # abstained artifacts still show the grounded template skeleton.
     assert mock_gates["abstention_accuracy"]["passed"] is False
+    assert mock_gates["groundedness"]["passed"] is True
 
 
 async def test_eval_is_deterministic() -> None:

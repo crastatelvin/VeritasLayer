@@ -96,7 +96,7 @@
   - *Verify:* uncited/unsupported claims removed; abstention on missing evidence; cache hit; version history; ledger event recorded.
 - [x] **M2.5 Eval harness** — golden dataset (300+ synthetic traces), injection corpus (50+), deterministic metrics + provider gate report (`scripts/eval_explanations.py`), CI zero-key + mock suites
   - *Verify:* gates enforced for baseline/mock; report generated; injection corpus 100% blocked.
-- [ ] **M2.6 Web explainability** — Reasoning tab (template skeleton, AI steps, citation chips → evidence panel, per-step verification, abstention banner, regenerate + version selector, AI-generated chip), Evidence Graph real DAG, Trace explorer waterfall + inspector
+- [x] **M2.6 Web explainability** — Reasoning tab (template skeleton, AI steps, citation chips → evidence panel, per-step verification, abstention banner, regenerate + version selector, AI-generated chip), Evidence Graph real DAG, Trace explorer waterfall + inspector
   - *Verify:* Playwright template + mock-provider paths; citation click highlights evidence; axe clean; accessible graph fallback.
 - [ ] **M2.7 Python SDK core** — config, sync/async `@AuditTrace`, contextvars, `vl.span`, `record_decision`, batching/gzip/timeouts/retries/jitter/429, idempotency, SQLite spool + bounded fail modes, flush/shutdown, redaction v2, exception safety, packaging + tests
   - *Verify:* sync/async/nested/concurrent tests; API down → spool → redeliver no dupes; README example runs.

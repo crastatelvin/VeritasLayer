@@ -19,7 +19,8 @@ automatically unless they are already running.
 
 ## Structure
 
-- `src/routes/` — TanStack Router pages: overview (`/`), decisions feed (`/decisions`), decision detail with Overview/Integrity/Raw tabs (`/decisions/$decisionId`), integrity center (`/integrity`), login (`/login`), token sheet (`/design/tokens`), 404. Filters and tabs live in the URL.
+- `src/routes/` — TanStack Router pages: overview (`/`), decisions feed (`/decisions`), decision detail with Overview/Reasoning/Integrity/Raw tabs (`/decisions/$decisionId`), integrity center (`/integrity`), login (`/login`), token sheet (`/design/tokens`), 404. Filters and tabs live in the URL.
+- `src/features/explain/` — Reasoning tab (versioned explanations, citation chips → evidence panel, per-step verification, abstention banner, regenerate), evidence graph (xyflow, lazily loaded) with an accessible list fallback, and the trace waterfall + span inspector.
 - `src/components/` — app shell, brand mark, theme toggle.
 - `src/components/ui/` — design-system primitives (Button, Badge, ProvenanceChip, HashCopy, Input, Kbd, EmptyState, PageHeader).
 - `src/lib/` — typed fetch wrapper (`api.ts`, RFC 9457 errors, Zod validation), theme provider, version client.
@@ -32,9 +33,10 @@ semantic Tailwind utilities (`bg-surface`, `text-ink`, `border-hairline`, `bg-ve
 — no hard-coded hex values. Light theme is the default; dark mode is toggled via the topbar
 control and persisted in `localStorage` under `vl-theme`.
 
-## Current scope (M1.13)
+## Current scope (M2.6)
 
 Login with the real session API, app shell, decisions feed (virtualized, URL filters),
-decision detail with integrity proofs, trace view and the integrity center. Explainability
-(M2.6), governance (M3) and the rest of the design follow. The console never displays
+decision detail with integrity proofs, trace waterfall, the Reasoning tab (template and
+provider explanations, citations, verification, versions, evidence graph) and the integrity
+center. Governance (M3) and the rest of the design follow. The console never displays
 placeholder metrics or fabricated data; empty and error states are explicit.

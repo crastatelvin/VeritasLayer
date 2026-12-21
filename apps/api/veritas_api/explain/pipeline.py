@@ -77,11 +77,29 @@ class _Verification:
         }
 
 
+def evidence_index(pack: EvidencePack) -> list[dict[str, Any]]:
+    """Compact, content-free index of pack items for UI panels and graphs."""
+    entries: list[dict[str, Any]] = []
+    for item in pack.items:
+        entry: dict[str, Any] = {
+            "id": item.id,
+            "type": item.type,
+            "label": item.label,
+            "redacted": item.redacted,
+        }
+        if item.type == "span" and isinstance(item.content, dict):
+            entry["span_id"] = item.content.get("span_id")
+            entry["parent_span_id"] = item.content.get("parent_span_id")
+        entries.append(entry)
+    return entries
+
+
 def _template_outcome(pack: EvidencePack, verification: _Verification) -> GenerationOutcome:
     output = template_output(pack)
     from .template import verify_output
 
     record: dict[str, Any] = dict(verify_output(output, pack))
+    record["evidence_index"] = evidence_index(pack)
     record["injection_flags"] = verification.injection_flags
     if verification.schema_errors:
         record["llm_schema_errors"] = verification.schema_errors
@@ -242,15 +260,29 @@ async def generate_explanation_output(
     elif verification.entailment_checked:
         verification.method = "llm_verified"
 
+    if output.get("abstain"):
+        # DESIGN §9.3(6): an abstained artifact shows the deterministic skeleton
+        # and the missing-evidence list instead of speculative prose.
+        skeleton = template_output(pack)
+        output = {
+            **skeleton,
+            "abstain": True,
+            "abstain_reason": output.get("abstain_reason"),
+            "missing_evidence": sorted(
+                set(skeleton.get("missing_evidence", [])) | set(output.get("missing_evidence", []))
+            ),
+        }
     abstained = bool(output.get("abstain"))
     mode = (
         "abstained"
         if abstained
         else ("llm_verified" if verification.method == "llm_verified" else "llm_structural")
     )
+    verification_record = verification.to_dict()
+    verification_record["evidence_index"] = evidence_index(pack)
     return GenerationOutcome(
         output=output,
-        verification=verification.to_dict(),
+        verification=verification_record,
         generation_mode=mode,
         provider=response.provider,
         model=response.model,

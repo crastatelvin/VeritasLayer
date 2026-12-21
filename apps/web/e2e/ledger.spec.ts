@@ -94,6 +94,19 @@ test("login → decision → verify proof", async ({ page, request, context }) =
   await page.getByText("E2E denial: policy exclusion applied.").click();
   await expect(page.getByRole("heading", { name: "claim_denial" })).toBeVisible();
 
+  await page.getByRole("tab", { name: "Reasoning" }).click();
+  await page.getByRole("button", { name: "Generate explanation" }).click();
+  await expect(page.getByRole("heading", { name: "Summary" })).toBeVisible();
+  await expect(page.getByText("Template", { exact: true })).toBeVisible();
+
+  // A citation chip selects the matching evidence-panel entry.
+  const citation = page.locator('button[aria-pressed="false"]', { hasText: "ev_" }).first();
+  await citation.click();
+  await expect(page.locator('[aria-current="true"]')).toBeVisible();
+
+  axe = await new AxeBuilder({ page }).analyze();
+  expect(summarize(axe.violations)).toEqual([]);
+
   await page.getByRole("tab", { name: "Integrity" }).click();
   await expect(page.getByText("Proof matches checkpoint")).toBeVisible();
   await expect(page.getByRole("button", { name: "Copy Merkle root" })).toBeVisible();

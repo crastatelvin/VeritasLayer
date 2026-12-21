@@ -8,7 +8,7 @@ import {
   Fingerprint,
   GitBranch,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 
 import { Badge, type BadgeTone } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
@@ -17,6 +17,7 @@ import { HashCopy } from "../components/ui/HashCopy";
 import { PageHeader } from "../components/ui/PageHeader";
 import { ApiError } from "../lib/api";
 import { fetchDecision, fetchDecisionTrace } from "../lib/decisions";
+import { TraceWaterfall } from "../features/explain/TraceWaterfall";
 import { formatDateTime, formatDuration, prettyJson } from "../lib/format";
 import {
   fetchCheckpoints,
@@ -25,6 +26,11 @@ import {
   fetchSigningKeys,
 } from "../lib/ledger";
 import { cn } from "../lib/cn";
+
+// The evidence graph (xyflow) is heavy: load the Reasoning tab on demand.
+const ReasoningTab = lazy(() =>
+  import("../features/explain/ReasoningTab").then((module) => ({ default: module.ReasoningTab })),
+);
 
 const RISK_TONE: Record<string, BadgeTone> = {
   low: "verified",
@@ -43,7 +49,7 @@ const STATUS_TONE: Record<string, BadgeTone> = {
   not_executed: "neutral",
 };
 
-type Tab = "overview" | "integrity" | "raw";
+type Tab = "overview" | "reasoning" | "integrity" | "raw";
 
 function Section({
   title,
@@ -195,6 +201,7 @@ export function DecisionDetailPage() {
 
   const tabs: Array<{ id: Tab; label: string }> = [
     { id: "overview", label: "Overview" },
+    { id: "reasoning", label: "Reasoning" },
     { id: "integrity", label: "Integrity" },
     { id: "raw", label: "Raw" },
   ];
@@ -338,41 +345,17 @@ export function DecisionDetailPage() {
                   </Badge>
                   <span>{formatDuration(trace.data.started_at, trace.data.ended_at)}</span>
                 </div>
-                <ul className="flex flex-col gap-1.5">
-                  {trace.data.spans.map((span) => (
-                    <li
-                      key={span.span_id}
-                      className="rounded-md border border-hairline bg-paper px-3 py-2"
-                    >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge tone="neutral">{span.kind}</Badge>
-                        <span className="text-[13px] font-medium text-ink">
-                          {span.name ?? span.span_id}
-                        </span>
-                        <Badge tone={span.status === "error" ? "blocked" : "verified"}>
-                          {span.status}
-                        </Badge>
-                        <span className="text-xs text-muted">
-                          {formatDuration(span.started_at, span.ended_at)}
-                        </span>
-                      </div>
-                      {Object.keys(span.attributes).length > 0 ? (
-                        <details className="mt-1">
-                          <summary className="cursor-pointer text-xs text-muted">
-                            attributes
-                          </summary>
-                          <pre className="mt-1 overflow-x-auto font-mono text-xs text-ink">
-                            {prettyJson(span.attributes)}
-                          </pre>
-                        </details>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
+                <TraceWaterfall trace={trace.data} />
               </div>
             ) : null}
           </Section>
         </div>
+      ) : null}
+
+      {tab === "reasoning" ? (
+        <Suspense fallback={<p role="status" className="text-sm text-muted">Loading reasoning view…</p>}>
+          <ReasoningTab decisionId={decisionId} />
+        </Suspense>
       ) : null}
 
       {tab === "integrity" ? (
