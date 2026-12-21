@@ -17,7 +17,8 @@ from .settings import Settings
 
 access_log = get_logger("access")
 
-_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
+# \Z (not $) so a trailing newline cannot slip through header/log injection.
+_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,128}\Z")
 
 
 def _header(scope: Scope, name: bytes) -> str | None:

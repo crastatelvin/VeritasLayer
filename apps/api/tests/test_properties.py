@@ -6,6 +6,7 @@ import importlib.util
 from pathlib import Path
 from types import ModuleType
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from veritas_api.middleware import _REQUEST_ID_RE
@@ -38,6 +39,11 @@ def test_plain_sql_without_special_tokens_is_one_statement(text: str) -> None:
 @given(st.text(alphabet="abcdef0123456789._-", min_size=1, max_size=100))
 def test_generated_request_ids_are_accepted(suffix: str) -> None:
     assert _REQUEST_ID_RE.match(f"req_{suffix}") is not None
+
+
+@pytest.mark.parametrize("value", ["0\n", "id\r\nX-Injected: 1", "with space", "x" * 129])
+def test_request_id_regex_rejects_unsafe_values(value: str) -> None:
+    assert _REQUEST_ID_RE.match(value) is None
 
 
 @given(st.text(max_size=100))
