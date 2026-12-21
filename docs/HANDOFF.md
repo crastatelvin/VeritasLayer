@@ -11,19 +11,19 @@
 | Date | 2026-12-21 |
 | Branch | `master` (tracks `origin/master`) |
 | Remote | `https://github.com/crastatelvin/VeritasLayer.git` |
-| Last verified commit | see `git log -1` — M0.8 threat model + data map (`docs(security): ...`) |
+| Last verified commit | see `git log -1` — M0.9 legacy removal + README v2 (`refactor!: ...`) |
 | Design status | Approved — [`docs/DESIGN.md`](./DESIGN.md) v2.0 |
 | Plan status | Active — [`docs/IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) v2.0 |
-| Current milestone | **M0 — Foundations** (in progress: M0.1–M0.8 done) |
-| Next task | **M0.9 — Remove legacy v1 + README v2** |
+| Current milestone | **M0 — Foundations** — complete (M0.1–M0.9 done, tagged `milestone-M0`); next: **M1 — Verifiable ledger** |
+| Next task | **M1.1 — Ledger schema + roles** |
 | In progress | none |
 | Blockers | none |
 | LLM keys | none set; zero-key mode is the default and required for all tests |
 | Docker | absent; do not introduce a Docker requirement into dev/test |
 
-**What is done:** complete v2 design + plan + continuity docs; M0.1 uv workspace (`apps/api`, `packages/verifier`, `packages/sdk-python`, `Makefile`, `.env.example`); M0.2 local Postgres helper (`scripts/pg.sh`, cluster at `.pgdata` on `127.0.0.1:55432`) and idempotent migration runner (`db/migrate.py`, `0001_identity.sql`); M0.3 API skeleton (`veritas_api`: typed settings with production validation, JSON logging, RFC 9457 errors, request-ID/security-header middleware, `/healthz`, `/readyz`, `/metrics`, `/v1/version`); M0.4 test harness (Postgres test-DB fixture resetting/migrating `veritas_test` per session, Hypothesis dev/ci profiles, branch coverage gate at 85% wired into `make check` via `make coverage`, sample integration + property tests); M0.7 verifier core (`packages/verifier/veritas_verify`: `canonical.py` RFC 8785 JCS + hash formatting, `events.py` `vl:event:v1` hash + chain checks, `merkle.py` RFC 6962/9162 tree + inclusion/consistency proofs, `checkpoints.py` Ed25519/ECDSA P-256 signing + checkpoint chain/trust verification, `bundle.py` manifest/key schema v1 + file digest verification; 79 tests incl. RFC vectors and Hypothesis mutation properties, 100% branch coverage on verifier); M0.5 web skeleton (`apps/web`: Vite 8 + React 19 + TS strict + Tailwind v4 "The Ledger" token layer with light/dark themes, TanStack Router/Query, app shell with sidebar/topbar, overview with honest empty/error states, login placeholder, 404 and `/design/tokens` token sheet; initial JS 140.87 kB gzip / CSS 5.62 kB gzip, under the 250 kB budget); M0.6 CI workflow (`.github/workflows/ci.yml` with backend Postgres 18 service + ruff/mypy/pytest/pip-audit, web npm ci/typecheck/build/npm audit, full-history gitleaks, docs link checker `scripts/check_docs_links.py`; actions pinned by SHA; required checks in CONVENTIONS §7.1); M0.8 security docs (`docs/security/THREAT_MODEL.md` — trust boundaries, STRIDE + supply chain review mapped to controls/verification/milestones, ledger abuse cases, preliminary OWASP LLM Top 10 mapping, residual risks, invariant verification map; `docs/security/DATA_MAP.md` — data subjects, inventory by category with storage/protection/retention/access, flows, encryption/key hierarchy, DSAR/legal hold/crypto-shredding, sub-processors/LLM/residency, open items; both linked from DESIGN §5.9/§11.1/§11.5). Legacy v1 code is still present until M0.9 removes it.
+**What is done:** complete v2 design + plan + continuity docs; M0.1 uv workspace (`apps/api`, `packages/verifier`, `packages/sdk-python`, `Makefile`, `.env.example`); M0.2 local Postgres helper (`scripts/pg.sh`, cluster at `.pgdata` on `127.0.0.1:55432`) and idempotent migration runner (`db/migrate.py`, `0001_identity.sql`); M0.3 API skeleton (`veritas_api`: typed settings with production validation, JSON logging, RFC 9457 errors, request-ID/security-header middleware, `/healthz`, `/readyz`, `/metrics`, `/v1/version`); M0.4 test harness (Postgres test-DB fixture resetting/migrating `veritas_test` per session, Hypothesis dev/ci profiles, branch coverage gate at 85% wired into `make check` via `make coverage`, sample integration + property tests); M0.7 verifier core (`packages/verifier/veritas_verify`: `canonical.py` RFC 8785 JCS + hash formatting, `events.py` `vl:event:v1` hash + chain checks, `merkle.py` RFC 6962/9162 tree + inclusion/consistency proofs, `checkpoints.py` Ed25519/ECDSA P-256 signing + checkpoint chain/trust verification, `bundle.py` manifest/key schema v1 + file digest verification; 79 tests incl. RFC vectors and Hypothesis mutation properties, 100% branch coverage on verifier); M0.5 web skeleton (`apps/web`: Vite 8 + React 19 + TS strict + Tailwind v4 "The Ledger" token layer with light/dark themes, TanStack Router/Query, app shell with sidebar/topbar, overview with honest empty/error states, login placeholder, 404 and `/design/tokens` token sheet; initial JS 140.87 kB gzip / CSS 5.62 kB gzip, under the 250 kB budget); M0.6 CI workflow (`.github/workflows/ci.yml` with backend Postgres 18 service + ruff/mypy/pytest/pip-audit, web npm ci/typecheck/build/npm audit, full-history gitleaks, docs link checker `scripts/check_docs_links.py`; actions pinned by SHA; required checks in CONVENTIONS §7.1); M0.8 security docs (`docs/security/THREAT_MODEL.md` — trust boundaries, STRIDE + supply chain review mapped to controls/verification/milestones, ledger abuse cases, preliminary OWASP LLM Top 10 mapping, residual risks, invariant verification map; `docs/security/DATA_MAP.md` — data subjects, inventory by category with storage/protection/retention/access, flows, encryption/key hierarchy, DSAR/legal hold/crypto-shredding, sub-processors/LLM/residency, open items; both linked from DESIGN §5.9/§11.1/§11.5); M0.9 legacy v1 removed (`backend/`, `frontend/`, `sdk/`, `tests/`, `docker-compose.yml`, legacy screenshots) and README rewritten for v2 (honest status, quickstart, docs/security links, legacy note); ruff/mypy legacy excludes and `.gitignore` legacy entries removed, workspace tests now linted.
 
-**What is next (in order):** M0.9, then tag `milestone-M0` and start M1.1. Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
+**What is next (in order):** M1.1 → M1.13 (Verifiable ledger). Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
 
 ---
 
@@ -43,6 +43,14 @@
 ---
 
 ## 3. Session log (newest first)
+
+### 2026-12-21 — M0.9 legacy v1 removed + README v2 (M0 complete)
+
+- **Done:** M0.9 — removed legacy v1 code (`backend/`, `frontend/`, `sdk/`, `tests/`, `docker-compose.yml`) and legacy v1 screenshots; rewrote `README.md` for v2 (honest status table, what the ledger proves/does not prove, quickstart, repository layout, documentation/security links, working protocol, Apache-2.0 note); removed legacy excludes from `pyproject.toml` (ruff now lints workspace tests; fixed import ordering and one unused variable in verifier tests) and legacy `.gitignore` entries; updated `AGENTS.md` and `DATA_MAP.md` to reflect removal. M0 exit gate verified.
+- **Verified:** GitHub Actions run [50794472542](https://github.com/crastatelvin/VeritasLayer/actions/runs/50794472542) on `ffb8797` — all four jobs `success` (Backend, Web, Secret scan, Docs link check); `make bootstrap && make db && make migrate && make check` green (118 Python tests, 97.76% coverage + web typecheck/build, JS 140.87 kB gzip / CSS 5.62 kB gzip); docs link check 87 links in 11 files; gitleaks no leaks; no references/imports of deleted code. Tagged `milestone-M0`.
+- **Next task:** M1.1 — ledger schema + roles (`db/migrations/0002_ledger.sql`: `ledger_events`, `ledger_idempotency`, `encryption_keys`, `ledger_checkpoints`, `ledger_anchors`, `signing_keys`, `agents`, `traces`, `spans`, `decisions`, `decision_evidence`; append-only triggers; separate app/migration roles + grants; `scripts/db_roles.sql`). Verify: app role UPDATE/DELETE on ledger fails; RLS cross-org read/write blocked; migrations idempotent.
+- **Decisions:** M0.9 also removed the stale legacy v1 screenshots so the repo ships no misleading UI images; current screenshots will be generated from the seeded app at M5.8. Legacy v1 remains accessible only in git history.
+- **Working tree:** clean on `master` after commit.
 
 ### 2026-12-21 — M0.8 threat model + data map
 
@@ -134,7 +142,7 @@
 - **Stack:** Python 3.14 + FastAPI + Pydantic v2 + psycopg3 + PostgreSQL 18; React 19 + Vite 8 + TypeScript + Tailwind v4 + Radix + TanStack + `@xyflow/react`; uv workspace + npm; pytest/Hypothesis/Playwright; Postgres jobs (`SKIP LOCKED`) + LISTEN/NOTIFY; `ObjectStore` LocalFS/S3 Object Lock; `KeyProvider`/`Signer` local/KMS; provider-agnostic LLM adapters (`none` default).
 - **Ports/DB:** Postgres `127.0.0.1:55432` (`veritas_dev`, `veritas_test`), API `:8000`, web `:5173`.
 - **Do not add to v2.0:** Docker requirement for dev, Kafka/Redis/ClickHouse/microservices before measured thresholds, Next.js, ORM, LLM keys in tests, blockchain, fake metrics, provider-specific fields in schema/UI.
-- **Commands (once M0.1–M0.4 land):** `make bootstrap`, `make db`, `make migrate`, `make dev`, `make seed`, `make check`, `make test`, `make e2e`, `make bench`, `make load`, `make smoke`, `make reset`. Until then, each task's acceptance line is the command.
+- **Commands:** `make bootstrap`, `make db`, `make migrate`, `make dev`, `make check`, `make test`, `make lint`, `make typecheck`, `make coverage`, `make help`. Targets for unbuilt features (`make seed`, `make e2e`, `make bench`, `make load`, `make smoke`, `make dev-worker`) print the milestone that adds them; until a target exists, the task's acceptance line is the command.
 
 ---
 

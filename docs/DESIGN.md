@@ -522,7 +522,7 @@ Root `pyproject.toml` declares a `uv` workspace with members `apps/api`, `packag
 veritaslayer/
   AGENTS.md                  # universal instructions for any coding agent/provider
   LICENSE                    # Apache-2.0
-  README.md                  # v2 banner + quickstart (legacy v1 section marked)
+  README.md                  # v2 status, quickstart, docs links and legacy note
   Makefile                   # install, db, migrate, dev, test, lint, check, build, e2e, bench, smoke, reset
   pyproject.toml             # uv workspace
   uv.lock

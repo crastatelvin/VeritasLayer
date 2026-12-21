@@ -4,7 +4,7 @@
 
 **Legend:** `[ ]` not started · `[~]` in progress · `[x]` done & verified
 **Current milestone:** M0 — Foundations
-**Next task:** M0.9 (in progress)
+**Next task:** M1.1
 **Design:** [`DESIGN.md`](./DESIGN.md) · **Plan:** [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) · **Rules:** [`CONVENTIONS.md`](./CONVENTIONS.md) · **Resume here:** [`HANDOFF.md`](./HANDOFF.md)
 
 > **Protocol for any provider/agent:** read `HANDOFF.md` → this file → `CONVENTIONS.md` → task's DESIGN section. Claim the first `[~]`/`[ ]` task in the current milestone by changing it to `[~]`, do the work, run the acceptance command, tick `[x]`, update `HANDOFF.md`, commit (`type(scope): summary`), push. Never tick without evidence. Parallel work uses a branch and one workstream per branch.
@@ -24,7 +24,7 @@
 
 ---
 
-## M0 — Foundations (weeks 1–2)
+## M0 — Foundations (weeks 1–2)  ✅
 
 **Exit gate:** `make bootstrap && make db && make migrate && make check` passes on a clean machine with no Docker and no API keys; CI green; verifier property tests pass; docs/handoff current.
 
@@ -44,7 +44,7 @@
   - *Verify:* `pytest packages/verifier/tests`; 100% branch coverage on verifier core; RFC vectors pass.
 - [x] **M0.8 Threat model + data map** — `docs/security/THREAT_MODEL.md`, `docs/security/DATA_MAP.md` derived from DESIGN §5.9/§11
   - *Verify:* STRIDE table reviewed against controls; linked from DESIGN.
-- [~] **M0.9 Remove legacy v1 + README v2** — delete legacy `backend/`, `frontend/`, `sdk/`, `tests/`, old `docker-compose.yml` after new skeleton is green; rewrite README for v2 (legacy note, quickstart placeholder, docs links)
+- [x] **M0.9 Remove legacy v1 + README v2** — delete legacy `backend/`, `frontend/`, `sdk/`, `tests/`, old `docker-compose.yml` after new skeleton is green; rewrite README for v2 (legacy note, quickstart placeholder, docs links)
   - *Verify:* CI green after removal; no imports of deleted code; README links valid.
 
 ---
