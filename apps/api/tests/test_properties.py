@@ -9,6 +9,7 @@ from types import ModuleType
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
+
 from veritas_api.middleware import _REQUEST_ID_RE
 
 ROOT = Path(__file__).resolve().parents[3]

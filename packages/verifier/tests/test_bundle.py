@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from pydantic import ValidationError
+
 from veritas_verify.bundle import (
     BUNDLE_VERSION,
     BundleManifest,

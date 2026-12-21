@@ -7,6 +7,7 @@ import stat
 from pathlib import Path
 
 import pytest
+
 from veritas_api.crypto import (
     DATA_KEY_BYTES,
     InsecureKeyConfigurationError,

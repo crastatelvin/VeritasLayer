@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 import pytest
+
 from veritas_verify.canonical import (
     CanonicalizationError,
     canonical_sha256,

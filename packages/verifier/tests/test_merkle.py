@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 
 import pytest
+
 from veritas_verify.merkle import (
     EMPTY_ROOT,
     MerkleTree,

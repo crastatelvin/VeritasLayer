@@ -6,6 +6,7 @@ import hashlib
 from typing import Any
 
 import pytest
+
 from veritas_verify.canonical import canonicalize, format_hash, parse_hash, sha256_bytes
 from veritas_verify.checkpoints import (
     CHECKPOINT_HASH_DOMAIN,
