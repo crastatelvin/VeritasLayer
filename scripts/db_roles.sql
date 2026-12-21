@@ -73,6 +73,9 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO veritas_app;
 -- Login rate limiting (fixed windows, hashed keys; no tenant data).
 GRANT SELECT, INSERT, UPDATE, DELETE ON rate_limits TO veritas_app;
 
+-- Per-tenant LLM configuration (0007_llm_settings.sql).
+GRANT SELECT, INSERT, UPDATE, DELETE ON tenant_llm_settings TO veritas_app;
+
 -- Derived explanation artifacts (0006_explanations.sql): append + supersede only.
 GRANT SELECT, INSERT, UPDATE ON explanations TO veritas_app;
 
