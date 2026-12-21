@@ -71,7 +71,7 @@
   - *Verify:* proofs verify with verifier library; pagination stable under inserts; RLS enforced.
 - [x] **M1.9 `veritas-verify` CLI + library** — full + proof bundle modes, trust-anchor pinning, payload hash checks, tombstone handling, anchors hook, human + JSON output, exit codes; golden valid/invalid bundles
   - *Verify:* offline verify from CLI; `--trust` mismatch fails; tamper suite detects all cases; unpinned without flag exits non-zero.
-- [ ] **M1.10 Export bundle v1** — proof/evidence bundle export (sync small / job large), `POST/GET /v1/exports`, download, manifest hash, `export.completed` event, download ledgered
+- [x] **M1.10 Export bundle v1** — proof/evidence bundle export (sync small / job large), `POST/GET /v1/exports`, download, manifest hash, `export.completed` event, download ledgered
   - *Verify:* exported bundle verifies with CLI; failed build never marked ready.
 - [ ] **M1.11 Tamper + fault suite** — `scripts/tamper_sim.py` + tests: SQL update/delete as app role, trigger drop + edit as owner, object swap, checkpoint forgery, key substitution, truncation, reorder, missing tombstone; fault injection: DB rollback, object-store 503, worker kill, NOTIFY loss
   - *Verify:* every tamper case fails verification; zero acknowledged loss/duplicates under faults.

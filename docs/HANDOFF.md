@@ -11,11 +11,11 @@
 | Date | 2026-12-21 |
 | Branch | `master` (tracks `origin/master`) |
 | Remote | `https://github.com/crastatelvin/VeritasLayer.git` |
-| Last verified commit | see `git log -1` — M1.9 verifier CLI + library (`feat(verifier): ...`) |
+| Last verified commit | see `git log -1` — M1.10 export bundles (`feat(export): ...`) |
 | Design status | Approved — [`docs/DESIGN.md`](./DESIGN.md) v2.0 |
 | Plan status | Active — [`docs/IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) v2.0 |
-| Current milestone | **M1 — Verifiable ledger** (in progress: M1.1–M1.9 done) |
-| Next task | **M1.10 — Export bundle v1** |
+| Current milestone | **M1 — Verifiable ledger** (in progress: M1.1–M1.10 done) |
+| Next task | **M1.11 — Tamper + fault suite** |
 | In progress | none |
 | Blockers | none |
 | LLM keys | none set; zero-key mode is the default and required for all tests |
@@ -23,7 +23,7 @@
 
 **What is done:** complete v2 design + plan + continuity docs; M0.1 uv workspace (`apps/api`, `packages/verifier`, `packages/sdk-python`, `Makefile`, `.env.example`); M0.2 local Postgres helper (`scripts/pg.sh`, cluster at `.pgdata` on `127.0.0.1:55432`) and idempotent migration runner (`db/migrate.py`, `0001_identity.sql`); M0.3 API skeleton (`veritas_api`: typed settings with production validation, JSON logging, RFC 9457 errors, request-ID/security-header middleware, `/healthz`, `/readyz`, `/metrics`, `/v1/version`); M0.4 test harness (Postgres test-DB fixture resetting/migrating `veritas_test` per session, Hypothesis dev/ci profiles, branch coverage gate at 85% wired into `make check` via `make coverage`, sample integration + property tests); M0.7 verifier core (`packages/verifier/veritas_verify`: `canonical.py` RFC 8785 JCS + hash formatting, `events.py` `vl:event:v1` hash + chain checks, `merkle.py` RFC 6962/9162 tree + inclusion/consistency proofs, `checkpoints.py` Ed25519/ECDSA P-256 signing + checkpoint chain/trust verification, `bundle.py` manifest/key schema v1 + file digest verification; 79 tests incl. RFC vectors and Hypothesis mutation properties, 100% branch coverage on verifier); M0.5 web skeleton (`apps/web`: Vite 8 + React 19 + TS strict + Tailwind v4 "The Ledger" token layer with light/dark themes, TanStack Router/Query, app shell with sidebar/topbar, overview with honest empty/error states, login placeholder, 404 and `/design/tokens` token sheet; initial JS 140.87 kB gzip / CSS 5.62 kB gzip, under the 250 kB budget); M0.6 CI workflow (`.github/workflows/ci.yml` with backend Postgres 18 service + ruff/mypy/pytest/pip-audit, web npm ci/typecheck/build/npm audit, full-history gitleaks, docs link checker `scripts/check_docs_links.py`; actions pinned by SHA; required checks in CONVENTIONS §7.1); M0.8 security docs (`docs/security/THREAT_MODEL.md` — trust boundaries, STRIDE + supply chain review mapped to controls/verification/milestones, ledger abuse cases, preliminary OWASP LLM Top 10 mapping, residual risks, invariant verification map; `docs/security/DATA_MAP.md` — data subjects, inventory by category with storage/protection/retention/access, flows, encryption/key hierarchy, DSAR/legal hold/crypto-shredding, sub-processors/LLM/residency, open items; both linked from DESIGN §5.9/§11.1/§11.5); M0.9 legacy v1 removed (`backend/`, `frontend/`, `sdk/`, `tests/`, `docker-compose.yml`, legacy screenshots) and README rewritten for v2 (honest status, quickstart, docs/security links, legacy note); ruff/mypy legacy excludes and `.gitignore` legacy entries removed, workspace tests now linted.
 
-**What is next (in order):** M1.10 → M1.13 (Verifiable ledger). Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
+**What is next (in order):** M1.11 → M1.13 (Verifiable ledger). Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
 
 ---
 
@@ -43,6 +43,14 @@
 ---
 
 ## 3. Session log (newest first)
+
+### 2026-12-21 — M1.10 export bundle v1
+
+- **Done:** M1.10 — `db/migrations/0005_exports.sql`: `evidence_exports` (org/project, kind, params, status `queued|building|ready|failed|expired`, object ref, manifest hash, error, requester, timestamps, expiry) with forced RLS and status/artifact consistency checks. `veritas_api/export/`: request/response schemas, service (scope validation and count, sync build below `VERITAS_EXPORT_SYNC_MAX_EVENTS` or `export.build` job above it, per-stream checkpoint coverage, contiguous ranges, evidence bundles as full prefixes to a checkpoint and proof bundles as selected events with RFC 9162 inclusion proofs, keys.json, optional redacted plaintext payloads via tenant/event keys, manifest with per-file digests, mandatory self-verification with the offline verifier before `ready`, write-once zip in object storage, manifest hash recorded, idempotent rebuild, failure recorded and never marked ready) and routes (`POST/GET /v1/exports`, detail, download). Downloads append an `access.logged` event to the `access` stream (`ledger/access.py`). `export.build` registered in the worker handlers; tenant DEK helper moved to `ledger/keys.py`.
+- **Verified:** `make check` green — 367 tests, 94.62% coverage; downloaded proof and evidence bundles verify with `veritas-verify`; payloads in evidence bundles are redacted plaintext (`decrypted_payloads: true`); download leaves one valid `access.logged` envelope chained in the access stream; a large export runs through the worker from `queued` to `ready`; a build with a missing payload object ends `failed` with no manifest hash and download returns 409; scope validation 422; cross-tenant 404; ingest-only key 403; expired export 409; export list pagination.
+- **Next task:** M1.11 — tamper + fault suite (`scripts/tamper_sim.py` + tests: SQL update/delete as app role, trigger drop + edit as owner, object swap, checkpoint forgery, key substitution, truncation, reorder, missing tombstone; fault injection: DB rollback, object-store 503, worker kill, NOTIFY loss).
+- **Decisions:** proof bundles export selected event ranges with per-event inclusion proofs; evidence bundles export complete stream prefixes up to the covering checkpoint so the offline verifier's full-mode root check passes. The export self-verifies with pinned org fingerprints before being stored; a failed build records the error but is never `ready`. Expiry is enforced on download (410 is planned for M3.9; 409 now). Decrypted (unredacted) exports remain for the data-lifecycle milestone because they need password-wrapped bundles.
+- **Working tree:** clean on `master` after commit.
 
 ### 2026-12-21 — M1.9 veritas-verify CLI + library
 

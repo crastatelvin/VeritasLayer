@@ -41,6 +41,7 @@ from ..errors import (
     ValidationFailed,
 )
 from ..ids import new_id
+from ..ledger.keys import get_or_create_tenant_dek
 from ..log import get_logger
 from ..settings import Settings
 from ..storage import ObjectHashMismatch, ObjectStore, ObjectStoreError
@@ -234,35 +235,6 @@ async def _upsert_agent(
     return cast(uuid.UUID, row["id"])
 
 
-async def _get_or_create_tenant_dek(
-    conn: DbConnection, org_id: uuid.UUID, key_provider: LocalKeyProvider
-) -> bytes:
-    """Return the active tenant DEK, creating it under an advisory lock if absent."""
-    await advisory_lock(conn, f"tenant-dek:{org_id}")
-    row = await fetchone(
-        conn,
-        """
-        SELECT id, wrapped_key FROM encryption_keys
-        WHERE org_id = %s AND kind = 'tenant' AND status = 'active'
-        ORDER BY created_at DESC LIMIT 1
-        """,
-        (org_id,),
-    )
-    if row is not None:
-        return key_provider.unwrap_tenant_dek(str(org_id), row["wrapped_key"])
-    dek = generate_data_key()
-    wrapped = key_provider.wrap_tenant_dek(str(org_id), dek)
-    await execute(
-        conn,
-        """
-        INSERT INTO encryption_keys (id, org_id, kind, wrapped_key, kek_id)
-        VALUES (%s, %s, 'tenant', %s, %s)
-        """,
-        (uuid.uuid4(), org_id, wrapped, key_provider.kek_id),
-    )
-    return dek
-
-
 def _actor(principal: Any) -> dict[str, str]:
     if principal.kind == "api_key":
         return {"type": "api_key", "id": str(principal.api_key_id)}
@@ -313,7 +285,7 @@ async def ingest_batch(
     project_id: uuid.UUID = project["id"]
     environment_id = await _ensure_environment(conn, org_id, project_id, request.environment)
     agent_id = await _upsert_agent(conn, org_id, project_id, request.agent)
-    tenant_dek = await _get_or_create_tenant_dek(conn, org_id, key_provider)
+    tenant_dek = await get_or_create_tenant_dek(conn, org_id, key_provider)
     redaction = _redaction_config(project["settings"] or {})
 
     stream_id = f"agent:{request.agent.name}:{request.environment}"

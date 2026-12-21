@@ -1,0 +1,671 @@
+"""Verifiable export bundles (DESIGN §5.7, §9.2).
+
+Builds an evidence bundle (full stream prefixes to a signed checkpoint) or a proof
+bundle (selected events with RFC 9162 inclusion proofs), verifies the bundle with
+the offline verifier before marking it ready, and stores it write-once in object
+storage. Every download appends an ``access.logged`` event to the access stream.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import io
+import tempfile
+import uuid
+import zipfile
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, cast
+
+from psycopg.types.json import Jsonb
+
+from veritas_verify import __version__ as verifier_version
+from veritas_verify.bundle import BundleManifest, BundleStream, KeyEntry
+from veritas_verify.canonical import canonicalize, format_hash, parse_hash, sha256_bytes
+from veritas_verify.checkpoints import PublicKey
+from veritas_verify.merkle import MerkleTree
+from veritas_verify.verify import VerifyOptions, verify_bundle
+
+from ..crypto import (
+    LocalKeyProvider,
+    decompress,
+    decrypt_payload,
+    payload_aad,
+    unwrap_event_key,
+)
+from ..db import DbConnection, DbRow, execute, fetchall, fetchone, tenant_connection
+from ..errors import Conflict, NotFound, ValidationFailed
+from ..identity.dependencies import Principal, scoped_project_id
+from ..jobs.queue import enqueue
+from ..ledger.access import append_access_event
+from ..ledger.checkpoints import checkpoint_stream
+from ..ledger.keys import get_or_create_tenant_dek
+from ..log import current_request_id, get_logger
+from ..settings import Settings
+from ..storage import ObjectStore
+from ..timeutil import isoformat_z, utcnow
+from .schemas import ExportCreateRequest
+
+log = get_logger("exports")
+
+EXPORT_BUILD = "export.build"
+_MAX_EVENT_ROWS = 100_000
+_CHECKPOINT_FIELDS = (
+    "org_id",
+    "stream_id",
+    "from_seq",
+    "to_seq",
+    "event_count",
+    "merkle_root",
+    "head_event_hash",
+    "prev_checkpoint_hash",
+    "checkpoint_hash",
+    "signing_key_id",
+    "algorithm",
+    "signature",
+    "created_at",
+)
+
+_EVENT_COLUMNS = """
+    event_id, stream_id, seq, event_type, occurred_at, received_at, prev_hash,
+    event_hash, envelope, payload_ref, plaintext_hash, ciphertext_hash, key_id
+"""
+
+
+class ExportBuildError(RuntimeError):
+    """The bundle could not be built or failed its own verification."""
+
+
+# --- Scope -------------------------------------------------------------------
+
+
+def _scope_filters(
+    params: dict[str, Any], project_id: uuid.UUID | None
+) -> tuple[str, tuple[Any, ...]]:
+    stream_ids = params.get("stream_ids") or None
+    decision_ids = params.get("decision_ids") or None
+    from_time = params.get("from_time")
+    to_time = params.get("to_time")
+    return (
+        """
+          AND (%s::uuid IS NULL OR e.project_id = %s)
+          AND (%s::text[] IS NULL OR e.stream_id = ANY(%s))
+          AND (%s::timestamptz IS NULL OR e.occurred_at >= %s)
+          AND (%s::timestamptz IS NULL OR e.occurred_at <= %s)
+          AND (
+              %s::text[] IS NULL
+              OR EXISTS (
+                  SELECT 1 FROM decisions d
+                  WHERE d.org_id = e.org_id AND d.ledger_event_id = e.event_id
+                    AND d.decision_id = ANY(%s)
+              )
+          )
+        """,
+        (
+            project_id,
+            project_id,
+            stream_ids,
+            stream_ids,
+            from_time,
+            from_time,
+            to_time,
+            to_time,
+            decision_ids,
+            decision_ids,
+        ),
+    )
+
+
+async def count_scope_events(
+    conn: DbConnection, org_id: uuid.UUID, params: dict[str, Any], project_id: uuid.UUID | None
+) -> int:
+    filters, args = _scope_filters(params, project_id)
+    row = await fetchone(
+        conn,
+        f"SELECT count(*) AS count FROM ledger_events e WHERE e.org_id = %s {filters}",  # noqa: S608 - filters are static SQL
+        (org_id, *args),
+    )
+    assert row is not None
+    return int(row["count"])
+
+
+async def _selected_stream_ranges(
+    conn: DbConnection, org_id: uuid.UUID, params: dict[str, Any], project_id: uuid.UUID | None
+) -> dict[str, tuple[int, int]]:
+    filters, args = _scope_filters(params, project_id)
+    rows = await fetchall(
+        conn,
+        f"""
+        SELECT e.stream_id, min(e.seq) AS min_seq, max(e.seq) AS max_seq
+        FROM ledger_events e
+        WHERE e.org_id = %s {filters}
+        GROUP BY e.stream_id
+        ORDER BY e.stream_id
+        """,  # noqa: S608 - filters are static SQL
+        (org_id, *args),
+    )
+    return {row["stream_id"]: (int(row["min_seq"]), int(row["max_seq"])) for row in rows}
+
+
+# --- Checkpoints and keys ----------------------------------------------------
+
+
+async def _latest_checkpoint(conn: DbConnection, org_id: uuid.UUID, stream_id: str) -> DbRow | None:
+    return await fetchone(
+        conn,
+        """
+        SELECT * FROM ledger_checkpoints
+        WHERE org_id = %s AND stream_id = %s
+        ORDER BY to_seq DESC LIMIT 1
+        """,
+        (org_id, stream_id),
+    )
+
+
+async def _ensure_checkpoint(
+    conn: DbConnection,
+    settings: Settings,
+    org_id: uuid.UUID,
+    stream_id: str,
+    required_seq: int,
+    object_store: ObjectStore,
+) -> DbRow:
+    latest = await _latest_checkpoint(conn, org_id, stream_id)
+    if latest is None or latest["to_seq"] < required_seq:
+        await checkpoint_stream(settings, org_id, stream_id, object_store=object_store)
+        latest = await _latest_checkpoint(conn, org_id, stream_id)
+    if latest is None or latest["to_seq"] < required_seq:
+        raise ExportBuildError(f"no checkpoint covers seq {required_seq} of {stream_id}")
+    return latest
+
+
+async def _checkpoint_chain(
+    conn: DbConnection, org_id: uuid.UUID, stream_id: str, to_seq: int
+) -> list[DbRow]:
+    rows = await fetchall(
+        conn,
+        """
+        SELECT * FROM ledger_checkpoints
+        WHERE org_id = %s AND stream_id = %s AND to_seq <= %s
+        ORDER BY to_seq
+        """,
+        (org_id, stream_id, to_seq),
+    )
+    expected_from = 0
+    for row in rows:
+        if row["from_seq"] != expected_from:
+            raise ExportBuildError(f"checkpoint chain for {stream_id} is not contiguous")
+        expected_from = row["to_seq"]
+    return rows
+
+
+def _checkpoint_entry(row: DbRow) -> dict[str, Any]:
+    return {
+        "org_id": str(row["org_id"]),
+        "stream_id": row["stream_id"],
+        "from_seq": row["from_seq"],
+        "to_seq": row["to_seq"],
+        "event_count": row["event_count"],
+        "merkle_root": format_hash(row["merkle_root"]),
+        "head_event_hash": format_hash(row["head_event_hash"]),
+        "prev_checkpoint_hash": format_hash(row["prev_checkpoint_hash"]),
+        "checkpoint_hash": format_hash(row["checkpoint_hash"]),
+        "signing_key_id": str(row["signing_key_id"]),
+        "algorithm": row["algorithm"],
+        "signature": row["signature"].hex(),
+        "created_at": isoformat_z(row["created_at"]),
+    }
+
+
+async def _load_keys(conn: DbConnection) -> dict[str, PublicKey]:
+    rows = await fetchall(
+        conn,
+        """
+        SELECT id, algorithm, public_key, fingerprint, status, valid_from, valid_until
+        FROM signing_keys ORDER BY created_at, id
+        """,
+    )
+    return {
+        str(row["id"]): PublicKey.from_bytes(
+            str(row["id"]),
+            row["algorithm"],
+            row["public_key"],
+            status=row["status"],
+            valid_from=isoformat_z(row["valid_from"]) if row["valid_from"] else None,
+            valid_until=isoformat_z(row["valid_until"]) if row["valid_until"] else None,
+        )
+        for row in rows
+    }
+
+
+def _key_entry(key: PublicKey) -> dict[str, Any]:
+    return KeyEntry(
+        id=key.id,
+        algorithm=key.algorithm,  # type: ignore[arg-type]
+        public_key=key.public_key.hex(),
+        fingerprint=key.fingerprint,
+        status="active" if key.status == "active" else "retired",
+        valid_from=key.valid_from,
+        valid_until=key.valid_until,
+    ).model_dump()
+
+
+# --- Bundle assembly ----------------------------------------------------------
+
+
+async def _fetch_range(
+    conn: DbConnection, org_id: uuid.UUID, stream_id: str, from_seq: int, to_seq: int
+) -> list[DbRow]:
+    return await fetchall(
+        conn,
+        f"""
+        SELECT {_EVENT_COLUMNS} FROM ledger_events
+        WHERE org_id = %s AND stream_id = %s AND seq BETWEEN %s AND %s
+        ORDER BY seq
+        """,  # noqa: S608 - static column list
+        (org_id, stream_id, from_seq, to_seq),
+    )
+
+
+async def _all_stream_hashes(
+    conn: DbConnection, org_id: uuid.UUID, stream_id: str, to_seq: int
+) -> list[bytes]:
+    rows = await fetchall(
+        conn,
+        """
+        SELECT event_hash FROM ledger_events
+        WHERE org_id = %s AND stream_id = %s AND seq <= %s
+        ORDER BY seq
+        """,
+        (org_id, stream_id, to_seq),
+    )
+    hashes = [row["event_hash"] for row in rows]
+    if len(hashes) != to_seq:
+        raise ExportBuildError(f"stream {stream_id} is missing events below seq {to_seq}")
+    return hashes
+
+
+async def _export_plaintext_payloads(
+    conn: DbConnection,
+    org_id: uuid.UUID,
+    events: list[DbRow],
+    key_provider: LocalKeyProvider,
+    object_store: ObjectStore,
+) -> dict[str, bytes]:
+    payload_events = [event for event in events if event["payload_ref"] and event["key_id"]]
+    if not payload_events:
+        return {}
+    tenant_dek = await get_or_create_tenant_dek(conn, org_id, key_provider)
+    payload_files: dict[str, bytes] = {}
+    for event in payload_events:
+        key_row = await fetchone(
+            conn,
+            "SELECT wrapped_key, status FROM encryption_keys WHERE id = %s",
+            (event["key_id"],),
+        )
+        if key_row is None or key_row["wrapped_key"] is None:
+            continue  # crypto-shredded: the tombstone covers it
+        event_key = unwrap_event_key(tenant_dek, key_row["wrapped_key"])
+        sealed = await asyncio.to_thread(object_store.get, event["payload_ref"])
+        plaintext = decompress(
+            decrypt_payload(
+                sealed,
+                event_key,
+                payload_aad(event["event_id"], str(org_id), event["stream_id"], event["seq"]),
+            )
+        )
+        payload_files[f"payloads/{event['event_id']}.plaintext.json"] = plaintext
+    return payload_files
+
+
+async def _build_bundle(
+    conn: DbConnection,
+    settings: Settings,
+    export: DbRow,
+    bundle_dir: Path,
+    object_store: ObjectStore,
+    key_provider: LocalKeyProvider,
+) -> bytes:
+    org_id: uuid.UUID = export["org_id"]
+    params: dict[str, Any] = export["params"]
+    project_id = export["project_id"]
+    kind = export["kind"]
+    mode = "full" if kind == "evidence_bundle" else "proof"
+    include_payloads = params.get("include_payloads", "none")
+
+    ranges = await _selected_stream_ranges(conn, org_id, params, project_id)
+    if not ranges:
+        raise ExportBuildError("no events match the export scope")
+
+    events_by_stream: dict[str, list[DbRow]] = {}
+    checkpoints: list[dict[str, Any]] = []
+    proofs: list[dict[str, Any]] = []
+    streams: list[BundleStream] = []
+
+    for stream_id, (min_seq, max_seq) in ranges.items():
+        covering = await _ensure_checkpoint(
+            conn, settings, org_id, stream_id, max_seq, object_store
+        )
+        chain = await _checkpoint_chain(conn, org_id, stream_id, covering["to_seq"])
+        checkpoints.extend(_checkpoint_entry(row) for row in chain)
+
+        if mode == "full":
+            from_seq, to_seq = 1, covering["to_seq"]
+        else:
+            from_seq, to_seq = min_seq, max_seq
+        events = await _fetch_range(conn, org_id, stream_id, from_seq, to_seq)
+        if len(events) != to_seq - from_seq + 1:
+            raise ExportBuildError(f"stream {stream_id}: selected range is not contiguous")
+        events_by_stream[stream_id] = events
+        streams.append(
+            BundleStream(
+                stream_id=stream_id,
+                from_seq=from_seq,
+                to_seq=to_seq,
+                event_count=len(events),
+                checkpoint_to_seq=covering["to_seq"],
+            )
+        )
+
+        if mode == "proof":
+            hashes = await _all_stream_hashes(conn, org_id, stream_id, covering["to_seq"])
+            tree = MerkleTree(hashes)
+            for event in events:
+                proofs.append(
+                    {
+                        "event_id": event["event_id"],
+                        "event_hash": format_hash(event["event_hash"]),
+                        "index": event["seq"] - 1,
+                        "tree_size": covering["to_seq"],
+                        "audit_path": [
+                            format_hash(node) for node in tree.inclusion_proof(event["seq"] - 1)
+                        ],
+                        "checkpoint_hash": format_hash(covering["checkpoint_hash"]),
+                    }
+                )
+
+    all_events = [event for stream_events in events_by_stream.values() for event in stream_events]
+    keys = await _load_keys(conn)
+    used_key_ids = {checkpoint["signing_key_id"] for checkpoint in checkpoints}
+    required_fingerprints = sorted(
+        keys[key_id].fingerprint for key_id in used_key_ids if key_id in keys
+    )
+
+    files: dict[str, bytes] = {}
+    files["events.jsonl"] = (
+        b"\n".join(canonicalize(event["envelope"]) for event in all_events) + b"\n"
+    )
+    files["checkpoints.jsonl"] = b"\n".join(canonicalize(cp) for cp in checkpoints) + b"\n"
+    files["keys.json"] = canonicalize([_key_entry(key) for key in keys.values()])
+    if mode == "proof":
+        files["proofs.jsonl"] = b"\n".join(canonicalize(proof) for proof in proofs) + b"\n"
+    if include_payloads == "redacted":
+        files.update(
+            await _export_plaintext_payloads(conn, org_id, all_events, key_provider, object_store)
+        )
+
+    manifest = BundleManifest(
+        bundle_version="1",
+        org_id=str(org_id),
+        generated_at=isoformat_z(utcnow()),
+        tool_version=verifier_version,
+        mode=mode,  # type: ignore[arg-type]
+        streams=streams,
+        files={name: format_hash(sha256_bytes(data)) for name, data in files.items()},
+        key_fingerprints_required=required_fingerprints,
+        decrypted_payloads=include_payloads == "redacted",
+    )
+    manifest_bytes = canonicalize(manifest.model_dump(mode="json"))
+    readme = (
+        "VeritasLayer export bundle\n"
+        f"org: {org_id}\n"
+        f"mode: {mode}\n"
+        "Verify offline with:\n"
+        f"  veritas-verify {bundle_dir.name} --trust <fingerprint>\n"
+        "Trusted key fingerprints:\n"
+        + "".join(f"  {fingerprint}\n" for fingerprint in required_fingerprints)
+        + "A proof bundle proves each included event against a signed checkpoint; "
+        "an evidence bundle proves complete stream prefixes.\n"
+    )
+    await asyncio.to_thread(_write_bundle_files, bundle_dir, files, manifest_bytes, readme)
+
+    report = await asyncio.to_thread(
+        verify_bundle,
+        bundle_dir,
+        VerifyOptions(trust_fingerprints=frozenset(required_fingerprints)),
+    )
+    if not report.ok:
+        raise ExportBuildError("bundle failed self-verification: " + "; ".join(report.errors[:5]))
+    return manifest_bytes
+
+
+def _write_bundle_files(
+    bundle_dir: Path, files: dict[str, bytes], manifest: bytes, readme: str
+) -> None:
+    bundle_dir.mkdir(parents=True, exist_ok=True)
+    for name, data in files.items():
+        target = bundle_dir / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    (bundle_dir / "manifest.json").write_bytes(manifest)
+    (bundle_dir / "README.txt").write_text(readme, encoding="utf-8")
+
+
+def _zip_bundle(bundle_dir: Path) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(bundle_dir.rglob("*")):
+            if path.is_file():
+                archive.write(path, path.relative_to(bundle_dir).as_posix())
+    return buffer.getvalue()
+
+
+# --- Lifecycle ----------------------------------------------------------------
+
+
+async def build_export(
+    conn: DbConnection,
+    settings: Settings,
+    export_id: uuid.UUID,
+    object_store: ObjectStore,
+    key_provider: LocalKeyProvider,
+) -> DbRow:
+    """Build, self-verify and store one export. Idempotent: a ready export is returned."""
+    export = await fetchone(
+        conn,
+        "SELECT * FROM evidence_exports WHERE id = %s FOR UPDATE",
+        (export_id,),
+    )
+    if export is None:
+        raise NotFound("Export not found")
+    if export["status"] == "ready":
+        return export
+
+    await execute(
+        conn,
+        "UPDATE evidence_exports SET status = 'building', error = NULL WHERE id = %s",
+        (export_id,),
+    )
+    await conn.commit()
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="vl-export-") as tmp:
+            bundle_dir = Path(tmp) / "bundle"
+            await _build_bundle(conn, settings, export, bundle_dir, object_store, key_provider)
+            archive = _zip_bundle(bundle_dir)
+            manifest_hash = sha256_bytes((bundle_dir / "manifest.json").read_bytes())
+        object_key = f"orgs/{export['org_id']}/exports/{export_id}/bundle.zip"
+        await asyncio.to_thread(object_store.put, object_key, archive)
+        updated = await fetchone(
+            conn,
+            """
+            UPDATE evidence_exports SET
+                status = 'ready', object_ref = %s, manifest_hash = %s,
+                completed_at = now(), expires_at = now() + make_interval(days => %s)
+            WHERE id = %s
+            RETURNING *
+            """,
+            (object_key, manifest_hash, settings.export_ttl_days, export_id),
+        )
+        assert updated is not None
+        return updated
+    except Exception as exc:
+        log.exception(
+            "export build failed", extra={"event": "export_failed", "export_id": str(export_id)}
+        )
+        failed = await fetchone(
+            conn,
+            """
+            UPDATE evidence_exports SET status = 'failed', error = %s, completed_at = now()
+            WHERE id = %s RETURNING *
+            """,
+            (str(exc)[:2000], export_id),
+        )
+        assert failed is not None
+        return failed
+
+
+async def create_export(
+    conn: DbConnection,
+    settings: Settings,
+    principal: Principal,
+    payload: ExportCreateRequest,
+    object_store: ObjectStore,
+    key_provider: LocalKeyProvider,
+) -> DbRow:
+    project_id = scoped_project_id(principal, payload.project_id)
+    params = payload.model_dump(mode="json", exclude={"kind", "project_id"})
+    count = await count_scope_events(
+        conn,
+        principal.org_id,
+        {k: v for k, v in params.items() if k not in ("include_payloads", "checkpoint_to_seq")},
+        project_id,
+    )
+    if count == 0:
+        raise ValidationFailed("no events match the export scope")
+    if count > _MAX_EVENT_ROWS:
+        raise ValidationFailed(f"export scope has {count} events; the limit is {_MAX_EVENT_ROWS}")
+    row = await fetchone(
+        conn,
+        """
+        INSERT INTO evidence_exports (org_id, project_id, kind, params, requested_by)
+        VALUES (%s, %s, %s, %s, %s)
+        RETURNING *
+        """,
+        (
+            principal.org_id,
+            project_id,
+            payload.kind,
+            Jsonb(params),
+            principal.user_id,
+        ),
+    )
+    assert row is not None
+    if count <= settings.export_sync_max_events:
+        return await build_export(conn, settings, row["id"], object_store, key_provider)
+    await enqueue(
+        conn,
+        EXPORT_BUILD,
+        {"export_id": str(row["id"]), "org_id": str(principal.org_id)},
+    )
+    return row
+
+
+async def list_exports(
+    conn: DbConnection, org_id: uuid.UUID, *, limit: int, after: tuple[datetime, uuid.UUID] | None
+) -> list[DbRow]:
+    cursor_ts, cursor_id = after if after is not None else (None, None)
+    return await fetchall(
+        conn,
+        """
+        SELECT * FROM evidence_exports
+        WHERE org_id = %s
+          AND (%s::timestamptz IS NULL OR (created_at, id) < (%s, %s))
+        ORDER BY created_at DESC, id DESC
+        LIMIT %s
+        """,
+        (org_id, cursor_ts, cursor_ts, cursor_id, limit),
+    )
+
+
+async def get_export(conn: DbConnection, org_id: uuid.UUID, export_id: uuid.UUID) -> DbRow:
+    row = await fetchone(
+        conn, "SELECT * FROM evidence_exports WHERE id = %s AND org_id = %s", (export_id, org_id)
+    )
+    if row is None:
+        raise NotFound("Export not found")
+    return row
+
+
+async def download_export(
+    conn: DbConnection,
+    principal: Principal,
+    export_id: uuid.UUID,
+    object_store: ObjectStore,
+) -> tuple[DbRow, bytes]:
+    row = await get_export(conn, principal.org_id, export_id)
+    if row["status"] != "ready":
+        raise Conflict(f"export is {row['status']}, not ready")
+    if row["expires_at"] is not None and row["expires_at"] <= datetime.now(UTC):
+        raise Conflict("export has expired")
+    if principal.project_id is not None and row["project_id"] != principal.project_id:
+        raise NotFound("Export not found")
+
+    data = await asyncio.to_thread(object_store.get, row["object_ref"])
+    actor = (
+        {"type": "api_key", "id": str(principal.api_key_id)}
+        if principal.kind == "api_key"
+        else {"type": "user", "id": str(principal.user_id)}
+    )
+    project_id = (
+        row["project_id"]
+        or principal.project_id
+        or await _default_project_id(conn, principal.org_id)
+    )
+    await append_access_event(
+        conn,
+        org_id=principal.org_id,
+        project_id=project_id,
+        actor=actor,
+        action="export.download",
+        resource=f"export:{export_id}",
+        request_id=current_request_id(),
+    )
+    return row, data
+
+
+async def _default_project_id(conn: DbConnection, org_id: uuid.UUID) -> uuid.UUID:
+    row = await fetchone(
+        conn,
+        "SELECT id FROM projects WHERE org_id = %s ORDER BY created_at, id LIMIT 1",
+        (org_id,),
+    )
+    if row is None:
+        raise NotFound("Project not found")
+    return cast(uuid.UUID, row["id"])
+
+
+async def export_handler(
+    payload: dict[str, Any],
+    *,
+    settings: Settings,
+    object_store: ObjectStore,
+    key_provider: LocalKeyProvider,
+) -> None:
+    async with tenant_connection(settings, org_id=uuid.UUID(payload["org_id"])) as conn:
+        await build_export(
+            conn, settings, uuid.UUID(payload["export_id"]), object_store, key_provider
+        )
+
+
+__all__ = [
+    "EXPORT_BUILD",
+    "ExportBuildError",
+    "build_export",
+    "create_export",
+    "download_export",
+    "export_handler",
+    "get_export",
+    "list_exports",
+    "parse_hash",
+]

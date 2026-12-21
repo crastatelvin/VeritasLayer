@@ -6,9 +6,10 @@ from functools import partial
 from typing import Any
 
 from ..db import fetchall, tenant_connection
+from ..export.service import EXPORT_BUILD, export_handler
 from ..ledger.checkpoints import checkpoint_stream
 from ..metrics import CHECKPOINT_AGE_SECONDS, CHECKPOINT_LAG_EVENTS
-from ..services import build_object_store
+from ..services import build_key_provider, build_object_store
 from ..settings import Settings
 from ..storage import ObjectStore
 from ..timeutil import utcnow
@@ -65,4 +66,10 @@ def default_handlers(settings: Settings) -> dict[str, Any]:
     object_store = build_object_store(settings)
     return {
         CHECKPOINT_SCAN: partial(checkpoint_scan, settings=settings, object_store=object_store),
+        EXPORT_BUILD: partial(
+            export_handler,
+            settings=settings,
+            object_store=object_store,
+            key_provider=build_key_provider(settings),
+        ),
     }

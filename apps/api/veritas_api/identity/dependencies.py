@@ -168,3 +168,16 @@ async def require_api_key_manage(principal: PrincipalDep) -> Principal:
 ApiKeyReadDep = Annotated[Principal, Depends(require_api_key_read)]
 ApiKeyManageDep = Annotated[Principal, Depends(require_api_key_manage)]
 ReadDep = Annotated[Principal, Depends(require_read)]
+
+
+async def require_export(principal: PrincipalDep) -> Principal:
+    """Export bundles: Owner/Admin/Auditor/Developer sessions or a read-scoped key."""
+    if principal.kind == "session":
+        if principal.role not in ("owner", "admin", "auditor", "developer"):
+            raise Forbidden("your role cannot export evidence")
+    elif not has_scope(principal, "read"):
+        raise Forbidden("API key lacks the 'read' scope")
+    return principal
+
+
+ExportDep = Annotated[Principal, Depends(require_export)]

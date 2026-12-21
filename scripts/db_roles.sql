@@ -73,6 +73,9 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO veritas_app;
 -- Login rate limiting (fixed windows, hashed keys; no tenant data).
 GRANT SELECT, INSERT, UPDATE, DELETE ON rate_limits TO veritas_app;
 
+-- Export jobs and artifacts (0005_exports.sql); expiry is handled by the app.
+GRANT SELECT, INSERT, UPDATE ON evidence_exports TO veritas_app;
+
 -- Worker job queue and checkpoint discovery (0004_jobs.sql).
 GRANT SELECT, INSERT, UPDATE, DELETE ON jobs TO veritas_app;
 GRANT EXECUTE ON FUNCTION vl_checkpoint_candidates(integer, integer, integer) TO veritas_app;

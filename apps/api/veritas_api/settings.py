@@ -77,6 +77,8 @@ class Settings(BaseSettings):
     checkpoint_max_events: int = 1000
     default_retention_days: int = 30
     retention_job_interval_seconds: int = 3600
+    export_sync_max_events: int = 500
+    export_ttl_days: int = 7
 
     # --- LLM provider (default none => deterministic template explainer, zero keys) ---
     llm_provider: str = "none"
