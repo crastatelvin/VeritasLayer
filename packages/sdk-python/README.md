@@ -38,6 +38,21 @@ vl.flush()
 `@AuditTrace` works on sync and async functions. Nested decorated calls become
 child spans of the active trace (contextvars propagate across threads and tasks).
 
+## Auto-instrumentation (opt-in)
+
+```python
+installed = vl.instrument()  # patches OpenAI if installed; returns what was enabled
+```
+
+- **OpenAI SDK:** `Completions.create` / `AsyncCompletions.create` become `llm`
+  spans with model, redacted messages, output and token usage.
+- **LangChain / LangGraph:** `vl.instrument()` returns a callback handler
+  (when `langchain_core` is installed) that maps LLM, tool and retriever runs to
+  spans. Pass it to your chain: `chain.invoke(..., config={"callbacks": [handler]})`.
+
+Instrumentation is failure-isolated: a capture error never changes the wrapped
+call's result or exception.
+
 ## Behaviour
 
 - **Redaction first:** captured input, output, attributes, rationale and evidence

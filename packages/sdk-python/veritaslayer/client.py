@@ -282,6 +282,12 @@ class VeritasClient:
     def pending_count(self) -> int:
         return self._spool.count()
 
+    def instrument(self, frameworks: tuple[str, ...] | None = None) -> dict[str, Any]:
+        """Opt-in auto-instrumentation for OpenAI and LangChain/LangGraph."""
+        from .instrumentation import instrument
+
+        return instrument(self, frameworks)
+
     def _run(self) -> None:
         while not self._stop.is_set():
             self._wake.wait(self.config.flush_interval_s)
