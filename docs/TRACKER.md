@@ -4,7 +4,7 @@
 
 **Legend:** `[ ]` not started · `[~]` in progress · `[x]` done & verified
 **Current milestone:** M0 — Foundations
-**Next task:** M0.6
+**Next task:** M0.6 (in progress)
 **Design:** [`DESIGN.md`](./DESIGN.md) · **Plan:** [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) · **Rules:** [`CONVENTIONS.md`](./CONVENTIONS.md) · **Resume here:** [`HANDOFF.md`](./HANDOFF.md)
 
 > **Protocol for any provider/agent:** read `HANDOFF.md` → this file → `CONVENTIONS.md` → task's DESIGN section. Claim the first `[~]`/`[ ]` task in the current milestone by changing it to `[~]`, do the work, run the acceptance command, tick `[x]`, update `HANDOFF.md`, commit (`type(scope): summary`), push. Never tick without evidence. Parallel work uses a branch and one workstream per branch.
@@ -38,7 +38,7 @@
   - *Verify:* `make check` green with sample unit + integration tests.
 - [x] **M0.5 Web skeleton** — `apps/web`: Vite 8 + React 19 + TS strict + Tailwind v4 token layer ("The Ledger" light/dark), TanStack Router/Query, app shell (sidebar/topbar), login placeholder, 404, token sheet route; remove legacy Vite leftovers
   - *Verify:* `npm run build` succeeds; `npm run typecheck` clean; bundle size noted in HANDOFF.
-- [ ] **M0.6 CI workflow** — GitHub Actions: backend job with `pgvector/pgvector:pg18` service + uv + ruff + mypy + pytest; web job with npm + typecheck + build; gitleaks + pip-audit/npm audit; docs link check
+- [~] **M0.6 CI workflow** — GitHub Actions: backend job with `pgvector/pgvector:pg18` service + uv + ruff + mypy + pytest; web job with npm + typecheck + build; gitleaks + pip-audit/npm audit; docs link check
   - *Verify:* workflow green on pushed commit; required checks documented.
 - [x] **M0.7 Verifier core (test-first)** — `packages/verifier`: JCS wrapper + RFC 8785 vectors, `event_hash` formula, RFC 6962/9162 Merkle tree + inclusion + consistency proofs, checkpoint hash/signature verify, bundle schema v1; Hypothesis property tests (any mutation fails, valid bundle passes)
   - *Verify:* `pytest packages/verifier/tests`; 100% branch coverage on verifier core; RFC vectors pass.

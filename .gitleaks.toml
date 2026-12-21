@@ -1,0 +1,12 @@
+# Gitleaks configuration for VeritasLayer.
+# Extends the default rule set and allowlists documentation placeholders only.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Example idempotency key in the design document (not a credential)"
+regexTarget = "line"
+regexes = [
+  '''Idempotency-Key: 01JFG8Z9K4V7M2Q1T6R3X5B8NC''',
+]

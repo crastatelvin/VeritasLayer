@@ -112,6 +112,20 @@ Types: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `chore`, `ci`, `build`
 - **Pre-commit (P1):** local hook running ruff + gitleaks; not a substitute for `make check`.
 - **Never commit:** `.env`, `.pgdata/`, `.data/`, `.veritas/`, `.venv/`, `node_modules/`, spool DBs, coverage artifacts, real data, keys.
 
+### 7.1 CI required checks
+
+Workflow: `.github/workflows/ci.yml` (runs on every push to `master`, every pull request, and manual dispatch). GitHub Actions are pinned by commit SHA; dependencies are audited on every run.
+
+| Check (job name) | What it runs |
+|---|---|
+| `Backend (Python 3.14)` | `uv sync --all-packages --frozen`, `ruff check`, `ruff format --check`, `mypy` (strict), `pytest --cov` against a `pgvector/pgvector:pg18` service on `127.0.0.1:55432`, `pip-audit --skip-editable` |
+| `Web (Node 26)` | `npm ci`, `npm run typecheck`, `npm run build`, `npm audit --audit-level=high` in `apps/web` |
+| `Secret scan (gitleaks)` | Full-history gitleaks scan with `.gitleaks.toml` (documentation placeholders allowlisted only) |
+| `Docs link check` | `python3 scripts/check_docs_links.py` — relative Markdown links and heading anchors |
+
+Recommended branch protection for `master`: require these four checks and require branches to be up to date before merging. Solo direct pushes are allowed only with a green local `make check` and the CI run verified after push.
+
+
 ---
 
 ## 8. Provider switching — implementation checklist

@@ -43,7 +43,7 @@
 - [Installation](#-installation)
 - [Usage](#-usage)
 - [Security & Compliance](#-security--compliance)
-- [License](#-license)
+- [License](#license)
 
 ---
 
