@@ -31,6 +31,24 @@ async def connect(settings: Settings) -> DbConnection:
     return await psycopg.AsyncConnection.connect(settings.database_url, row_factory=dict_row)
 
 
+async def fetchone(conn: DbConnection, query: str, params: tuple[object, ...] = ()) -> DbRow | None:
+    async with conn.cursor() as cur:
+        await cur.execute(query, params)
+        return await cur.fetchone()
+
+
+async def fetchall(conn: DbConnection, query: str, params: tuple[object, ...] = ()) -> list[DbRow]:
+    async with conn.cursor() as cur:
+        await cur.execute(query, params)
+        return list(await cur.fetchall())
+
+
+async def execute(conn: DbConnection, query: str, params: tuple[object, ...] = ()) -> int:
+    async with conn.cursor() as cur:
+        await cur.execute(query, params)
+        return cur.rowcount
+
+
 async def set_org(conn: DbConnection, org_id: uuid.UUID) -> None:
     """Bind the tenant for the rest of the session (RLS reads ``app.org_id``)."""
     await conn.execute("SELECT set_config('app.org_id', %s, false)", (str(org_id),))

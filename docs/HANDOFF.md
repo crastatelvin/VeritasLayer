@@ -11,11 +11,11 @@
 | Date | 2026-12-21 |
 | Branch | `master` (tracks `origin/master`) |
 | Remote | `https://github.com/crastatelvin/VeritasLayer.git` |
-| Last verified commit | see `git log -1` — M1.5 redaction engine (`feat(sdk): ...`) |
+| Last verified commit | see `git log -1` — M1.6 ingest API (`feat(ingest): ...`) |
 | Design status | Approved — [`docs/DESIGN.md`](./DESIGN.md) v2.0 |
 | Plan status | Active — [`docs/IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) v2.0 |
-| Current milestone | **M1 — Verifiable ledger** (in progress: M1.1–M1.5 done) |
-| Next task | **M1.6 — Ingest service + `POST /v1/ingest`** |
+| Current milestone | **M1 — Verifiable ledger** (in progress: M1.1–M1.6 done) |
+| Next task | **M1.7 — Jobs + worker + checkpoints** |
 | In progress | none |
 | Blockers | none |
 | LLM keys | none set; zero-key mode is the default and required for all tests |
@@ -23,7 +23,7 @@
 
 **What is done:** complete v2 design + plan + continuity docs; M0.1 uv workspace (`apps/api`, `packages/verifier`, `packages/sdk-python`, `Makefile`, `.env.example`); M0.2 local Postgres helper (`scripts/pg.sh`, cluster at `.pgdata` on `127.0.0.1:55432`) and idempotent migration runner (`db/migrate.py`, `0001_identity.sql`); M0.3 API skeleton (`veritas_api`: typed settings with production validation, JSON logging, RFC 9457 errors, request-ID/security-header middleware, `/healthz`, `/readyz`, `/metrics`, `/v1/version`); M0.4 test harness (Postgres test-DB fixture resetting/migrating `veritas_test` per session, Hypothesis dev/ci profiles, branch coverage gate at 85% wired into `make check` via `make coverage`, sample integration + property tests); M0.7 verifier core (`packages/verifier/veritas_verify`: `canonical.py` RFC 8785 JCS + hash formatting, `events.py` `vl:event:v1` hash + chain checks, `merkle.py` RFC 6962/9162 tree + inclusion/consistency proofs, `checkpoints.py` Ed25519/ECDSA P-256 signing + checkpoint chain/trust verification, `bundle.py` manifest/key schema v1 + file digest verification; 79 tests incl. RFC vectors and Hypothesis mutation properties, 100% branch coverage on verifier); M0.5 web skeleton (`apps/web`: Vite 8 + React 19 + TS strict + Tailwind v4 "The Ledger" token layer with light/dark themes, TanStack Router/Query, app shell with sidebar/topbar, overview with honest empty/error states, login placeholder, 404 and `/design/tokens` token sheet; initial JS 140.87 kB gzip / CSS 5.62 kB gzip, under the 250 kB budget); M0.6 CI workflow (`.github/workflows/ci.yml` with backend Postgres 18 service + ruff/mypy/pytest/pip-audit, web npm ci/typecheck/build/npm audit, full-history gitleaks, docs link checker `scripts/check_docs_links.py`; actions pinned by SHA; required checks in CONVENTIONS §7.1); M0.8 security docs (`docs/security/THREAT_MODEL.md` — trust boundaries, STRIDE + supply chain review mapped to controls/verification/milestones, ledger abuse cases, preliminary OWASP LLM Top 10 mapping, residual risks, invariant verification map; `docs/security/DATA_MAP.md` — data subjects, inventory by category with storage/protection/retention/access, flows, encryption/key hierarchy, DSAR/legal hold/crypto-shredding, sub-processors/LLM/residency, open items; both linked from DESIGN §5.9/§11.1/§11.5); M0.9 legacy v1 removed (`backend/`, `frontend/`, `sdk/`, `tests/`, `docker-compose.yml`, legacy screenshots) and README rewritten for v2 (honest status, quickstart, docs/security links, legacy note); ruff/mypy legacy excludes and `.gitignore` legacy entries removed, workspace tests now linted.
 
-**What is next (in order):** M1.6 → M1.13 (Verifiable ledger). Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
+**What is next (in order):** M1.7 → M1.13 (Verifiable ledger). Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
 
 ---
 
@@ -43,6 +43,14 @@
 ---
 
 ## 3. Session log (newest first)
+
+### 2026-12-21 — M1.6 ingest service + `POST /v1/ingest`
+
+- **Done:** M1.6 — `veritas_api/ingest/`: strict Pydantic batch schema (agent, environment, trace, spans, decisions with evidence; duplicate ID and spans-without-trace checks), `POST /v1/ingest` requiring `ingest` scope (or Owner/Admin/Developer session) and an `Idempotency-Key`; service performs per-event server-side redaction, JCS canonicalization, AES-256-GCM encryption with AAD bound to `(event_id, org, stream, seq)`, write-once object storage before commit, advisory-locked per-stream hash chaining, ledger + projection inserts (agents/traces/spans/decisions/decision_evidence), idempotency receipt with canonical request hash (409 `idempotency_key_reused` on body mismatch), transactional `NOTIFY`, and tenant DEK creation under an advisory lock; `veritas_api/ids.py` prefixed ULIDs; shared async DB helpers; `BodySizeLimitMiddleware` (Content-Length + chunked bodies). Also fixed two super-linear redaction regexes (email local part, IPv6 candidate) found by the large-payload test, with a 200 KiB timing regression test.
+- **Verified:** `make check` green — 267 tests, 95.61% coverage; ingest integration tests run as `veritas_app` with forced RLS: 4 chained envelopes verify with `verify_event_chain`, the payload decrypts end-to-end from object store → tenant DEK → event key → AES-GCM → zstd, PII is redacted, replay returns identical receipts with `Idempotent-Replayed`, wrong-body replay 409, failed batch is atomic and retryable with the same key, 6 concurrent same-stream requests yield contiguous seq 1..24 with unique IDs, scope/auth/422/limit/cross-tenant idempotency cases, chunked-body 413.
+- **Next task:** M1.7 — jobs + worker + checkpoints (jobs table with leases, `FOR UPDATE SKIP LOCKED`, scheduler leader, checkpoint every 60 s or 1,000 events with Merkle root + signature + chain + object storage).
+- **Decisions:** one transaction per ingest request (object writes inside it) keeps the chain, projections and receipt atomic; orphan objects are safe because existing objects are reused only after hash verification. Idempotency is serialized with a transaction-scoped advisory lock on `(org, key)`. `NOTIFY` is issued inside the transaction (Postgres delivers it on commit only). Ingest payload AAD uses NUL-separated fields. `subject_ref` is stored only as HMAC-SHA256 with the server pepper. Ingest rate limiting is deferred to M4.6, which owns per-key/IP/org limits.
+- **Working tree:** clean on `master` after commit.
 
 ### 2026-12-21 — M1.5 redaction engine v2
 

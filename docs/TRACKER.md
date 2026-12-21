@@ -63,7 +63,7 @@
   - *Verify:* integration tests for login/logout/CSRF/revocation/key scopes; no secrets in logs.
 - [x] **M1.5 Redaction engine v2** — shared structured-JSON recursion, sensitive-key rules, value recognizers, modes, custom rules; labeled PII corpus
   - *Verify:* PII corpus zero leaks incl. `"api_key": "sk-…"`, nested objects, arrays, headers.
-- [ ] **M1.6 Ingest service + `POST /v1/ingest`** — validation/limits, server redaction, encryption, object write, advisory-locked transaction, chain + projections + idempotency, receipts, NOTIFY, RFC 9457 errors
+- [x] **M1.6 Ingest service + `POST /v1/ingest`** — validation/limits, server redaction, encryption, object write, advisory-locked transaction, chain + projections + idempotency, receipts, NOTIFY, RFC 9457 errors
   - *Verify:* batch atomic; replay returns same receipts; concurrent same-stream writes have no gaps/dupes; cross-tenant 404; wrong-body replay 409.
 - [ ] **M1.7 Jobs + worker + checkpoints** — `jobs` table, leases/heartbeat, `FOR UPDATE SKIP LOCKED`, backoff/dead-letter, scheduler leader, `vl-worker`; checkpoint every 60 s or 1,000 events, Merkle root + signature + checkpoint chain + object store
   - *Verify:* contiguous checkpoint chain; idempotent rerun; lag metric; checkpoint verifies with public key.

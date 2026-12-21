@@ -8,9 +8,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import __version__
 from .errors import register_error_handlers
 from .identity.routes import router as identity_router
+from .ingest.routes import router as ingest_router
 from .log import configure_logging
 from .metrics import BUILD_INFO
-from .middleware import RequestContextMiddleware, SecurityHeadersMiddleware
+from .middleware import (
+    BodySizeLimitMiddleware,
+    RequestContextMiddleware,
+    SecurityHeadersMiddleware,
+)
 from .routes.health import ReadinessCheck, default_readiness_check
 from .routes.health import router as health_router
 from .settings import Settings, get_settings
@@ -40,6 +45,7 @@ def create_app(
     register_error_handlers(app)
     app.include_router(health_router)
     app.include_router(identity_router)
+    app.include_router(ingest_router)
 
     if resolved.cors_origin_list:
         app.add_middleware(
@@ -58,7 +64,9 @@ def create_app(
         )
 
     # add_middleware inserts at the front of the stack, so the last one added is
-    # outermost: SecurityHeaders -> RequestContext -> CORS -> ExceptionMiddleware -> router.
+    # outermost: SecurityHeaders -> RequestContext -> BodySizeLimit -> CORS ->
+    # ExceptionMiddleware -> router.
+    app.add_middleware(BodySizeLimitMiddleware, settings=resolved)
     app.add_middleware(RequestContextMiddleware, settings=resolved)
     app.add_middleware(SecurityHeadersMiddleware, settings=resolved)
     return app

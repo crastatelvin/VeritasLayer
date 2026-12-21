@@ -142,14 +142,17 @@ class _Match:
     kind: str
 
 
-_EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,63}")
+# Bounded quantifiers and a start boundary keep scanning linear on long inputs
+# (an unbounded local part backtracks quadratically on a 256 KiB run without "@").
+_EMAIL = re.compile(
+    r"(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,255}\.[A-Za-z]{2,63}"
+)
 _IPV4 = re.compile(
     r"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}"
     r"(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?![\d.])"
 )
-_IPV6_CANDIDATE = re.compile(
-    r"(?<![0-9A-Za-z])(?=[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*:)[0-9A-Fa-f:.]+(?![0-9A-Za-z])"
-)
+# Longest textual IPv6 form is 45 characters; bounding avoids super-linear scans.
+_IPV6_CANDIDATE = re.compile(r"(?<![0-9A-Za-z])[0-9A-Fa-f:.]{2,45}(?![0-9A-Za-z])")
 _PHONE_E164 = re.compile(r"(?<![\w+])\+[1-9]\d{6,14}(?!\w)")
 _PHONE_NANP = re.compile(r"(?<!\d)(?:\(\d{3}\)\s?|\d{3}[-.\s])\d{3}[-.\s]\d{4}(?!\d)")
 _JWT = re.compile(
@@ -229,8 +232,11 @@ def _raw_matches(text: str, context: str, custom_rules: tuple[CustomRule, ...]) 
         add(pattern, "api_key")
 
     for match in _IPV6_CANDIDATE.finditer(text):
+        candidate = match.group(0)
+        if ":" not in candidate:
+            continue
         try:
-            ipaddress.IPv6Address(match.group(0))
+            ipaddress.IPv6Address(candidate)
         except ValueError:
             continue
         matches.append(_Match(match.start(), match.end(), "ipv6"))

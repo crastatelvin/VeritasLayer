@@ -172,3 +172,16 @@ def test_findings_count_without_values() -> None:
     result = redact_json({"a": "x@y.test", "b": ["z@w.test", "x@y.test"]})
     assert result.findings == {"email": 3}
     assert all(isinstance(count, int) for count in result.findings.values())
+
+
+@pytest.mark.parametrize("char", ["x", "a", "1", ":", "A1:"])
+def test_long_strings_are_scanned_in_linear_time(char: str) -> None:
+    """A 200 KiB run must not trigger catastrophic backtracking (was O(n^2) for email)."""
+    import time
+
+    payload = {"blob": char * (200 * 1024)}
+    started = time.perf_counter()
+    result = redact_json(payload)
+    elapsed = time.perf_counter() - started
+    assert elapsed < 2.0, f"redaction took {elapsed:.2f}s on a 200 KiB run of {char!r}"
+    assert len(result.value["blob"]) > 0

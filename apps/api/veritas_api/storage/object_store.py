@@ -46,11 +46,15 @@ class ObjectHashMismatch(ObjectStoreError):
 
 @runtime_checkable
 class ObjectStore(Protocol):
-    """Minimal write-once object-store interface."""
+    """Write-once object-store contract used by the ingest and export paths."""
 
     def put(self, key: str, data: bytes) -> None: ...
 
+    def put_or_verify(self, key: str, data: bytes) -> bool: ...
+
     def get(self, key: str) -> bytes: ...
+
+    def read_verified(self, key: str, expected_sha256: bytes) -> bytes: ...
 
     def exists(self, key: str) -> bool: ...
 

@@ -85,6 +85,17 @@ class Conflict(VeritasError):
     title = "Conflict"
 
 
+class IdempotencyKeyReused(Conflict):
+    code = "idempotency_key_reused"
+    title = "Idempotency Key Reused"
+
+
+class LedgerIntegrityError(VeritasError):
+    status_code = 500
+    code = "internal_error"
+    title = "Internal Server Error"
+
+
 class PayloadTooLarge(VeritasError):
     status_code = 413
     code = "payload_too_large"

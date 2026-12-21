@@ -94,7 +94,7 @@ def db_conn(migrated_test_db: str) -> Iterator[psycopg.Connection[tuple[object, 
 
 
 @pytest.fixture
-def api_settings(migrated_test_db: str):
+def api_settings(migrated_test_db: str, tmp_path: Path):
     """Test settings whose DB connections SET ROLE to the real runtime role (RLS enforced)."""
     from veritas_api.settings import Settings
 
@@ -105,6 +105,7 @@ def api_settings(migrated_test_db: str):
         cors_origins="http://127.0.0.1:5173",
         database_url=migrated_test_db,
         db_role="veritas_app",
+        data_dir=str(tmp_path / "data"),
         session_secret="test-session-secret-" + "x" * 32,
         api_key_pepper="test-api-key-pepper-" + "y" * 32,
         rate_limit_login_per_min=1000,

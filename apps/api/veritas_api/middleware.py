@@ -109,6 +109,71 @@ class RequestContextMiddleware:
             request_id_var.reset(token)
 
 
+class _BodyTooLarge(Exception):
+    """Internal signal: the request body crossed the configured limit."""
+
+
+class BodySizeLimitMiddleware:
+    """Rejects request bodies above ``VERITAS_MAX_REQUEST_BYTES`` before parsing.
+
+    Content-Length is checked up front for regular requests; chunked bodies are
+    counted as they stream and aborted with ``413`` once the limit is crossed.
+    """
+
+    def __init__(self, app: ASGIApp, settings: Settings) -> None:
+        self.app = app
+        self.max_bytes = settings.max_request_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope.get("method") not in {"POST", "PUT", "PATCH"}:
+            await self.app(scope, receive, send)
+            return
+
+        declared = _header(scope, b"content-length")
+        if declared is not None:
+            try:
+                too_large = int(declared) > self.max_bytes
+            except ValueError:
+                too_large = False
+            if too_large:
+                await self._reject(scope, receive, send)
+                return
+
+        received = 0
+        response_started = False
+
+        async def limited_receive() -> Message:
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > self.max_bytes:
+                    raise _BodyTooLarge
+            return message
+
+        async def guarded_send(message: Message) -> None:
+            nonlocal response_started
+            if message["type"] == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, guarded_send)
+        except _BodyTooLarge:
+            if response_started:
+                raise
+            await self._reject(scope, receive, send)
+
+    async def _reject(self, scope: Scope, receive: Receive, send: Send) -> None:
+        response = problem_response(
+            status_code=413,
+            code="payload_too_large",
+            title="Payload Too Large",
+            detail=f"Request body exceeds the {self.max_bytes}-byte limit",
+        )
+        await response(scope, receive, send)
+
+
 class SecurityHeadersMiddleware:
     """Adds baseline security headers to every HTTP response."""
 
