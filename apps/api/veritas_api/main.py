@@ -9,6 +9,7 @@ from . import __version__
 from .audit.routes import router as audit_router
 from .decisions.routes import router as decisions_router
 from .errors import register_error_handlers
+from .explain.routes import router as explain_router
 from .export.routes import router as exports_router
 from .identity.routes import router as identity_router
 from .ingest.routes import router as ingest_router
@@ -53,6 +54,7 @@ def create_app(
     app.include_router(ledger_router)
     app.include_router(decisions_router)
     app.include_router(exports_router)
+    app.include_router(explain_router)
     app.include_router(audit_router)
 
     if resolved.cors_origin_list:

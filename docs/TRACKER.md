@@ -86,7 +86,7 @@
 
 **Exit gate:** zero-key flow works fully; mock provider produces verified explanations with citations and abstains when evidence is missing; switching providers changes only config/metadata; SDK sync/async/spool/redaction tests pass; injection corpus blocked; eval harness reports gates.
 
-- [ ] **M2.1 Evidence pack + template explainer** — collect decision/trace/spans/policies/evidence, stable `ev_…` IDs, pack hash, redaction awareness; `explanations` table + job + explain/list/get endpoints
+- [x] **M2.1 Evidence pack + template explainer** — collect decision/trace/spans/policies/evidence, stable `ev_…` IDs, pack hash, redaction awareness; `explanations` table + job + explain/list/get endpoints
   - *Verify:* template explanation with zero keys; deterministic pack hash; citations resolve.
 - [ ] **M2.2 LLM provider abstraction** — protocol, request/response, capability registry, factory, config (`none|auto|…`), `none` + `mock` adapters, fallback chain, timeouts, budgets, artifact provider metadata, encrypted BYOK schema
   - *Verify:* config/auto/fallback/budget tests; `none` and `mock` share contract; no provider fields leak (I7).

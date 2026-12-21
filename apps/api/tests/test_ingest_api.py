@@ -318,3 +318,25 @@ def test_services_are_lazy_and_production_guarded(api_settings, tmp_path: Path) 
     kms_request = _fake_request(api_settings.model_copy(update={"key_provider": "aws_kms"}))
     with pytest.raises(NotImplementedError, match=r"M4\.9"):
         get_key_provider(kms_request)
+
+
+async def test_projections_store_only_redacted_text(api_client: httpx.AsyncClient, db_conn) -> None:
+    user, key = await _ingest_auth(api_client)
+    agent = f"redact-{uuid.uuid4().hex[:8]}"
+    body = _ingest_body(agent, decision_summary="Contact alice@example.com about CLM-8841")
+    body["decisions"][0]["attributes"] = {"owner_email": "bob@example.com", "amount": 10}
+    assert (await _ingest(api_client, key["key"], body)).status_code == 201
+
+    with db_conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT summary, attributes FROM decisions
+            WHERE org_id = %s AND decision_type = 'claim_denial'
+            """,
+            (user["org"]["id"],),
+        )
+        summary, attributes = cur.fetchone()
+    assert "alice@example.com" not in summary
+    assert "[REDACTED:email]" in summary
+    assert attributes["owner_email"] == "[REDACTED:email]"
+    assert attributes["amount"] == 10

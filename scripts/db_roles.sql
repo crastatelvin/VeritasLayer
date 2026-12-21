@@ -73,6 +73,9 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO veritas_app;
 -- Login rate limiting (fixed windows, hashed keys; no tenant data).
 GRANT SELECT, INSERT, UPDATE, DELETE ON rate_limits TO veritas_app;
 
+-- Derived explanation artifacts (0006_explanations.sql): append + supersede only.
+GRANT SELECT, INSERT, UPDATE ON explanations TO veritas_app;
+
 -- Export jobs and artifacts (0005_exports.sql); expiry is handled by the app.
 GRANT SELECT, INSERT, UPDATE ON evidence_exports TO veritas_app;
 

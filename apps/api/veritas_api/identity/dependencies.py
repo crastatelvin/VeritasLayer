@@ -194,3 +194,16 @@ async def require_audit_log(principal: PrincipalDep) -> Principal:
 
 
 AuditLogDep = Annotated[Principal, Depends(require_audit_log)]
+
+
+async def require_explain(principal: PrincipalDep) -> Principal:
+    """Request an explanation: Owner/Admin/Auditor/Approver/Developer or a write key."""
+    if principal.kind == "session":
+        if principal.role not in ("owner", "admin", "auditor", "approver", "developer"):
+            raise Forbidden("your role cannot request explanations")
+    elif not has_scope(principal, "write"):
+        raise Forbidden("API key lacks the 'write' scope")
+    return principal
+
+
+ExplainDep = Annotated[Principal, Depends(require_explain)]

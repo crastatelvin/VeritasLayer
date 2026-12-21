@@ -6,6 +6,7 @@ from functools import partial
 from typing import Any
 
 from ..db import fetchall, tenant_connection
+from ..explain.service import EXPLAIN_BUILD, explain_build
 from ..export.service import EXPORT_BUILD, export_handler
 from ..ledger.checkpoints import checkpoint_stream
 from ..metrics import CHECKPOINT_AGE_SECONDS, CHECKPOINT_LAG_EVENTS
@@ -72,4 +73,5 @@ def default_handlers(settings: Settings) -> dict[str, Any]:
             object_store=object_store,
             key_provider=build_key_provider(settings),
         ),
+        EXPLAIN_BUILD: partial(explain_build, settings=settings),
     }

@@ -37,19 +37,24 @@ async def default_project_id(conn: DbConnection, org_id: uuid.UUID) -> uuid.UUID
     return cast(uuid.UUID, row["id"])
 
 
-async def append_access_event(
+async def append_inline_event(
     conn: DbConnection,
     *,
     org_id: uuid.UUID,
     project_id: uuid.UUID,
+    stream_id: str,
+    event_type: str,
     actor: dict[str, str],
-    action: str,
-    resource: str,
-    result: str = "success",
-    request_id: str | None = None,
+    payload_inline: dict[str, Any],
+    environment: str = "system",
 ) -> dict[str, Any]:
-    """Append one access event to the org's ``access`` stream and return its receipt."""
-    await advisory_lock(conn, f"{org_id}:{ACCESS_STREAM}")
+    """Append an event with a small inline payload to a stream and return its receipt.
+
+    Used for access and governance events (DESIGN §5.1): the payload is hashed into
+    ``plaintext_hash`` and covered by the envelope hash, but is not encrypted into an
+    object. It must never contain secrets or raw customer content.
+    """
+    await advisory_lock(conn, f"{org_id}:{stream_id}")
     head = await fetchone(
         conn,
         """
@@ -57,31 +62,25 @@ async def append_access_event(
         WHERE org_id = %s AND stream_id = %s
         ORDER BY seq DESC LIMIT 1
         """,
-        (org_id, ACCESS_STREAM),
+        (org_id, stream_id),
     )
     seq = head["seq"] + 1 if head is not None else 1
     prev_hash: bytes = head["event_hash"] if head is not None else GENESIS_HASH
     event_id = new_id("evt")
     now = utcnow()
-    inline_payload = {
-        "action": action,
-        "resource": resource,
-        "result": result,
-        "request_id": request_id,
-    }
     envelope: dict[str, Any] = {
         "spec_version": "1.0",
         "event_id": event_id,
         "org_id": str(org_id),
         "project_id": str(project_id),
-        "environment": "system",
-        "stream_id": ACCESS_STREAM,
+        "environment": environment,
+        "stream_id": stream_id,
         "seq": seq,
-        "event_type": "access.logged",
+        "event_type": event_type,
         "occurred_at": isoformat_z(now),
         "received_at": isoformat_z(now),
         "actor": actor,
-        "payload_inline": inline_payload,
+        "payload_inline": payload_inline,
         "prev_hash": format_hash(prev_hash),
     }
     event_hash = compute_event_hash(envelope, prev_hash)
@@ -93,26 +92,55 @@ async def append_access_event(
         INSERT INTO ledger_events (
             org_id, project_id, stream_id, seq, event_id, event_type, occurred_at,
             received_at, prev_hash, event_hash, plaintext_hash, envelope, actor
-        ) VALUES (%s, %s, %s, %s, %s, 'access.logged', %s, %s, %s, %s, %s, %s, %s)
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """,
         (
             org_id,
             project_id,
-            ACCESS_STREAM,
+            stream_id,
             seq,
             event_id,
+            event_type,
             now,
             now,
             prev_hash,
             event_hash,
-            sha256_bytes(canonicalize(inline_payload)),
+            sha256_bytes(canonicalize(payload_inline)),
             Jsonb(envelope),
             Jsonb(actor),
         ),
     )
     return {
         "event_id": event_id,
-        "stream_id": ACCESS_STREAM,
+        "stream_id": stream_id,
         "seq": seq,
         "event_hash": format_hash(event_hash),
     }
+
+
+async def append_access_event(
+    conn: DbConnection,
+    *,
+    org_id: uuid.UUID,
+    project_id: uuid.UUID,
+    actor: dict[str, str],
+    action: str,
+    resource: str,
+    result: str = "success",
+    request_id: str | None = None,
+) -> dict[str, Any]:
+    """Append one ``access.logged`` event to the org's access stream."""
+    return await append_inline_event(
+        conn,
+        org_id=org_id,
+        project_id=project_id,
+        stream_id=ACCESS_STREAM,
+        event_type="access.logged",
+        actor=actor,
+        payload_inline={
+            "action": action,
+            "resource": resource,
+            "result": result,
+            "request_id": request_id,
+        },
+    )

@@ -1076,6 +1076,176 @@
         "title": "EvidenceIn",
         "type": "object"
       },
+      "ExplainRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "force": {
+            "default": false,
+            "title": "Force",
+            "type": "boolean"
+          }
+        },
+        "title": "ExplainRequest",
+        "type": "object"
+      },
+      "ExplanationDetail": {
+        "properties": {
+          "artifact_hash": {
+            "title": "Artifact Hash",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decision_id": {
+            "title": "Decision Id",
+            "type": "string"
+          },
+          "evidence_pack_hash": {
+            "title": "Evidence Pack Hash",
+            "type": "string"
+          },
+          "generation_mode": {
+            "title": "Generation Mode",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "output": {
+            "additionalProperties": true,
+            "title": "Output",
+            "type": "object"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "verification": {
+            "additionalProperties": true,
+            "title": "Verification",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "decision_id",
+          "generation_mode",
+          "provider",
+          "model",
+          "prompt_version",
+          "schema_version",
+          "evidence_pack_hash",
+          "artifact_hash",
+          "status",
+          "created_at",
+          "output",
+          "verification"
+        ],
+        "title": "ExplanationDetail",
+        "type": "object"
+      },
+      "ExplanationList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ExplanationSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ExplanationList",
+        "type": "object"
+      },
+      "ExplanationSummary": {
+        "properties": {
+          "artifact_hash": {
+            "title": "Artifact Hash",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decision_id": {
+            "title": "Decision Id",
+            "type": "string"
+          },
+          "evidence_pack_hash": {
+            "title": "Evidence Pack Hash",
+            "type": "string"
+          },
+          "generation_mode": {
+            "title": "Generation Mode",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "schema_version": {
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "decision_id",
+          "generation_mode",
+          "provider",
+          "model",
+          "prompt_version",
+          "schema_version",
+          "evidence_pack_hash",
+          "artifact_hash",
+          "status",
+          "created_at"
+        ],
+        "title": "ExplanationSummary",
+        "type": "object"
+      },
       "ExportCreateRequest": {
         "additionalProperties": false,
         "properties": {
@@ -2921,6 +3091,100 @@
         ]
       }
     },
+    "/v1/decisions/{decision_id}/explain": {
+      "post": {
+        "operationId": "explain_decision_v1_decisions__decision_id__explain_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "decision_id",
+            "required": true,
+            "schema": {
+              "title": "Decision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExplainRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplanationDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Explain Decision",
+        "tags": [
+          "explain"
+        ]
+      }
+    },
+    "/v1/decisions/{decision_id}/explanations": {
+      "get": {
+        "operationId": "explanations_for_decision_v1_decisions__decision_id__explanations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "decision_id",
+            "required": true,
+            "schema": {
+              "title": "Decision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplanationList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Explanations For Decision",
+        "tags": [
+          "explain"
+        ]
+      }
+    },
     "/v1/decisions/{decision_id}/trace": {
       "get": {
         "operationId": "get_decision_trace_v1_decisions__decision_id__trace_get",
@@ -2960,6 +3224,49 @@
         "summary": "Get Decision Trace",
         "tags": [
           "decisions"
+        ]
+      }
+    },
+    "/v1/explanations/{explanation_id}": {
+      "get": {
+        "operationId": "explanation_detail_v1_explanations__explanation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "explanation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Explanation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplanationDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Explanation Detail",
+        "tags": [
+          "explain"
         ]
       }
     },

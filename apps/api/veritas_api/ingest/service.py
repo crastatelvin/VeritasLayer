@@ -450,6 +450,7 @@ async def ingest_batch(
         request,
         specs,
         receipts,
+        redaction,
     )
     response = IngestResponse(receipts=receipts)
     await execute(
@@ -475,7 +476,11 @@ async def _project(
     request: IngestRequest,
     specs: list[_EventSpec],
     receipts: list[Receipt],
+    redaction: RedactionConfig,
 ) -> None:
+    def redacted(value: Any) -> Any:
+        return redact_json(value, redaction).value
+
     if request.trace is not None:
         trace = request.trace
         await execute(
@@ -561,8 +566,8 @@ async def _project(
                 subject_hash,
                 decision.outcome,
                 decision.risk,
-                decision.summary,
-                Jsonb(decision.attributes),
+                redacted(decision.summary) if decision.summary is not None else None,
+                Jsonb(redacted(decision.attributes)),
                 receipt.event_id,
                 spec.occurred_at,
             ),
@@ -585,7 +590,7 @@ async def _project(
                     org_id,
                     decision_id,
                     evidence.kind,
-                    evidence.label,
+                    redacted(evidence.label),
                     evidence.source_uri,
                     content_hash,
                     receipt.event_id,
