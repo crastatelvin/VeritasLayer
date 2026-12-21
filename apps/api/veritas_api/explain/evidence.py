@@ -89,7 +89,7 @@ def _has_redaction(value: Any) -> bool:
     return any(marker in text for marker in _REDACTION_MARKERS)
 
 
-def _make_item(
+def make_evidence_item(
     item_type: str,
     label: str,
     content: Any,
@@ -191,7 +191,7 @@ async def build_evidence_pack(
     source_hash = f"sha256:{ledger_event['event_hash'].hex()}" if ledger_event is not None else None
 
     items.append(
-        _make_item(
+        make_evidence_item(
             "decision",
             f"{decision['decision_type']} decision",
             {
@@ -214,7 +214,7 @@ async def build_evidence_pack(
         content = await _load_payload(conn, org_id, ledger_event, key_provider, object_store)
         if content is not None:
             items.append(
-                _make_item(
+                make_evidence_item(
                     "decision_content",
                     "redacted decision payload",
                     content,
@@ -225,7 +225,7 @@ async def build_evidence_pack(
             )
         else:
             items.append(
-                _make_item(
+                make_evidence_item(
                     "payload_gap",
                     "payload unavailable",
                     {
@@ -244,12 +244,12 @@ async def build_evidence_pack(
             (decision["agent_id"],),
         )
         if agent is not None:
-            items.append(_make_item("agent", f"agent {agent['name']}", dict(agent)))
+            items.append(make_evidence_item("agent", f"agent {agent['name']}", dict(agent)))
     project = await fetchone(
         conn, "SELECT name, slug FROM projects WHERE id = %s", (decision["project_id"],)
     )
     if project is not None:
-        items.append(_make_item("project", f"project {project['name']}", dict(project)))
+        items.append(make_evidence_item("project", f"project {project['name']}", dict(project)))
 
     if decision["trace_id"]:
         trace = await fetchone(
@@ -262,7 +262,7 @@ async def build_evidence_pack(
         )
         if trace is not None:
             items.append(
-                _make_item(
+                make_evidence_item(
                     "trace",
                     f"trace {trace['name'] or trace['trace_id']}",
                     {
@@ -283,7 +283,7 @@ async def build_evidence_pack(
         )
         for span in spans:
             items.append(
-                _make_item(
+                make_evidence_item(
                     "span",
                     f"{span['kind']} span {span['name'] or span['span_id']}",
                     {
@@ -305,7 +305,7 @@ async def build_evidence_pack(
         )
         for event in trace_events:
             items.append(
-                _make_item(
+                make_evidence_item(
                     "ledger_event",
                     event["event_type"],
                     {
@@ -332,7 +332,7 @@ async def build_evidence_pack(
     )
     for evidence in evidence_rows:
         items.append(
-            _make_item(
+            make_evidence_item(
                 "evidence",
                 evidence["label"],
                 {

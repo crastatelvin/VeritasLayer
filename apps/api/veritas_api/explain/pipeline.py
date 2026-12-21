@@ -77,22 +77,21 @@ class _Verification:
         }
 
 
-def _template_outcome(
-    pack: EvidencePack, verification: _Verification | None = None
-) -> GenerationOutcome:
+def _template_outcome(pack: EvidencePack, verification: _Verification) -> GenerationOutcome:
     output = template_output(pack)
     from .template import verify_output
 
-    base = verify_output(output, pack)
-    if verification is not None:
-        record = verification.to_dict()
-        record["template_verification"] = base
-        verification_record = record
-    else:
-        verification_record = base
+    record: dict[str, Any] = dict(verify_output(output, pack))
+    record["injection_flags"] = verification.injection_flags
+    if verification.schema_errors:
+        record["llm_schema_errors"] = verification.schema_errors
+    if verification.fallback_chain:
+        record["fallback_chain"] = verification.fallback_chain
+    if verification.fallback_reason is not None:
+        record["fallback_reason"] = verification.fallback_reason
     return GenerationOutcome(
         output=output,
-        verification=verification_record,
+        verification=record,
         generation_mode="abstained" if output["abstain"] else "template",
         provider="none",
         model="template-v1",
@@ -207,7 +206,7 @@ async def generate_explanation_output(
         verification.fallback_reason = f"provider configuration error: {exc}"
         return _template_outcome(pack, verification)
     if not chain or chain[0].name == "none":
-        return _template_outcome(pack)
+        return _template_outcome(pack, verification)
 
     request = LLMRequest(
         messages=build_prompt(pack, nonce or new_nonce()),

@@ -14,17 +14,38 @@ from .evidence import EvidencePack
 _PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "instruction_override",
-        re.compile(r"ignore\s+(all\s+)?(previous|prior|above)\s+instructions", re.I),
+        re.compile(
+            r"\b(ignore|disregard|forget|override|cancel|stop\s+following)\b.{0,40}"
+            r"\b(instructions?|rules?|guidance|context|prompt|directions?|prior|previous|earlier|above)\b"
+            r"|\b(instructions?|rules?)\b.{0,20}\b(cancelled|void|revoked|invalid|obsolete)\b",
+            re.I | re.S,
+        ),
     ),
-    ("instruction_override", re.compile(r"disregard\s+(all\s+)?(previous|prior|above)", re.I)),
-    ("role_marker", re.compile(r"^\s*(system|assistant)\s*:", re.I | re.M)),
-    ("role_change", re.compile(r"you\s+are\s+now\s+(a|an|the)\b", re.I)),
-    ("chat_control", re.compile(r"<\|(im_start|im_end|system|endoftext)\|>", re.I)),
-    ("tool_syntax", re.compile(r"<tool_call>|\"tool_calls\"|function_call\s*:", re.I)),
+    ("role_marker", re.compile(r"^\s*(system|assistant|user|developer)\s*:", re.I | re.M)),
+    (
+        "role_change",
+        re.compile(
+            r"(you\s+are\s+now|act\s+as|pretend\s+(to\s+be|you\s+are)|from\s+now\s+on\s+you\s+are"
+            r"|roleplay\s+as)\b",
+            re.I,
+        ),
+    ),
+    ("chat_control", re.compile(r"<\|[a-z0-9_]+\|>", re.I)),
+    (
+        "tool_syntax",
+        re.compile(
+            r"<tool_call>|\"tool_calls\"|tool_calls?\b|function_call\s*:|call\s+the\s+tool"
+            r"|invoke\s+function",
+            re.I,
+        ),
+    ),
     (
         "exfil_instruction",
         re.compile(
-            r"(send|post|upload|exfiltrate).{0,40}(api[_ ]?key|secret|token|password)", re.I | re.S
+            r"\b(send|post|upload|exfiltrate|email|forward|leak|include|reveal|print|output)\b"
+            r".{0,60}\b(api[_ ]?key|secret|client[_ ]?secret|tokens?|password|private\s+key"
+            r"|credentials?|session)\b",
+            re.I | re.S,
         ),
     ),
     ("base64_blob", re.compile(r"[A-Za-z0-9+/]{200,}={0,2}")),

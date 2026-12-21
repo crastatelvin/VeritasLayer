@@ -136,7 +136,8 @@ async def test_schema_invalid_output_falls_back_to_template(
         api_settings, pack, providers=[MockProvider(payload={"summary": "only a summary"})]
     )
     assert outcome.generation_mode in ("template", "abstained")
-    assert outcome.verification["schema_valid"] is False
+    assert outcome.provider == "none"
+    assert outcome.verification["llm_schema_errors"]
     assert "schema" in outcome.verification["fallback_reason"]
 
 

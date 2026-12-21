@@ -94,7 +94,7 @@
   - *Verify:* contract tests green without keys; timeout/error normalization tests.
 - [x] **M2.4 Explanation pipeline** — prompt v1 + schema v1, nonce-delimited untrusted evidence, injection heuristics, structural verification, optional entailment verification, abstention, caching, versioning/supersede, `explanation.generated` ledger event, fallback recording
   - *Verify:* uncited/unsupported claims removed; abstention on missing evidence; cache hit; version history; ledger event recorded.
-- [ ] **M2.5 Eval harness** — golden dataset (300+ synthetic traces), injection corpus (50+), deterministic metrics + provider gate report (`scripts/eval_explanations.py`), CI zero-key + mock suites
+- [x] **M2.5 Eval harness** — golden dataset (300+ synthetic traces), injection corpus (50+), deterministic metrics + provider gate report (`scripts/eval_explanations.py`), CI zero-key + mock suites
   - *Verify:* gates enforced for baseline/mock; report generated; injection corpus 100% blocked.
 - [ ] **M2.6 Web explainability** — Reasoning tab (template skeleton, AI steps, citation chips → evidence panel, per-step verification, abstention banner, regenerate + version selector, AI-generated chip), Evidence Graph real DAG, Trace explorer waterfall + inspector
   - *Verify:* Playwright template + mock-provider paths; citation click highlights evidence; axe clean; accessible graph fallback.

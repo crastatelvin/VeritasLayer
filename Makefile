@@ -16,7 +16,7 @@ export VERITAS_TEST_DATABASE_URL ?= postgresql://$(PGUSER)@$(PGHOST):$(PGPORT)/$
 
 .DEFAULT_GOAL := help
 
-.PHONY: help bootstrap sync web-install web-check db db-stop db-status db-test migrate db-roles openapi tamper \
+.PHONY: help bootstrap sync web-install web-check db db-stop db-status db-test migrate db-roles openapi tamper eval \
         dev dev-api dev-worker dev-web seed test coverage lint fmt typecheck check e2e bench load smoke reset
 
 help: ## list targets
@@ -53,6 +53,9 @@ openapi: ## regenerate the committed OpenAPI snapshot (docs/openapi.json)
 
 tamper: ## simulate bundle tampering and check the verifier detects all of it
 	$(UV) run python scripts/tamper_sim.py
+
+eval: ## run the explanation eval harness (template baseline + mock provider)
+	$(UV) run python scripts/eval_explanations.py --provider mock
 
 db-roles: ## create runtime/migration roles and least-privilege grants (M1.1)
 	@if [ -f scripts/db_roles.sql ]; then \
