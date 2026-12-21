@@ -90,7 +90,7 @@
   - *Verify:* template explanation with zero keys; deterministic pack hash; citations resolve.
 - [x] **M2.2 LLM provider abstraction** — protocol, request/response, capability registry, factory, config (`none|auto|…`), `none` + `mock` adapters, fallback chain, timeouts, budgets, artifact provider metadata, encrypted BYOK schema
   - *Verify:* config/auto/fallback/budget tests; `none` and `mock` share contract; no provider fields leak (I7).
-- [ ] **M2.3 Provider adapters** — `openai`, `anthropic`, `google`, `openai_compatible` (Azure/Ollama/vLLM/LM Studio/Groq/etc.), JSON schema handling, usage/cost normalization, mock HTTP servers + contract tests, opt-in live smoke
+- [x] **M2.3 Provider adapters** — `openai`, `anthropic`, `google`, `openai_compatible` (Azure/Ollama/vLLM/LM Studio/Groq/etc.), JSON schema handling, usage/cost normalization, mock HTTP servers + contract tests, opt-in live smoke
   - *Verify:* contract tests green without keys; timeout/error normalization tests.
 - [ ] **M2.4 Explanation pipeline** — prompt v1 + schema v1, nonce-delimited untrusted evidence, injection heuristics, structural verification, optional entailment verification, abstention, caching, versioning/supersede, `explanation.generated` ledger event, fallback recording
   - *Verify:* uncited/unsupported claims removed; abstention on missing evidence; cache hit; version history; ledger event recorded.

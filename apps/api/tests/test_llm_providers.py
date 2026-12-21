@@ -81,8 +81,10 @@ def test_create_provider_variants() -> None:
     assert create_provider("mock", settings).name == "mock"
     with pytest.raises(ProviderError, match="unknown"):
         create_provider("not-a-provider", settings)
-    with pytest.raises(ProviderError, match="not implemented yet"):
+    with pytest.raises(ProviderError, match="no API key configured"):
         create_provider("openai", settings)
+    configured = create_provider("openai", _settings(llm_api_key="sk-test"))
+    assert configured.name == "openai"
 
 
 def test_build_provider_chain() -> None:

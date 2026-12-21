@@ -9,9 +9,13 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from ...settings import Settings
+from .anthropic import AnthropicProvider
 from .base import LLMProvider, ProviderError
+from .google import GoogleProvider
+from .http import HTTPProvider
 from .mock import MockProvider
 from .none import NoneProvider
+from .openai import OpenAICompatibleProvider, OpenAIProvider
 
 ProviderFactory = Callable[[Settings], LLMProvider]
 
@@ -19,9 +23,17 @@ KNOWN_PROVIDERS = ("none", "mock", "openai", "anthropic", "google", "openai_comp
 _AUTO_ORDER = ("openai", "anthropic", "google", "openai_compatible")
 
 
-def _placeholder(name: str) -> ProviderFactory:
+def _http_factory(adapter: type[HTTPProvider]) -> ProviderFactory:
     def factory(settings: Settings) -> LLMProvider:
-        raise ProviderError(f"LLM adapter {name!r} is not implemented yet (M2.3)", retryable=False)
+        if not settings.llm_api_key:
+            raise ProviderError(f"{adapter.name}: no API key configured", retryable=False)
+        return adapter(
+            api_key=settings.llm_api_key,
+            base_url=settings.llm_base_url or None,
+            model=settings.llm_model,
+            timeout_s=settings.llm_timeout_s,
+            zero_retention=settings.llm_zero_retention,
+        )
 
     return factory
 
@@ -29,10 +41,10 @@ def _placeholder(name: str) -> ProviderFactory:
 _REGISTRY: dict[str, ProviderFactory] = {
     "none": lambda settings: NoneProvider(),
     "mock": lambda settings: MockProvider(),
-    "openai": _placeholder("openai"),
-    "anthropic": _placeholder("anthropic"),
-    "google": _placeholder("google"),
-    "openai_compatible": _placeholder("openai_compatible"),
+    "openai": _http_factory(OpenAIProvider),
+    "anthropic": _http_factory(AnthropicProvider),
+    "google": _http_factory(GoogleProvider),
+    "openai_compatible": _http_factory(OpenAICompatibleProvider),
 }
 
 
