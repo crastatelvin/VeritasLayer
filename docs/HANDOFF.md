@@ -15,15 +15,15 @@
 | Design status | Approved — [`docs/DESIGN.md`](./DESIGN.md) v2.0 |
 | Plan status | Active — [`docs/IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) v2.0 |
 | Current milestone | **M0 — Foundations** (not started) |
-| Next task | **M0.4 — Test harness** |
+| Next task | **M0.7 — Verifier core (test-first)** |
 | In progress | none |
 | Blockers | none |
 | LLM keys | none set; zero-key mode is the default and required for all tests |
 | Docker | absent; do not introduce a Docker requirement into dev/test |
 
-**What is done:** complete v2 design + plan + continuity docs; M0.1 uv workspace (`apps/api`, `packages/verifier`, `packages/sdk-python`, `Makefile`, `.env.example`); M0.2 local Postgres helper (`scripts/pg.sh`, cluster at `.pgdata` on `127.0.0.1:55432`) and idempotent migration runner (`db/migrate.py`, `0001_identity.sql`); M0.3 API skeleton (`veritas_api`: typed settings with production validation, JSON logging, RFC 9457 errors, request-ID/security-header middleware, `/healthz`, `/readyz`, `/metrics`, `/v1/version`). Legacy v1 code is still present until M0.9 removes it.
+**What is done:** complete v2 design + plan + continuity docs; M0.1 uv workspace (`apps/api`, `packages/verifier`, `packages/sdk-python`, `Makefile`, `.env.example`); M0.2 local Postgres helper (`scripts/pg.sh`, cluster at `.pgdata` on `127.0.0.1:55432`) and idempotent migration runner (`db/migrate.py`, `0001_identity.sql`); M0.3 API skeleton (`veritas_api`: typed settings with production validation, JSON logging, RFC 9457 errors, request-ID/security-header middleware, `/healthz`, `/readyz`, `/metrics`, `/v1/version`); M0.4 test harness (Postgres test-DB fixture resetting/migrating `veritas_test` per session, Hypothesis dev/ci profiles, branch coverage gate at 85% wired into `make check` via `make coverage`, sample integration + property tests). Legacy v1 code is still present until M0.9 removes it.
 
-**What is next (in order):** M0.4 → M0.7 → M0.5 → M0.6 → M0.8 → M0.9, then tag `milestone-M0` and start M1.1. Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
+**What is next (in order):** M0.7 → M0.7 → M0.5 → M0.6 → M0.8 → M0.9, then tag `milestone-M0` and start M1.1. Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
 
 ---
 
@@ -43,6 +43,14 @@
 ---
 
 ## 3. Session log (newest first)
+
+### 2026-12-21 — M0.4 test harness
+
+- **Done:** M0.4 — `apps/api/tests/conftest.py` (session-scoped `migrated_test_db` recreating `public` and applying migrations on `VERITAS_TEST_DATABASE_URL` default `postgresql://127.0.0.1:55432/veritas_test`, rollback-per-test `db_conn`, Hypothesis `dev`/`ci` profiles), DB integration tests (schema, forced RLS catalog check, join insert, unique constraint), Hypothesis property tests (migration splitter, request-ID regex), coverage config (`branch=true`, `fail_under=85`) and `make coverage`; `make check` now runs coverage.
+- **Verified:** `make check` green — 34 tests, total coverage 94% (API 94%, errors 97%, log 98%, main 96%, middleware 90%, health 76%).
+- **Next task:** M0.7 — verifier core in `packages/verifier` (test-first): RFC 8785 JCS vectors, event hash, RFC 6962/9162 Merkle tree + inclusion/consistency proofs, checkpoint verify, bundle schema v1, Hypothesis mutation tests.
+- **Decisions:** tests fail (not skip) when the test DB is unreachable, with a message to run `make db`; CI (M0.6) provides PostgreSQL 18 as a service.
+- **Working tree:** clean on `master` after commit.
 
 ### 2026-12-21 — M0.3 API skeleton
 

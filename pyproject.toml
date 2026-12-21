@@ -53,6 +53,25 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["apps/api/tests", "packages/verifier/tests", "packages/sdk-python/tests"]
 addopts = "-q"
+filterwarnings = ["error::pytest.PytestDeprecationWarning"]
+
+[tool.coverage.run]
+branch = true
+source = [
+    "apps/api/veritas_api",
+    "packages/verifier/veritas_verify",
+    "packages/sdk-python/veritaslayer",
+]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 85
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "if __name__ == .__main__.:",
+]
 
 [tool.mypy]
 python_version = "3.14"

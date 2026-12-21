@@ -1,0 +1,86 @@
+"""Pytest configuration: Postgres test database fixture and Hypothesis profiles."""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+from collections.abc import Iterator
+from pathlib import Path
+from types import ModuleType
+
+import psycopg
+import pytest
+from hypothesis import HealthCheck, settings as hypothesis_settings
+
+ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_TEST_DB_URL = "postgresql://127.0.0.1:55432/veritas_test"
+
+
+def _load_migrate_module() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("vl_migrate", ROOT / "db" / "migrate.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _database_url() -> str:
+    return os.environ.get("VERITAS_TEST_DATABASE_URL", DEFAULT_TEST_DB_URL)
+
+
+@pytest.fixture(scope="session")
+def migrated_test_db() -> Iterator[str]:
+    """Recreate the public schema in veritas_test and apply all migrations once."""
+    url = _database_url()
+    migrate = _load_migrate_module()
+    try:
+        conn = psycopg.connect(url, autocommit=True, connect_timeout=3)
+    except Exception as exc:  # pragma: no cover - environment error path
+        pytest.fail(
+            f"cannot connect to test database at {url}: {exc}. "
+            "Run `make db` first (local PostgreSQL on 127.0.0.1:55432)."
+        )
+    try:
+        with conn.cursor() as cur:
+            cur.execute("DROP SCHEMA IF EXISTS public CASCADE")
+            cur.execute("CREATE SCHEMA public")
+    finally:
+        conn.close()
+
+    conn = migrate.connect(url)
+    try:
+        applied = migrate.apply_migrations(conn, ROOT / "db" / "migrations")
+    finally:
+        conn.close()
+    assert applied, "expected at least one migration to be applied"
+    yield url
+
+
+@pytest.fixture
+def db_conn(migrated_test_db: str) -> Iterator[psycopg.Connection[tuple[object, ...]]]:
+    """A connection to the migrated test DB inside a transaction rolled back after the test."""
+    conn = psycopg.connect(migrated_test_db)
+    try:
+        yield conn
+    finally:
+        conn.rollback()
+        conn.close()
+
+
+def _register_hypothesis_profiles() -> None:
+    hypothesis_settings.register_profile(
+        "dev",
+        max_examples=50,
+        deadline=None,
+        suppress_health_check=[HealthCheck.too_slow],
+    )
+    hypothesis_settings.register_profile(
+        "ci",
+        max_examples=200,
+        deadline=None,
+        suppress_health_check=[HealthCheck.too_slow],
+    )
+    hypothesis_settings.load_profile(os.environ.get("HYPOTHESIS_PROFILE", "dev"))
+
+
+_register_hypothesis_profiles()

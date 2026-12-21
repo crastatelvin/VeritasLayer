@@ -17,7 +17,7 @@ export VERITAS_TEST_DATABASE_URL ?= postgresql://$(PGUSER)@$(PGHOST):$(PGPORT)/$
 .DEFAULT_GOAL := help
 
 .PHONY: help bootstrap sync web-install web-check db db-stop db-status db-test migrate \
-        dev dev-api dev-worker dev-web seed test lint fmt typecheck check e2e bench load smoke reset
+        dev dev-api dev-worker dev-web seed test coverage lint fmt typecheck check e2e bench load smoke reset
 
 help: ## list targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -66,6 +66,9 @@ seed: ## seed demo data (once M2.9 exists)
 test: ## run pytest
 	$(PY) -m pytest $(PYTEST_ARGS)
 
+coverage: ## run pytest with coverage report
+	$(PY) -m pytest --cov --cov-report=term-missing $(PYTEST_ARGS)
+
 lint: ## ruff lint + format check
 	$(UV) run ruff check .
 	$(UV) run ruff format --check .
@@ -77,7 +80,7 @@ fmt: ## auto-fix lint and format
 typecheck: ## mypy strict on v2 packages
 	$(UV) run mypy apps/api/veritas_api packages/verifier/veritas_verify packages/sdk-python/veritaslayer
 
-check: lint typecheck test web-check ## full local gate
+check: lint typecheck coverage web-check ## full local gate
 
 e2e: ## Playwright E2E (once apps/web/e2e exists)
 	@if [ -f apps/web/package.json ] && [ -d apps/web/e2e ]; then cd apps/web && npx playwright test; else echo "E2E not created yet (M1.13)"; fi

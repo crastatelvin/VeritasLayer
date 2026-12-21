@@ -4,7 +4,7 @@
 
 **Legend:** `[ ]` not started · `[~]` in progress · `[x]` done & verified
 **Current milestone:** M0 — Foundations
-**Next task:** M0.4
+**Next task:** M0.7
 **Design:** [`DESIGN.md`](./DESIGN.md) · **Plan:** [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) · **Rules:** [`CONVENTIONS.md`](./CONVENTIONS.md) · **Resume here:** [`HANDOFF.md`](./HANDOFF.md)
 
 > **Protocol for any provider/agent:** read `HANDOFF.md` → this file → `CONVENTIONS.md` → task's DESIGN section. Claim the first `[~]`/`[ ]` task in the current milestone by changing it to `[~]`, do the work, run the acceptance command, tick `[x]`, update `HANDOFF.md`, commit (`type(scope): summary`), push. Never tick without evidence. Parallel work uses a branch and one workstream per branch.
@@ -34,7 +34,7 @@
   - *Verify:* fresh `make db && make migrate` succeeds; second run is a no-op; test DB reset works.
 - [x] **M0.3 API skeleton** — typed settings (`VERITAS_*`, production validation), structured JSON logging + request IDs, RFC 9457 `problem+json`, `/healthz`, `/readyz`, `/metrics`, `/v1/version`, CORS from config, security headers
   - *Verify:* `pytest apps/api/tests/test_health.py`; production mode refuses insecure defaults.
-- [ ] **M0.4 Test harness** — pytest + pytest-asyncio + httpx ASGI client + Postgres fixture + Hypothesis profile + coverage; `make test`, `make lint`, `make check`
+- [x] **M0.4 Test harness** — pytest + pytest-asyncio + httpx ASGI client + Postgres fixture + Hypothesis profile + coverage; `make test`, `make lint`, `make check`
   - *Verify:* `make check` green with sample unit + integration tests.
 - [ ] **M0.5 Web skeleton** — `apps/web`: Vite 8 + React 19 + TS strict + Tailwind v4 token layer ("The Ledger" light/dark), TanStack Router/Query, app shell (sidebar/topbar), login placeholder, 404, token sheet route; remove legacy Vite leftovers
   - *Verify:* `npm run build` succeeds; `npm run typecheck` clean; bundle size noted in HANDOFF.
