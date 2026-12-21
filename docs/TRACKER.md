@@ -73,7 +73,7 @@
   - *Verify:* offline verify from CLI; `--trust` mismatch fails; tamper suite detects all cases; unpinned without flag exits non-zero.
 - [x] **M1.10 Export bundle v1** — proof/evidence bundle export (sync small / job large), `POST/GET /v1/exports`, download, manifest hash, `export.completed` event, download ledgered
   - *Verify:* exported bundle verifies with CLI; failed build never marked ready.
-- [ ] **M1.11 Tamper + fault suite** — `scripts/tamper_sim.py` + tests: SQL update/delete as app role, trigger drop + edit as owner, object swap, checkpoint forgery, key substitution, truncation, reorder, missing tombstone; fault injection: DB rollback, object-store 503, worker kill, NOTIFY loss
+- [x] **M1.11 Tamper + fault suite** — `scripts/tamper_sim.py` + tests: SQL update/delete as app role, trigger drop + edit as owner, object swap, checkpoint forgery, key substitution, truncation, reorder, missing tombstone; fault injection: DB rollback, object-store 503, worker kill, NOTIFY loss
   - *Verify:* every tamper case fails verification; zero acknowledged loss/duplicates under faults.
 - [ ] **M1.12 Audit-of-auditors** — `access.logged` events for auth, key ops, member changes, exports, reveal; `GET /v1/audit-log`; privileged-route test
   - *Verify:* every privileged route emits an access event; access stream verifies.
