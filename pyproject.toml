@@ -52,7 +52,7 @@ ignore = ["S101", "B008", "RUF001", "RUF002", "RUF003"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["apps/api/tests", "packages/verifier/tests", "packages/sdk-python/tests"]
-addopts = "-q"
+addopts = "-q --import-mode=importlib"
 filterwarnings = ["error::pytest.PytestDeprecationWarning"]
 
 [tool.coverage.run]

@@ -11,19 +11,19 @@
 | Date | 2026-12-21 |
 | Branch | `master` (tracks `origin/master`) |
 | Remote | `https://github.com/crastatelvin/VeritasLayer.git` |
-| Last verified baseline commit | `94bc90dff8be04ee8a9cdf4658a73bdd5c9f971b` — `docs: add v2 design, implementation plan, tracker and continuity protocol` (docs plan + continuity baseline; this handoff was refreshed in the docs-only commit immediately after) |
+| Last verified commit | see `git log -1` — M0.7 verifier core (`feat(verifier): ...`) |
 | Design status | Approved — [`docs/DESIGN.md`](./DESIGN.md) v2.0 |
 | Plan status | Active — [`docs/IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) v2.0 |
-| Current milestone | **M0 — Foundations** (not started) |
-| Next task | **M0.7 — Verifier core (test-first)** |
+| Current milestone | **M0 — Foundations** (in progress: M0.1–M0.4, M0.7 done) |
+| Next task | **M0.5 — Web skeleton** |
 | In progress | none |
 | Blockers | none |
 | LLM keys | none set; zero-key mode is the default and required for all tests |
 | Docker | absent; do not introduce a Docker requirement into dev/test |
 
-**What is done:** complete v2 design + plan + continuity docs; M0.1 uv workspace (`apps/api`, `packages/verifier`, `packages/sdk-python`, `Makefile`, `.env.example`); M0.2 local Postgres helper (`scripts/pg.sh`, cluster at `.pgdata` on `127.0.0.1:55432`) and idempotent migration runner (`db/migrate.py`, `0001_identity.sql`); M0.3 API skeleton (`veritas_api`: typed settings with production validation, JSON logging, RFC 9457 errors, request-ID/security-header middleware, `/healthz`, `/readyz`, `/metrics`, `/v1/version`); M0.4 test harness (Postgres test-DB fixture resetting/migrating `veritas_test` per session, Hypothesis dev/ci profiles, branch coverage gate at 85% wired into `make check` via `make coverage`, sample integration + property tests). Legacy v1 code is still present until M0.9 removes it.
+**What is done:** complete v2 design + plan + continuity docs; M0.1 uv workspace (`apps/api`, `packages/verifier`, `packages/sdk-python`, `Makefile`, `.env.example`); M0.2 local Postgres helper (`scripts/pg.sh`, cluster at `.pgdata` on `127.0.0.1:55432`) and idempotent migration runner (`db/migrate.py`, `0001_identity.sql`); M0.3 API skeleton (`veritas_api`: typed settings with production validation, JSON logging, RFC 9457 errors, request-ID/security-header middleware, `/healthz`, `/readyz`, `/metrics`, `/v1/version`); M0.4 test harness (Postgres test-DB fixture resetting/migrating `veritas_test` per session, Hypothesis dev/ci profiles, branch coverage gate at 85% wired into `make check` via `make coverage`, sample integration + property tests); M0.7 verifier core (`packages/verifier/veritas_verify`: `canonical.py` RFC 8785 JCS + hash formatting, `events.py` `vl:event:v1` hash + chain checks, `merkle.py` RFC 6962/9162 tree + inclusion/consistency proofs, `checkpoints.py` Ed25519/ECDSA P-256 signing + checkpoint chain/trust verification, `bundle.py` manifest/key schema v1 + file digest verification; 79 tests incl. RFC vectors and Hypothesis mutation properties, 100% branch coverage on verifier). Legacy v1 code is still present until M0.9 removes it.
 
-**What is next (in order):** M0.7 → M0.7 → M0.5 → M0.6 → M0.8 → M0.9, then tag `milestone-M0` and start M1.1. Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
+**What is next (in order):** M0.5 → M0.6 → M0.8 → M0.9, then tag `milestone-M0` and start M1.1. Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
 
 ---
 
@@ -43,6 +43,14 @@
 ---
 
 ## 3. Session log (newest first)
+
+### 2026-12-21 — M0.7 verifier core
+
+- **Done:** M0.7 — `packages/verifier/veritas_verify/`: `canonical.py` (RFC 8785 JCS wrapper, `sha256:*` hash formatting/parsing), `events.py` (`vl:event:v1` hash formula, chain/seq verification), `merkle.py` (RFC 6962/9162 leaf/node hashing, tree, inclusion + consistency proof generation/verification), `checkpoints.py` (`vl:checkpoint:v1` hash, Ed25519 + ECDSA P-256 signers, fingerprint/trust-anchor pinning, key validity windows, checkpoint chain verification), `bundle.py` (bundle schema v1 manifest/keys Pydantic models + manifest file digest verification); pytest switched to `--import-mode=importlib` to avoid duplicate `tests` package names across workspace members.
+- **Verified:** `pytest packages/verifier/tests` — 79 passed; verifier branch coverage 100%; `make check` green — 113 tests total, total coverage 97.76%, ruff/format/mypy clean.
+- **Next task:** M0.5 — web skeleton in `apps/web` (Vite 8 + React 19 + TS strict + Tailwind v4 "The Ledger" tokens light/dark, TanStack Router/Query, app shell, login placeholder, 404, token sheet route).
+- **Decisions:** checkpoint signatures sign the raw 32-byte `checkpoint_hash`; Ed25519 public keys are raw 32 bytes, ECDSA P-256 keys are X9.62 uncompressed points, signatures are lowercase hex; key fingerprint is `sha256(pubkey_bytes)` as `sha256:<hex>`; full bundle CLI verification remains M1.9.
+- **Working tree:** clean on `master` after commit.
 
 ### 2026-12-21 — M0.4 test harness
 

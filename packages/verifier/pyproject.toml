@@ -5,6 +5,7 @@ description = "Offline verifier for VeritasLayer evidence bundles"
 requires-python = ">=3.14"
 dependencies = [
     "cryptography>=44",
+    "pydantic>=2.10",
     "rfc8785>=0.1.4",
 ]
 
