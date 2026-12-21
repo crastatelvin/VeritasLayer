@@ -15,7 +15,7 @@ import uuid
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from psycopg.types.json import Jsonb
 
@@ -37,7 +37,7 @@ from ..db import DbConnection, DbRow, execute, fetchall, fetchone, tenant_connec
 from ..errors import Conflict, NotFound, ValidationFailed
 from ..identity.dependencies import Principal, scoped_project_id
 from ..jobs.queue import enqueue
-from ..ledger.access import append_access_event
+from ..ledger.access import append_access_event, default_project_id
 from ..ledger.checkpoints import checkpoint_stream
 from ..ledger.keys import get_or_create_tenant_dek
 from ..log import current_request_id, get_logger
@@ -561,6 +561,20 @@ async def create_export(
         ),
     )
     assert row is not None
+    actor = (
+        {"type": "api_key", "id": str(principal.api_key_id)}
+        if principal.kind == "api_key"
+        else {"type": "user", "id": str(principal.user_id)}
+    )
+    await append_access_event(
+        conn,
+        org_id=principal.org_id,
+        project_id=project_id or await default_project_id(conn, principal.org_id),
+        actor=actor,
+        action="export.created",
+        resource=f"export:{row['id']}",
+        request_id=current_request_id(),
+    )
     if count <= settings.export_sync_max_events:
         return await build_export(conn, settings, row["id"], object_store, key_provider)
     await enqueue(
@@ -620,7 +634,7 @@ async def download_export(
     project_id = (
         row["project_id"]
         or principal.project_id
-        or await _default_project_id(conn, principal.org_id)
+        or await default_project_id(conn, principal.org_id)
     )
     await append_access_event(
         conn,
@@ -634,17 +648,6 @@ async def download_export(
     return row, data
 
 
-async def _default_project_id(conn: DbConnection, org_id: uuid.UUID) -> uuid.UUID:
-    row = await fetchone(
-        conn,
-        "SELECT id FROM projects WHERE org_id = %s ORDER BY created_at, id LIMIT 1",
-        (org_id,),
-    )
-    if row is None:
-        raise NotFound("Project not found")
-    return cast(uuid.UUID, row["id"])
-
-
 async def export_handler(
     payload: dict[str, Any],
     *,
@@ -652,6 +655,7 @@ async def export_handler(
     object_store: ObjectStore,
     key_provider: LocalKeyProvider,
 ) -> None:
+    """Worker entry point for ``export.build`` jobs."""
     async with tenant_connection(settings, org_id=uuid.UUID(payload["org_id"])) as conn:
         await build_export(
             conn, settings, uuid.UUID(payload["export_id"]), object_store, key_provider

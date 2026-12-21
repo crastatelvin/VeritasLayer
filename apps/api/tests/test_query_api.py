@@ -48,7 +48,8 @@ async def test_events_paginate_stably_under_inserts(
     api_client: httpx.AsyncClient, api_settings
 ) -> None:
     user, key, agent = await _setup(api_client)
-    first_page = await api_client.get("/v1/ledger/events", params={"limit": 2})
+    stream = f"agent:{agent}:production"
+    first_page = await api_client.get("/v1/ledger/events", params={"limit": 2, "stream_id": stream})
     assert first_page.status_code == 200, first_page.text
     body = first_page.json()
     assert len(body["items"]) == 2
@@ -60,7 +61,9 @@ async def test_events_paginate_stably_under_inserts(
     seen: list[int] = [item["global_seq"] for item in body["items"]]
     cursor = body["next_cursor"]
     while cursor:
-        page = await api_client.get("/v1/ledger/events", params={"limit": 2, "cursor": cursor})
+        page = await api_client.get(
+            "/v1/ledger/events", params={"limit": 2, "cursor": cursor, "stream_id": stream}
+        )
         assert page.status_code == 200, page.text
         data = page.json()
         seen.extend(item["global_seq"] for item in data["items"])
@@ -76,7 +79,9 @@ async def test_event_detail_and_cross_tenant_404(
     api_client: httpx.AsyncClient, client_factory
 ) -> None:
     _user, _key, agent = await _setup(api_client)
-    events = (await api_client.get("/v1/ledger/events")).json()["items"]
+    events = (
+        await api_client.get("/v1/ledger/events", params={"stream_id": f"agent:{agent}:production"})
+    ).json()["items"]
     event_id = events[0]["event_id"]
 
     detail = await api_client.get(f"/v1/ledger/events/{event_id}")
@@ -123,7 +128,9 @@ async def test_inclusion_proof_verifies(api_client: httpx.AsyncClient, api_setti
     user, _key, agent = await _setup(api_client)
     await _checkpoint(api_settings, user["org"]["id"], agent)
 
-    events = (await api_client.get("/v1/ledger/events")).json()["items"]
+    events = (
+        await api_client.get("/v1/ledger/events", params={"stream_id": f"agent:{agent}:production"})
+    ).json()["items"]
     target = (await api_client.get(f"/v1/ledger/events/{events[2]['event_id']}")).json()
     proof = await api_client.get("/v1/ledger/proof", params={"event_id": target["event_id"]})
     assert proof.status_code == 200, proof.text

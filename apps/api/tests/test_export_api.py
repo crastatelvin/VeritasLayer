@@ -110,10 +110,14 @@ async def test_download_appends_access_event(api_client: httpx.AsyncClient, db_c
             (user["org"]["id"],),
         )
         envelopes = [row[0] for row in cur.fetchall()]
-    assert len(envelopes) == 1
-    assert envelopes[0]["event_type"] == "access.logged"
-    assert envelopes[0]["payload_inline"]["action"] == "export.download"
-    assert envelopes[0]["payload_inline"]["resource"] == f"export:{created.json()['id']}"
+    downloads = [
+        envelope
+        for envelope in envelopes
+        if envelope["payload_inline"]["action"] == "export.download"
+    ]
+    assert len(downloads) == 1
+    assert downloads[0]["event_type"] == "access.logged"
+    assert downloads[0]["payload_inline"]["resource"] == f"export:{created.json()['id']}"
     assert verify_event_chain(envelopes) == []
 
 

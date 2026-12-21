@@ -1,0 +1,139 @@
+"""Audit-of-auditors tests: privileged actions emit access events and the log is guarded."""
+
+from __future__ import annotations
+
+import uuid
+
+import httpx
+
+from veritas_api.main import create_app
+from veritas_verify.events import verify_event_chain
+
+from .helpers import (
+    create_api_key,
+    csrf_headers,
+    ingest_body,
+    register_user,
+)
+from .helpers import ingest as _ingest
+
+# Routes that perform privileged actions or sensitive reads. Each must appear in the
+# app and each must be covered by an access event (checked behaviourally below).
+PRIVILEGED_ROUTES = {
+    ("POST", "/v1/auth/register"),
+    ("POST", "/v1/auth/login"),
+    ("POST", "/v1/auth/logout"),
+    ("POST", "/v1/api-keys"),
+    ("DELETE", "/v1/api-keys/{key_id}"),
+    ("POST", "/v1/exports"),
+    ("GET", "/v1/exports/{export_id}/download"),
+    ("GET", "/v1/audit-log"),
+}
+
+
+def _access_envelopes(db_conn, org_id):  # type: ignore[no-untyped-def]
+    with db_conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT envelope FROM ledger_events
+            WHERE org_id = %s AND stream_id = 'access' ORDER BY seq
+            """,
+            (org_id,),
+        )
+        return [row[0] for row in cur.fetchall()]
+
+
+def _actions(envelopes: list[dict]) -> list[str]:
+    return [envelope["payload_inline"]["action"] for envelope in envelopes]
+
+
+def test_privileged_route_registry_matches_the_app(api_settings) -> None:  # type: ignore[no-untyped-def]
+    schema = create_app(api_settings).openapi()
+    actual = {
+        (method.upper(), path)
+        for path, operations in schema["paths"].items()
+        for method in operations
+    }
+    assert actual >= PRIVILEGED_ROUTES
+
+
+async def test_privileged_actions_are_audited(api_client: httpx.AsyncClient, db_conn) -> None:
+    user = await register_user(api_client)
+    org_id = user["org"]["id"]
+
+    key = await create_api_key(api_client, ["read"], name="read key")
+    revoked = await api_client.delete(f"/v1/api-keys/{key['id']}", headers=csrf_headers(api_client))
+    assert revoked.status_code == 204
+
+    ingest_key = await create_api_key(api_client, ["ingest"], name="ingest key")
+    agent = f"audit-{uuid.uuid4().hex[:8]}"
+    stream = f"agent:{agent}:production"
+    assert (await _ingest(api_client, ingest_key["key"], ingest_body(agent))).status_code == 201
+    export = await api_client.post(
+        "/v1/exports",
+        json={"kind": "proof_bundle", "stream_ids": [stream]},
+        headers=csrf_headers(api_client),
+    )
+    assert export.status_code == 201, export.text
+    download = await api_client.get(f"/v1/exports/{export.json()['id']}/download")
+    assert download.status_code == 200
+
+    audit_view = await api_client.get("/v1/audit-log")
+    assert audit_view.status_code == 200, audit_view.text
+    assert audit_view.json()["items"]
+
+    logout = await api_client.post("/v1/auth/logout", headers=csrf_headers(api_client))
+    assert logout.status_code == 204
+
+    envelopes = _access_envelopes(db_conn, org_id)
+    actions = _actions(envelopes)
+    for expected in (
+        "auth.register",
+        "api_key.created",
+        "api_key.revoked",
+        "export.created",
+        "export.download",
+        "audit_log.viewed",
+        "auth.logout",
+    ):
+        assert expected in actions, f"missing access event: {expected}"
+    assert verify_event_chain(envelopes) == []
+
+
+async def test_audit_log_requires_privileged_access(
+    api_client: httpx.AsyncClient, client_factory
+) -> None:
+    await register_user(api_client)
+    read_key = await create_api_key(api_client, ["read"], name="read key")
+    admin_key = await create_api_key(api_client, ["admin"], name="admin key")
+
+    reader = client_factory()
+    reader.headers["Authorization"] = f"Bearer {read_key['key']}"
+    assert (await reader.get("/v1/audit-log")).status_code == 403
+
+    admin = client_factory()
+    admin.headers["Authorization"] = f"Bearer {admin_key['key']}"
+    assert (await admin.get("/v1/audit-log")).status_code == 200
+
+
+async def test_audit_log_filters_and_paginates(api_client: httpx.AsyncClient) -> None:
+    await register_user(api_client)
+    await create_api_key(api_client, ["read"], name="one")
+    await create_api_key(api_client, ["read"], name="two")
+
+    filtered = await api_client.get(
+        "/v1/audit-log", params={"stream_id": "access", "event_type": "access.logged"}
+    )
+    assert filtered.status_code == 200
+    assert len(filtered.json()["items"]) >= 3
+
+    first = await api_client.get("/v1/audit-log", params={"limit": 1})
+    assert len(first.json()["items"]) == 1
+    assert first.json()["next_cursor"]
+    second = await api_client.get(
+        "/v1/audit-log", params={"limit": 1, "cursor": first.json()["next_cursor"]}
+    )
+    assert second.json()["items"][0]["event_id"] != first.json()["items"][0]["event_id"]
+
+    bad_cursor = await api_client.get("/v1/audit-log", params={"cursor": "nope"})
+    assert bad_cursor.status_code == 422

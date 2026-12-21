@@ -9,6 +9,7 @@ from fastapi import APIRouter, Query, Request, Response
 
 from ..db import tenant_connection
 from ..errors import NotFound
+from ..ledger.access import append_access_event, default_project_id
 from ..settings import Settings
 from .dependencies import ApiKeyManageDep, ApiKeyReadDep, Principal, PrincipalDep
 from .schemas import (
@@ -75,6 +76,12 @@ def _set_auth_cookies(
     )
 
 
+def _actor(principal: Principal) -> dict[str, str]:
+    if principal.kind == "api_key":
+        return {"type": "api_key", "id": str(principal.api_key_id)}
+    return {"type": "user", "id": str(principal.user_id)}
+
+
 def _clear_auth_cookies(response: Response) -> None:
     response.delete_cookie(SESSION_COOKIE, path="/")
     response.delete_cookie(CSRF_COOKIE, path="/")
@@ -113,6 +120,14 @@ async def register(payload: RegisterRequest, request: Request, response: Respons
             ip=_client_ip(request),
             user_agent=_user_agent(request),
         )
+        await append_access_event(
+            conn,
+            org_id=result.org_id,
+            project_id=await default_project_id(conn, result.org_id),
+            actor={"type": "user", "id": str(result.user_id)},
+            action="auth.register",
+            resource=f"user:{result.user_id}",
+        )
     _set_auth_cookies(
         response,
         settings,
@@ -131,6 +146,14 @@ async def login(payload: LoginRequest, request: Request, response: Response) -> 
         result = await login_user(
             conn, settings, payload, ip=_client_ip(request), user_agent=_user_agent(request)
         )
+        await append_access_event(
+            conn,
+            org_id=result.org_id,
+            project_id=await default_project_id(conn, result.org_id),
+            actor={"type": "user", "id": str(result.user_id)},
+            action="auth.login",
+            resource=f"user:{result.user_id}",
+        )
     _set_auth_cookies(
         response,
         settings,
@@ -148,6 +171,14 @@ async def logout(principal: PrincipalDep, request: Request) -> Response:
     if principal.session_id is not None:
         async with tenant_connection(settings, org_id=principal.org_id) as conn:
             await revoke_session(conn, principal.session_id)
+            await append_access_event(
+                conn,
+                org_id=principal.org_id,
+                project_id=principal.project_id or await default_project_id(conn, principal.org_id),
+                actor={"type": "user", "id": str(principal.user_id)},
+                action="auth.logout",
+                resource=f"session:{principal.session_id}",
+            )
     _clear_auth_cookies(response)
     return response
 
@@ -178,6 +209,14 @@ async def api_keys_create(
         row, full_key, last4 = await create_api_key(
             conn, settings, payload, org_id=principal.org_id, created_by=principal.user_id
         )
+        await append_access_event(
+            conn,
+            org_id=principal.org_id,
+            project_id=principal.project_id or await default_project_id(conn, principal.org_id),
+            actor=_actor(principal),
+            action="api_key.created",
+            resource=f"api_key:{row['id']}",
+        )
     return ApiKeyCreated.model_validate({**row, "key": full_key, "key_last4": last4})
 
 
@@ -188,6 +227,15 @@ async def api_keys_revoke(
     settings = _settings(request)
     async with tenant_connection(settings, org_id=principal.org_id) as conn:
         found = await revoke_api_key(conn, principal.org_id, key_id)
+        if found:
+            await append_access_event(
+                conn,
+                org_id=principal.org_id,
+                project_id=principal.project_id or await default_project_id(conn, principal.org_id),
+                actor=_actor(principal),
+                action="api_key.revoked",
+                resource=f"api_key:{key_id}",
+            )
     if not found:
         raise NotFound("API key not found")
     return Response(status_code=204)

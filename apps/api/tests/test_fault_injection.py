@@ -20,7 +20,12 @@ from .helpers import ingest_body as _ingest_body
 async def _counts(db_conn, org_id: str) -> tuple[int, int, int]:  # type: ignore[no-untyped-def]
     with db_conn.cursor() as cur:
         result = []
-        for table in ("ledger_events", "encryption_keys", "ledger_idempotency"):
+        cur.execute(
+            "SELECT count(*) FROM ledger_events WHERE org_id = %s AND payload_ref IS NOT NULL",
+            (org_id,),
+        )
+        result.append(cur.fetchone()[0])
+        for table in ("encryption_keys", "ledger_idempotency"):
             cur.execute(f"SELECT count(*) FROM {table} WHERE org_id = %s", (org_id,))  # noqa: S608
             result.append(cur.fetchone()[0])
     return tuple(result)  # type: ignore[return-value]
@@ -59,7 +64,10 @@ async def test_object_store_failure_acknowledges_nothing_and_retry_is_clean(
     assert [receipt["seq"] for receipt in retried.json()["receipts"]] == [1, 2, 3, 4]
     with db_conn.cursor() as cur:
         cur.execute(
-            "SELECT count(*), count(DISTINCT event_id) FROM ledger_events WHERE org_id = %s",
+            """
+            SELECT count(*), count(DISTINCT event_id) FROM ledger_events
+            WHERE org_id = %s AND payload_ref IS NOT NULL
+            """,
             (org_id,),
         )
         assert cur.fetchone() == (4, 4)
@@ -99,7 +107,7 @@ async def test_database_failure_mid_batch_rolls_back_everything(
         cur.execute(
             """
             SELECT count(*), count(DISTINCT event_id), max(seq)
-            FROM ledger_events WHERE org_id = %s
+            FROM ledger_events WHERE org_id = %s AND payload_ref IS NOT NULL
             """,
             (org_id,),
         )
@@ -157,7 +165,11 @@ async def test_notify_is_a_wakeup_not_durability(
 
         # Dropping the notification changes nothing: a reconnecting client replays
         # from the cursor because rows are always read from Postgres.
-        events = (await api_client.get("/v1/ledger/events")).json()["items"]
+        events = (
+            await api_client.get(
+                "/v1/ledger/events", params={"stream_id": f"agent:{agent}:production"}
+            )
+        ).json()["items"]
         assert len(events) == 4
     finally:
         listener.close()

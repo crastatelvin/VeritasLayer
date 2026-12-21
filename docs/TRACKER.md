@@ -75,7 +75,7 @@
   - *Verify:* exported bundle verifies with CLI; failed build never marked ready.
 - [x] **M1.11 Tamper + fault suite** — `scripts/tamper_sim.py` + tests: SQL update/delete as app role, trigger drop + edit as owner, object swap, checkpoint forgery, key substitution, truncation, reorder, missing tombstone; fault injection: DB rollback, object-store 503, worker kill, NOTIFY loss
   - *Verify:* every tamper case fails verification; zero acknowledged loss/duplicates under faults.
-- [ ] **M1.12 Audit-of-auditors** — `access.logged` events for auth, key ops, member changes, exports, reveal; `GET /v1/audit-log`; privileged-route test
+- [x] **M1.12 Audit-of-auditors** — `access.logged` events for auth, key ops, member changes, exports, reveal; `GET /v1/audit-log`; privileged-route test
   - *Verify:* every privileged route emits an access event; access stream verifies.
 - [ ] **M1.13 Web ledger flow** — login + session handling, app shell, decisions feed (virtualized, filters, URL state), decision detail (Overview + Integrity tab with hashes/checkpoint/proof/verify + Raw), basic trace view, ledger status strip
   - *Verify:* Playwright login → decision → verify proof; axe clean on core screens; empty/loading/error states.

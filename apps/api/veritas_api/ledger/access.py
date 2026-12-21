@@ -9,7 +9,7 @@ content, only the action, resource id, result and request id.
 from __future__ import annotations
 
 import uuid
-from typing import Any
+from typing import Any, cast
 
 from psycopg.types.json import Jsonb
 
@@ -21,6 +21,20 @@ from ..ids import new_id
 from ..timeutil import isoformat_z, utcnow
 
 ACCESS_STREAM = "access"
+
+
+async def default_project_id(conn: DbConnection, org_id: uuid.UUID) -> uuid.UUID:
+    """First project of the org, used when an access event has no project context."""
+    row = await fetchone(
+        conn,
+        "SELECT id FROM projects WHERE org_id = %s ORDER BY created_at, id LIMIT 1",
+        (org_id,),
+    )
+    if row is None:
+        from ..errors import NotFound
+
+        raise NotFound("Project not found")
+    return cast(uuid.UUID, row["id"])
 
 
 async def append_access_event(

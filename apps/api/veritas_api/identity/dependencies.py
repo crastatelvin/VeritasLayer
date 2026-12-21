@@ -181,3 +181,16 @@ async def require_export(principal: PrincipalDep) -> Principal:
 
 
 ExportDep = Annotated[Principal, Depends(require_export)]
+
+
+async def require_audit_log(principal: PrincipalDep) -> Principal:
+    """Audit log: Owner/Admin/Auditor sessions or an admin-scoped key."""
+    if principal.kind == "session":
+        if principal.role not in ("owner", "admin", "auditor"):
+            raise Forbidden("your role cannot view the audit log")
+    elif not has_scope(principal, "admin"):
+        raise Forbidden("API key lacks the 'admin' scope")
+    return principal
+
+
+AuditLogDep = Annotated[Principal, Depends(require_audit_log)]

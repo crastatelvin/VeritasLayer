@@ -55,9 +55,9 @@ async def test_ingest_records_chained_encrypted_events(
             """
             SELECT seq, event_id, stream_id, payload_ref, key_id, envelope, prev_hash, event_hash,
                    plaintext_hash
-            FROM ledger_events WHERE org_id = %s ORDER BY seq
+            FROM ledger_events WHERE org_id = %s AND stream_id = %s ORDER BY seq
             """,
-            (org_id,),
+            (org_id, f"agent:{agent_name}:production"),
         )
         events = cur.fetchall()
     assert len(events) == 4
@@ -121,7 +121,10 @@ async def test_idempotent_replay_returns_original_receipts(
     assert second.headers["Idempotent-Replayed"] == "true"
 
     with db_conn.cursor() as cur:
-        cur.execute("SELECT count(*) FROM ledger_events WHERE org_id = %s", (user["org"]["id"],))
+        cur.execute(
+            "SELECT count(*) FROM ledger_events WHERE org_id = %s AND stream_id = %s",
+            (user["org"]["id"], f"agent:{body['agent']['name']}:production"),
+        )
         assert cur.fetchone()[0] == 4
 
 
@@ -146,7 +149,10 @@ async def test_idempotency_key_reuse_with_different_body_conflicts(
     assert second.json()["code"] == "idempotency_key_reused"
 
     with db_conn.cursor() as cur:
-        cur.execute("SELECT count(*) FROM ledger_events WHERE org_id = %s", (user["org"]["id"],))
+        cur.execute(
+            "SELECT count(*) FROM ledger_events WHERE org_id = %s AND stream_id = %s",
+            (user["org"]["id"], f"agent:{agent_name}:production"),
+        )
         assert cur.fetchone()[0] == 4
 
 
@@ -170,7 +176,10 @@ async def test_failed_batch_is_atomic_and_retryable(
     assert failed.status_code == 413
 
     with db_conn.cursor() as cur:
-        cur.execute("SELECT count(*) FROM ledger_events WHERE org_id = %s", (org_id,))
+        cur.execute(
+            "SELECT count(*) FROM ledger_events WHERE org_id = %s AND stream_id = %s",
+            (org_id, f"agent:{agent_name}:production"),
+        )
         assert cur.fetchone()[0] == 0
         cur.execute(
             "SELECT count(*) FROM encryption_keys WHERE org_id = %s AND kind = 'event'", (org_id,)
