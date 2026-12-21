@@ -181,7 +181,7 @@ def template_output(pack: EvidencePack) -> dict[str, Any]:
         or traces
     )
     return {
-        "summary": " ".join(summary_parts) + ".",
+        "summary": f"Based on evidence {decision.id}: " + " ".join(summary_parts) + ".",
         "reasoning_steps": steps,
         "assumptions": [],
         "caveats": caveats,

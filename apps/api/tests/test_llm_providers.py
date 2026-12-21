@@ -118,23 +118,22 @@ async def test_none_provider_refuses_generation() -> None:
 async def test_fallback_chain_records_failures() -> None:
     flaky = MockProvider(fail_times=1)
     healthy = MockProvider()
-    response = await generate_with_fallback([flaky, healthy], _request())
+    response, attempts = await generate_with_fallback([flaky, healthy], _request())
     assert response is not None
-    assert response.fallback_chain == ("mock:ProviderError",)
+    assert response.fallback_chain == attempts == ("mock:ProviderError",)
 
 
 async def test_fallback_to_template_when_chain_reaches_none() -> None:
-    assert (
-        await generate_with_fallback(
-            [NullProvider := MockProvider(fail_times=5), NoneProvider()], _request()
-        )
-        is None
-    )
-    assert NullProvider.name == "mock"
+    failing = MockProvider(fail_times=5)
+    response, attempts = await generate_with_fallback([failing, NoneProvider()], _request())
+    assert response is None
+    assert attempts == ("mock:ProviderError",)
 
 
 async def test_all_providers_failing_returns_none() -> None:
-    assert await generate_with_fallback([MockProvider(fail_times=2)], _request()) is None
+    response, attempts = await generate_with_fallback([MockProvider(fail_times=2)], _request())
+    assert response is None
+    assert attempts == ("mock:ProviderError",)
 
 
 def test_response_has_no_provider_specific_fields() -> None:

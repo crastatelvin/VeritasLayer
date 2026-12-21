@@ -92,7 +92,7 @@
   - *Verify:* config/auto/fallback/budget tests; `none` and `mock` share contract; no provider fields leak (I7).
 - [x] **M2.3 Provider adapters** — `openai`, `anthropic`, `google`, `openai_compatible` (Azure/Ollama/vLLM/LM Studio/Groq/etc.), JSON schema handling, usage/cost normalization, mock HTTP servers + contract tests, opt-in live smoke
   - *Verify:* contract tests green without keys; timeout/error normalization tests.
-- [ ] **M2.4 Explanation pipeline** — prompt v1 + schema v1, nonce-delimited untrusted evidence, injection heuristics, structural verification, optional entailment verification, abstention, caching, versioning/supersede, `explanation.generated` ledger event, fallback recording
+- [x] **M2.4 Explanation pipeline** — prompt v1 + schema v1, nonce-delimited untrusted evidence, injection heuristics, structural verification, optional entailment verification, abstention, caching, versioning/supersede, `explanation.generated` ledger event, fallback recording
   - *Verify:* uncited/unsupported claims removed; abstention on missing evidence; cache hit; version history; ledger event recorded.
 - [ ] **M2.5 Eval harness** — golden dataset (300+ synthetic traces), injection corpus (50+), deterministic metrics + provider gate report (`scripts/eval_explanations.py`), CI zero-key + mock suites
   - *Verify:* gates enforced for baseline/mock; report generated; injection corpus 100% blocked.

@@ -8,6 +8,7 @@ test the fallback chain.
 from __future__ import annotations
 
 import json
+from typing import Any
 
 from .base import LLMRequest, LLMResponse, ProviderCapabilities, ProviderError
 
@@ -15,17 +16,18 @@ from .base import LLMRequest, LLMResponse, ProviderCapabilities, ProviderError
 class MockProvider:
     name = "mock"
 
-    def __init__(self, *, fail_times: int = 0) -> None:
+    def __init__(self, *, fail_times: int = 0, payload: dict[str, Any] | None = None) -> None:
         if fail_times < 0:
             raise ValueError("fail_times must be >= 0")
         self._failures_remaining = fail_times
+        self._payload = payload
 
     async def generate(self, request: LLMRequest) -> LLMResponse:
         if self._failures_remaining > 0:
             self._failures_remaining -= 1
             raise ProviderError("mock provider failure", retryable=True)
         prompt_chars = sum(len(message.content) for message in request.messages)
-        payload = {
+        payload: dict[str, Any] = self._payload or {
             "summary": "Mock provider summary.",
             "reasoning_steps": [],
             "assumptions": [],

@@ -15,13 +15,10 @@ from ..ledger.access import append_inline_event
 from ..settings import Settings
 from ..storage import ObjectStore
 from .evidence import build_evidence_pack
-from .template import template_output, verify_output
+from .pipeline import generate_explanation_output
+from .providers.base import LLMProvider
 
 EXPLAIN_BUILD = "explain.build"
-PROVIDER = "none"
-MODEL = "template-v1"
-PROMPT_VERSION = "template-v1"
-SCHEMA_VERSION = "1"
 
 
 async def generate_explanation(
@@ -35,6 +32,9 @@ async def generate_explanation(
     object_store: ObjectStore,
     key_provider: LocalKeyProvider,
     force: bool = False,
+    providers: list[LLMProvider] | None = None,
+    verifier: LLMProvider | None = None,
+    nonce: str | None = None,
 ) -> dict[str, Any]:
     """Build (or return the cached) template explanation for a decision.
 
@@ -45,9 +45,12 @@ async def generate_explanation(
     pack = await build_evidence_pack(
         conn, org_id, decision_id, key_provider=key_provider, object_store=object_store
     )
-    output = template_output(pack)
-    verification = verify_output(output, pack)
-    generation_mode = "abstained" if output["abstain"] else "template"
+    outcome = await generate_explanation_output(
+        settings, pack, providers=providers, verifier=verifier, nonce=nonce
+    )
+    output = outcome.output
+    verification = outcome.verification
+    generation_mode = outcome.generation_mode
     artifact_hash = sha256_bytes(canonicalize({"output": output, "verification": verification}))
 
     existing = await fetchone(
@@ -58,7 +61,13 @@ async def generate_explanation(
           AND evidence_pack_hash = %s AND provider = %s AND generation_mode = %s
         LIMIT 1
         """,
-        (org_id, decision_id, bytes.fromhex(pack.pack_hash), PROVIDER, generation_mode),
+        (
+            org_id,
+            decision_id,
+            bytes.fromhex(pack.pack_hash),
+            outcome.provider,
+            generation_mode,
+        ),
     )
     if existing is not None and not force:
         return existing
@@ -83,10 +92,10 @@ async def generate_explanation(
             org_id,
             decision_id,
             bytes.fromhex(pack.pack_hash),
-            PROVIDER,
-            MODEL,
-            PROMPT_VERSION,
-            SCHEMA_VERSION,
+            outcome.provider,
+            outcome.model,
+            outcome.prompt_version,
+            outcome.schema_version,
             generation_mode,
             Jsonb(output),
             Jsonb(verification),
@@ -114,8 +123,8 @@ async def generate_explanation(
             "artifact_hash": f"sha256:{artifact_hash.hex()}",
             "evidence_pack_hash": f"sha256:{pack.pack_hash}",
             "generation_mode": generation_mode,
-            "provider": PROVIDER,
-            "model": MODEL,
+            "provider": outcome.provider,
+            "model": outcome.model,
         },
     )
     return row

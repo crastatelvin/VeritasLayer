@@ -9,16 +9,16 @@ from .base import LLMProvider, LLMRequest, LLMResponse, ProviderError
 
 async def generate_with_fallback(
     providers: list[LLMProvider], request: LLMRequest
-) -> LLMResponse | None:
-    """Try providers in order; ``None`` means fall back to the deterministic template."""
+) -> tuple[LLMResponse | None, tuple[str, ...]]:
+    """Try providers in order; ``(None, attempts)`` means fall back to the template."""
     attempts: list[str] = []
     for provider in providers:
         if provider.name == "none":
-            return None
+            return None, tuple(attempts)
         try:
             response = await provider.generate(request)
         except (ProviderError, TimeoutError) as exc:
             attempts.append(f"{provider.name}:{type(exc).__name__}")
             continue
-        return replace(response, fallback_chain=tuple(attempts))
-    return None
+        return replace(response, fallback_chain=tuple(attempts)), tuple(attempts)
+    return None, tuple(attempts)
