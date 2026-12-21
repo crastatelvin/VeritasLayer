@@ -1,0 +1,61 @@
+[project]
+name = "veritaslayer-workspace"
+version = "2.0.0"
+description = "VeritasLayer v2 monorepo workspace"
+requires-python = ">=3.14"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["apps/api", "packages/verifier", "packages/sdk-python"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.25",
+    "pytest-cov>=6.0",
+    "hypothesis>=6.120",
+    "ruff>=0.9",
+    "mypy>=1.14",
+    "httpx>=0.28",
+    "pip-audit>=2.7",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+extend-exclude = [
+    "backend",
+    "frontend",
+    "sdk",
+    "tests",
+    ".venv",
+    "node_modules",
+    ".pgdata",
+    ".data",
+    ".veritas",
+    "dist",
+    "build",
+    "*.md",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "ASYNC", "RUF", "S"]
+ignore = ["S101", "B008", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S105", "S106", "S311"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["apps/api/tests", "packages/verifier/tests", "packages/sdk-python/tests"]
+addopts = "-q"
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+warn_unreachable = true
+exclude = ["backend/", "frontend/", "sdk/", "tests/"]

@@ -21,24 +21,40 @@ wheels/
 .installed.cfg
 *.egg
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
 
-# Databases
+# Local state (never commit)
+.env
+.env.*
+!.env.example
+.pgdata/
+.data/
+.veritas/
 *.db
-chroma_db/
-backend/data/
+*.sqlite
+*.sqlite3
+*.spool
 
 # JavaScript / Node
 node_modules/
 dist/
-.DS_Store
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.vite/
+playwright-report/
+test-results/
+apps/web/coverage/
 
-# IDE
+# OS / IDE
+.DS_Store
 .vscode/
 .idea/
 *.swp
 *.swo
+
+# Legacy v1 local data (until M0.9 removes legacy code)
+chroma_db/
+backend/data/

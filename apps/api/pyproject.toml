@@ -1,0 +1,34 @@
+[project]
+name = "veritas-api"
+version = "2.0.0"
+description = "VeritasLayer v2 API and worker"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.34",
+    "pydantic>=2.10",
+    "pydantic-settings>=2.7",
+    "psycopg[binary,pool]>=3.2",
+    "argon2-cffi>=23.1",
+    "cryptography>=44",
+    "pyotp>=2.9",
+    "httpx>=0.28",
+    "rfc8785>=0.1.4",
+    "zstandard>=0.23",
+    "cel-python>=0.2",
+    "prometheus-client>=0.21",
+    "pyyaml>=6.0",
+    "veritas-verify",
+    "veritaslayer-sdk",
+]
+
+[tool.uv.sources]
+veritas-verify = { workspace = true }
+veritaslayer-sdk = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["veritas_api"]

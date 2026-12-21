@@ -44,6 +44,13 @@
 
 ## 3. Session log (newest first)
 
+### 2026-12-21 — M0.1 monorepo workspace
+
+- **Done:** M0.1 — root `pyproject.toml` uv workspace (`apps/api`, `packages/verifier`, `packages/sdk-python`), package skeletons, `uv.lock`, `Makefile`, `.env.example`, updated `.gitignore`, smoke test.
+- **Verified:** `make check` green (ruff, ruff format, mypy strict, pytest 1 passed); imports of all three packages return `2.0.0`; `make help` lists targets. Note: `uv sync --all-packages` is required (Makefile `sync` does this).
+- **Next task:** M0.2 — local Postgres helper (`scripts/pg.sh`), migration runner (`db/migrate.py`), `0001_identity.sql`, `make db/migrate/db-test`.
+- **Decisions:** none new.
+
 ### 2026-12-21 — Baseline docs committed and pushed (`94bc90d`)
 
 - **Done:** committed and pushed D0.1–D0.8 on `master` (`94bc90d`): `docs/DESIGN.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/TRACKER.md`, `docs/CONVENTIONS.md`, `docs/HANDOFF.md`, `docs/adr/README.md`, `AGENTS.md`, `LICENSE`, README v2 banner and license correction.
