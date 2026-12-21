@@ -1,12 +1,27 @@
 # Gitleaks configuration for VeritasLayer.
-# Extends the default rule set and allowlists documentation placeholders only.
+# Extends the default rule set and allowlists documentation placeholders and
+# synthetic redaction test vectors only. Real credentials are never allowlisted.
 
 [extend]
 useDefault = true
 
-[allowlist]
+[[allowlists]]
 description = "Example idempotency key in the design document (not a credential)"
 regexTarget = "line"
 regexes = [
   '''Idempotency-Key: 01JFG8Z9K4V7M2Q1T6R3X5B8NC''',
+]
+
+[[allowlists]]
+description = "Labelled synthetic PII/credential vectors in the redaction corpus (fake values only)"
+targetRules = ["jwt", "generic-api-key"]
+paths = [
+  '''packages/sdk-python/tests/corpus/pii_corpus\.json''',
+]
+
+[[allowlists]]
+description = "Synthetic API-key-shaped string from an earlier redaction test commit (not a credential)"
+targetRules = ["generic-api-key"]
+regexes = [
+  '''sk-abc-1234567890abcdef''',
 ]

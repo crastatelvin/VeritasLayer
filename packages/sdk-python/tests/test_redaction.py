@@ -63,7 +63,7 @@ def test_benign_key_names(key: str) -> None:
 
 
 def test_original_input_is_not_mutated() -> None:
-    original = {"api_key": "sk-abc-1234567890abcdef", "items": [{"email": "a@b.test"}]}
+    original = {"api_key": "placeholder-not-a-secret", "items": [{"email": "a@b.test"}]}
     snapshot = json.dumps(original, sort_keys=True)
     redact_json(original)
     assert json.dumps(original, sort_keys=True) == snapshot
