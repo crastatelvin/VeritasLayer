@@ -11,11 +11,11 @@
 | Date | 2026-12-21 |
 | Branch | `master` (tracks `origin/master`) |
 | Remote | `https://github.com/crastatelvin/VeritasLayer.git` |
-| Last verified commit | see `git log -1` — M1.12 audit-of-auditors (`feat(audit): ...`) |
+| Last verified commit | see `git log -1` — M1.13 web ledger flow (`feat(web): ...`) |
 | Design status | Approved — [`docs/DESIGN.md`](./DESIGN.md) v2.0 |
 | Plan status | Active — [`docs/IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) v2.0 |
-| Current milestone | **M1 — Verifiable ledger** (in progress: M1.1–M1.12 done) |
-| Next task | **M1.13 — Web ledger flow** |
+| Current milestone | **M1 — Verifiable ledger** — complete (M1.1–M1.13 done); next: **M2 — Explainability and Python SDK** |
+| Next task | **M2.1 — Evidence pack + template explainer** |
 | In progress | none |
 | Blockers | none |
 | LLM keys | none set; zero-key mode is the default and required for all tests |
@@ -23,7 +23,7 @@
 
 **What is done:** complete v2 design + plan + continuity docs; M0.1 uv workspace (`apps/api`, `packages/verifier`, `packages/sdk-python`, `Makefile`, `.env.example`); M0.2 local Postgres helper (`scripts/pg.sh`, cluster at `.pgdata` on `127.0.0.1:55432`) and idempotent migration runner (`db/migrate.py`, `0001_identity.sql`); M0.3 API skeleton (`veritas_api`: typed settings with production validation, JSON logging, RFC 9457 errors, request-ID/security-header middleware, `/healthz`, `/readyz`, `/metrics`, `/v1/version`); M0.4 test harness (Postgres test-DB fixture resetting/migrating `veritas_test` per session, Hypothesis dev/ci profiles, branch coverage gate at 85% wired into `make check` via `make coverage`, sample integration + property tests); M0.7 verifier core (`packages/verifier/veritas_verify`: `canonical.py` RFC 8785 JCS + hash formatting, `events.py` `vl:event:v1` hash + chain checks, `merkle.py` RFC 6962/9162 tree + inclusion/consistency proofs, `checkpoints.py` Ed25519/ECDSA P-256 signing + checkpoint chain/trust verification, `bundle.py` manifest/key schema v1 + file digest verification; 79 tests incl. RFC vectors and Hypothesis mutation properties, 100% branch coverage on verifier); M0.5 web skeleton (`apps/web`: Vite 8 + React 19 + TS strict + Tailwind v4 "The Ledger" token layer with light/dark themes, TanStack Router/Query, app shell with sidebar/topbar, overview with honest empty/error states, login placeholder, 404 and `/design/tokens` token sheet; initial JS 140.87 kB gzip / CSS 5.62 kB gzip, under the 250 kB budget); M0.6 CI workflow (`.github/workflows/ci.yml` with backend Postgres 18 service + ruff/mypy/pytest/pip-audit, web npm ci/typecheck/build/npm audit, full-history gitleaks, docs link checker `scripts/check_docs_links.py`; actions pinned by SHA; required checks in CONVENTIONS §7.1); M0.8 security docs (`docs/security/THREAT_MODEL.md` — trust boundaries, STRIDE + supply chain review mapped to controls/verification/milestones, ledger abuse cases, preliminary OWASP LLM Top 10 mapping, residual risks, invariant verification map; `docs/security/DATA_MAP.md` — data subjects, inventory by category with storage/protection/retention/access, flows, encryption/key hierarchy, DSAR/legal hold/crypto-shredding, sub-processors/LLM/residency, open items; both linked from DESIGN §5.9/§11.1/§11.5); M0.9 legacy v1 removed (`backend/`, `frontend/`, `sdk/`, `tests/`, `docker-compose.yml`, legacy screenshots) and README rewritten for v2 (honest status, quickstart, docs/security links, legacy note); ruff/mypy legacy excludes and `.gitignore` legacy entries removed, workspace tests now linted.
 
-**What is next (in order):** M1.13 (Verifiable ledger), then M2.1. Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
+**What is next (in order):** M2.1 → M2.10 (Explainability and Python SDK). Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
 
 ---
 
@@ -43,6 +43,14 @@
 ---
 
 ## 3. Session log (newest first)
+
+### 2026-12-21 — M1.13 web ledger flow (M1 complete)
+
+- **Done:** M1.13 — `apps/web`: session library (login/logout, CSRF cookie reader, session query), root session guard (redirects to `/login?redirect=…` on 401), real login page, ledger/decision API clients with Zod schemas, decisions feed (`useInfiniteQuery` + `@tanstack/react-virtual`, URL-encoded risk/status/type filters, empty/loading/error states), decision detail with URL tabs Overview (facts, attributes, evidence, trace spans), Integrity (ledger event hashes, covering checkpoint, inclusion proof with a browser-side checkpoint match badge, trust anchors, copyable `veritas-verify` command) and Raw (envelope), integrity center (API status, streams with checkpoint lag, signed checkpoints, trust anchors), live overview status and recent decisions, app-shell session/workspace/sign-out, and Playwright + `@axe-core/playwright` E2E (`e2e/ledger.spec.ts`: API setup, UI login, decisions feed, decision integrity proof, axe on all three screens).
+- **Verified:** Playwright E2E passes (`1 passed`, 9.4 s) against the real API + Postgres + Vite; axe reports zero violations on overview, decisions and decision detail; `npm run build` succeeds (163.89 kB gzip JS, 6.00 kB gzip CSS, under the 250 kB budget); `make check` green (381 Python tests, 94.72% coverage + web typecheck/build).
+- **Next task:** M2.1 — evidence pack builder + deterministic template explainer (`explanations` table, explain/list/get endpoints, pack hash, citations).
+- **Decisions:** route-level session guarding happens in the root `beforeLoad` with a path exception for `/login` (no pathless layout: it created duplicate route ids). The browser only checks that the proof root/tree size match the signed checkpoint; full cryptographic verification stays offline with `veritas-verify` (P0 design). Playwright E2E is local-only for now: wiring it into CI needs a Postgres service and a browser install, tracked with the M4.12 web-polish work.
+- **Working tree:** clean on `master` after commit.
 
 ### 2026-12-21 — M1.12 audit-of-auditors
 

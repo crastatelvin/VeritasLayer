@@ -13,21 +13,24 @@ import {
   Palette,
   Plug,
   ScrollText,
+  LogOut,
   Search,
   Settings,
   ShieldCheck,
   X,
   type LucideIcon,
 } from "lucide-react";
-import { Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { cn } from "../lib/cn";
+import { logout, sessionQueryOptions } from "../lib/session";
 import { BrandMark } from "./BrandMark";
 import { ThemeToggle } from "./ThemeToggle";
 import { Kbd } from "./ui/Kbd";
 
-type AppPath = "/" | "/design/tokens";
+type AppPath = "/" | "/decisions" | "/integrity" | "/design/tokens";
 
 interface PrimaryNavItem {
   label: string;
@@ -37,6 +40,8 @@ interface PrimaryNavItem {
 
 const PRIMARY_NAV: PrimaryNavItem[] = [
   { label: "Overview", to: "/", icon: LayoutDashboard },
+  { label: "Decisions", to: "/decisions", icon: ScrollText },
+  { label: "Integrity", to: "/integrity", icon: Fingerprint },
   { label: "Design tokens", to: "/design/tokens", icon: Palette },
 ];
 
@@ -47,10 +52,8 @@ interface PlannedNavItem {
 }
 
 const PLANNED_NAV: PlannedNavItem[] = [
-  { label: "Decisions", icon: ScrollText, milestone: "M1" },
-  { label: "Traces", icon: GitBranch, milestone: "M1" },
-  { label: "Agents", icon: Bot, milestone: "M1" },
-  { label: "Integrity", icon: Fingerprint, milestone: "M1" },
+  { label: "Traces", icon: GitBranch, milestone: "M2" },
+  { label: "Agents", icon: Bot, milestone: "M2" },
   { label: "Policies", icon: ShieldCheck, milestone: "M3" },
   { label: "Approvals", icon: CheckCircle2, milestone: "M3" },
   { label: "Incidents", icon: AlertTriangle, milestone: "M3" },
@@ -68,12 +71,37 @@ function routeTitle(pathname: string): string {
   if (pathname === "/design/tokens") {
     return "Design tokens";
   }
+  if (pathname === "/decisions") {
+    return "Decisions";
+  }
+  if (pathname.startsWith("/decisions/")) {
+    return "Decision detail";
+  }
+  if (pathname === "/integrity") {
+    return "Integrity";
+  }
   return "Console";
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const first = parts[0]?.[0] ?? "";
+  const second = parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "";
+  return (first + second).toUpperCase() || "VL";
 }
 
 export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const navigate = useNavigate();
+  const session = useQuery(sessionQueryOptions());
+  const org = session.data?.org;
+  const user = session.data?.user;
+
+  async function signOut() {
+    await logout();
+    await navigate({ to: "/login", search: {} });
+  }
 
   useEffect(() => {
     setMobileOpen(false);
@@ -137,17 +165,17 @@ export function AppShell() {
         </div>
 
         <div className="shrink-0 border-b border-hairline px-4 py-3">
-          <div
-            className="rounded-md border border-hairline bg-paper px-3 py-2"
-            aria-disabled="true"
-            title="Workspace switcher lands with authentication in M1.4"
-          >
+          <div className="rounded-md border border-hairline bg-paper px-3 py-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-muted">Workspace</span>
               <ChevronDown className="size-3.5 text-muted" aria-hidden="true" />
             </div>
-            <p className="mt-1 text-[13px] font-medium text-ink">Not connected</p>
-            <p className="text-xs text-muted">Local console · auth in M1.4</p>
+            <p className="mt-1 truncate text-[13px] font-medium text-ink">
+              {org?.name ?? "Loading…"}
+            </p>
+            <p className="text-xs text-muted">
+              {org?.role ? `${org.role} · ${org.slug}` : "No active session"}
+            </p>
           </div>
         </div>
 
@@ -190,8 +218,17 @@ export function AppShell() {
           </div>
         </nav>
 
-        <div className="shrink-0 border-t border-hairline px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-hairline px-4 py-3">
           <p className="text-xs text-muted">VeritasLayer v2 · Apache-2.0</p>
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            className="vl-transition inline-flex items-center gap-1 rounded-sm px-1.5 py-1 text-xs text-muted hover:bg-raised hover:text-ink"
+            title="Sign out"
+          >
+            <LogOut className="size-3.5" aria-hidden="true" />
+            Sign out
+          </button>
         </div>
       </aside>
 
@@ -226,8 +263,7 @@ export function AppShell() {
               type="button"
               disabled
               className="hidden h-8 items-center gap-2 rounded-md border border-hairline bg-surface px-2.5 text-[13px] text-muted sm:inline-flex"
-              title="Global search arrives with the decisions feed (M1.13)"
-              aria-label="Search (not available yet)"
+              title="Global search arrives with the search API (M3.10)"
             >
               <Search className="size-3.5" aria-hidden="true" />
               <span>Search</span>
@@ -243,10 +279,10 @@ export function AppShell() {
             <ThemeToggle />
             <span
               className="ml-1 inline-flex size-8 items-center justify-center rounded-full border border-hairline bg-surface font-mono text-xs font-medium text-ink"
-              title="Authentication arrives in M1.4"
-              aria-label="Local session"
+              title={user ? `${user.name} <${user.email}>` : "Session"}
             >
-              VL
+              <span aria-hidden="true">{user ? initials(user.name) : "VL"}</span>
+              <span className="sr-only">{user ? `Signed in as ${user.name}` : "Session"}</span>
             </span>
           </div>
         </header>

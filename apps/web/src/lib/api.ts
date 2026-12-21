@@ -58,6 +58,10 @@ export class ApiError extends Error {
   }
 }
 
+export function isUnauthenticated(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401;
+}
+
 export interface RequestOptions {
   method?: string;
   body?: unknown;
@@ -65,6 +69,21 @@ export interface RequestOptions {
   csrfToken?: string;
   signal?: AbortSignal;
   headers?: Record<string, string>;
+}
+
+/** Append defined, non-empty query parameters to a path. */
+export function withQuery(
+  path: string,
+  params: Record<string, string | number | undefined | null>,
+): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") {
+      search.set(key, String(value));
+    }
+  }
+  const query = search.toString();
+  return query ? `${path}?${query}` : path;
 }
 
 function parseProblem(raw: unknown, status: number): ProblemDetails | null {
@@ -85,15 +104,7 @@ function parseProblem(raw: unknown, status: number): ProblemDetails | null {
   return problem;
 }
 
-/**
- * Typed fetch wrapper. Parses RFC 9457 problem+json errors into ApiError and
- * validates successful responses with the provided Zod schema.
- */
-export async function apiRequest<T>(
-  path: string,
-  schema: z.ZodType<T>,
-  options: RequestOptions = {},
-): Promise<T> {
+async function apiFetch(path: string, options: RequestOptions): Promise<Response> {
   const headers = new Headers(options.headers);
   headers.set("Accept", "application/json");
   if (options.body !== undefined) {
@@ -135,7 +146,8 @@ export async function apiRequest<T>(
       // Non-JSON error body (proxy error, HTML page, empty response).
     }
     const problem = parseProblem(raw, response.status);
-    const message = problem?.detail ?? problem?.title ?? `Request failed with status ${response.status}`;
+    const message =
+      problem?.detail ?? problem?.title ?? `Request failed with status ${response.status}`;
     throw new ApiError(message, {
       status: response.status,
       code: problem?.code,
@@ -144,7 +156,27 @@ export async function apiRequest<T>(
       problem,
     });
   }
+  return response;
+}
 
+/**
+ * Typed fetch wrapper. Parses RFC 9457 problem+json errors into ApiError and
+ * validates successful responses with the provided Zod schema.
+ */
+export async function apiRequest<T>(
+  path: string,
+  schema: z.ZodType<T>,
+  options: RequestOptions = {},
+): Promise<T> {
+  const response = await apiFetch(path, options);
   const payload: unknown = await response.json();
   return schema.parse(payload);
+}
+
+/** Fetch wrapper for endpoints with no response body (204). */
+export async function apiVoid(path: string, options: RequestOptions = {}): Promise<void> {
+  const response = await apiFetch(path, options);
+  if (response.status !== 204) {
+    await response.text();
+  }
 }

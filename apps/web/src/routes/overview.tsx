@@ -1,20 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, CheckCircle2, Fingerprint } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ScrollText } from "lucide-react";
 
-import { ApiError } from "../lib/api";
-import { fetchVersion } from "../lib/version";
 import { Badge } from "../components/ui/Badge";
 import { Button, buttonClassName } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
 import { PageHeader } from "../components/ui/PageHeader";
-
-function describeError(error: unknown): string {
-  if (error instanceof ApiError || error instanceof Error) {
-    return error.message;
-  }
-  return "Unexpected error while contacting the API.";
-}
+import { ApiError } from "../lib/api";
+import { fetchDecisions } from "../lib/decisions";
+import { fetchLedgerStreams } from "../lib/ledger";
+import { formatRelative } from "../lib/format";
+import { fetchVersion } from "../lib/version";
 
 export function OverviewPage() {
   const versionQuery = useQuery({
@@ -23,34 +19,73 @@ export function OverviewPage() {
     retry: false,
     staleTime: 30_000,
   });
+  const streamsQuery = useQuery({
+    queryKey: ["ledger", "streams"],
+    queryFn: ({ signal }) => fetchLedgerStreams(signal),
+  });
+  const decisionsQuery = useQuery({
+    queryKey: ["decisions", "recent"],
+    queryFn: ({ signal }) => fetchDecisions({}, null, signal),
+  });
+
   const requestId =
     versionQuery.error instanceof ApiError ? versionQuery.error.requestId : undefined;
+  const streams = streamsQuery.data?.items ?? [];
+  const totalEvents = streams.reduce((total, stream) => total + stream.event_count, 0);
+  const pendingEvents = streams.reduce(
+    (total, stream) => total + (stream.head_seq - stream.checkpointed_seq),
+    0,
+  );
+  const recent = decisionsQuery.data?.items.slice(0, 5) ?? [];
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         eyebrow="Workspace"
         title="Overview"
-        description="Verifiable evidence for AI decisions. This console is the read and governance surface for the ledger; ingest, auth and projections land in M1."
+        description="Verifiable evidence for AI decisions. This console is the read and governance surface for the ledger."
       />
 
       <section
         aria-label="Ledger status"
-        className="flex flex-col gap-2 rounded-lg border border-warning/30 bg-warning-bg px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        className="flex flex-col gap-2 rounded-lg border border-hairline bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
       >
         <div className="flex items-start gap-2.5">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+          {streamsQuery.isError ? (
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+          ) : (
+            <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-verified" aria-hidden="true" />
+          )}
           <div>
-            <p className="text-sm font-medium text-ink">Ledger not connected</p>
+            <p className="text-sm font-medium text-ink">
+              {streamsQuery.isPending
+                ? "Checking ledger…"
+                : streamsQuery.isError
+                  ? "Ledger unreachable"
+                  : streams.length === 0
+                    ? "Ledger connected · no events yet"
+                    : `Ledger connected · ${totalEvents} event(s) across ${streams.length} stream(s)`}
+            </p>
             <p className="text-[13px] text-muted">
-              No events are being recorded yet. Ingest arrives in M1.6 and checkpointing in M1.7 —
-              this console never displays placeholder metrics.
+              {streamsQuery.isError
+                ? "The API is up but the ledger could not be read."
+                : pendingEvents > 0
+                  ? `${pendingEvents} event(s) not yet covered by a signed checkpoint.`
+                  : "All recorded events are covered by signed checkpoints."}
             </p>
           </div>
         </div>
-        <Badge tone="warning" icon={<AlertTriangle className="size-3.5" />}>
-          Not connected
-        </Badge>
+        {streamsQuery.isPending ? (
+          <Badge tone="neutral">Checking…</Badge>
+        ) : streamsQuery.isError ? (
+          <Badge tone="warning" icon={<AlertTriangle className="size-3.5" />}>
+            Unreachable
+          </Badge>
+        ) : (
+          <Badge tone="verified" icon={<CheckCircle2 className="size-3.5" />}>
+            Connected
+          </Badge>
+        )}
       </section>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -84,7 +119,11 @@ export function OverviewPage() {
 
             {versionQuery.isError ? (
               <div className="flex flex-col gap-2">
-                <p className="text-ink">{describeError(versionQuery.error)}</p>
+                <p className="text-ink">
+                  {versionQuery.error instanceof Error
+                    ? versionQuery.error.message
+                    : "Unexpected error while contacting the API."}
+                </p>
                 {requestId !== undefined ? (
                   <p className="font-mono text-xs text-muted">request_id: {requestId}</p>
                 ) : null}
@@ -96,11 +135,7 @@ export function OverviewPage() {
                   and retry.
                 </p>
                 <div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => void versionQuery.refetch()}
-                  >
+                  <Button variant="secondary" size="sm" onClick={() => void versionQuery.refetch()}>
                     Retry
                   </Button>
                 </div>
@@ -131,10 +166,6 @@ export function OverviewPage() {
           </h2>
           <ol className="mt-3 flex flex-col gap-2 text-[13px] text-muted">
             <li>
-              <span className="font-medium text-ink">M1.6–M1.13</span> — ingest, checkpoints,
-              decisions feed and proof download.
-            </li>
-            <li>
               <span className="font-medium text-ink">M2</span> — evidence packs, template explainer
               and provider-agnostic LLM adapters.
             </li>
@@ -142,23 +173,79 @@ export function OverviewPage() {
               <span className="font-medium text-ink">M3</span> — policies, approvals, incidents,
               compliance and audit packets.
             </li>
+            <li>
+              <span className="font-medium text-ink">M4</span> — enterprise hardening, SSO/MFA,
+              load and deployment.
+            </li>
           </ol>
         </section>
       </div>
 
-      <EmptyState
-        icon={<Fingerprint className="size-5" />}
-        title="No decisions yet"
-        description="This workspace has no recorded decisions. Once ingest lands in M1.6, every decision will appear here with its hash chain, checkpoint proof and verification status."
-        action={
-          <Link
-            to="/design/tokens"
-            className={buttonClassName({ variant: "secondary", size: "sm" })}
-          >
-            View design tokens
+      <section aria-labelledby="recent-heading" className="rounded-lg border border-hairline bg-surface p-4 shadow-elev-1">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="recent-heading" className="text-sm font-semibold text-ink">
+            Recent decisions
+          </h2>
+          <Link to="/decisions" className="text-[13px] text-verdict hover:underline">
+            View all
           </Link>
-        }
-      />
+        </div>
+        {decisionsQuery.isPending ? (
+          <p role="status" className="mt-2 text-[13px] text-muted">
+            Loading decisions…
+          </p>
+        ) : decisionsQuery.isError ? (
+          <p className="mt-2 text-[13px] text-warning-strong">
+            Could not load decisions:{" "}
+            {decisionsQuery.error instanceof Error
+              ? decisionsQuery.error.message
+              : "unexpected error"}
+          </p>
+        ) : recent.length === 0 ? (
+          <p className="mt-2 text-[13px] text-muted">
+            No decisions recorded yet. Ingest a trace or decision via{" "}
+            <code className="font-mono">POST /v1/ingest</code>.
+          </p>
+        ) : (
+          <ul className="mt-2 flex flex-col divide-y divide-hairline">
+            {recent.map((decision) => (
+              <li key={decision.decision_id}>
+                <Link
+                  to="/decisions/$decisionId"
+                  params={{ decisionId: decision.decision_id }}
+                  search={{ tab: "overview" }}
+                  className="vl-transition flex items-center justify-between gap-3 rounded-sm px-1 py-2 hover:bg-raised"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-[13px] font-medium text-ink">
+                      {decision.decision_type}
+                    </span>
+                    <span className="block truncate text-xs text-muted">
+                      {decision.summary ?? decision.decision_id}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-xs text-muted">
+                    {formatRelative(decision.occurred_at)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {recent.length === 0 && !decisionsQuery.isPending ? (
+        <EmptyState
+          icon={<ScrollText className="size-5" />}
+          title="No decisions yet"
+          description="Once an agent ingests a decision it appears here with its hash chain, checkpoint proof and verification status."
+          action={
+            <Link to="/integrity" className={buttonClassName({ variant: "secondary", size: "sm" })}>
+              View ledger integrity
+            </Link>
+          }
+        />
+      ) : null}
     </div>
   );
 }

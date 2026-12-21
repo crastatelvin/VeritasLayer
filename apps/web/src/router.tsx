@@ -1,56 +1,104 @@
-import { createRootRoute, createRoute, createRouter, Outlet, ScrollRestoration } from "@tanstack/react-router";
+import type { QueryClient } from "@tanstack/react-query";
+import {
+  createRootRouteWithContext,
+  createRoute,
+  createRouter,
+  Outlet,
+  redirect,
+  useRouterState,
+} from "@tanstack/react-router";
 
 import { AppShell } from "./components/AppShell";
+import { isUnauthenticated } from "./lib/api";
+import { queryClient } from "./lib/query";
+import { sessionQueryOptions } from "./lib/session";
+import { DecisionDetailPage } from "./routes/decision-detail";
+import { DecisionsPage } from "./routes/decisions";
+import { IntegrityPage } from "./routes/integrity";
 import { LoginPage } from "./routes/login";
 import { NotFoundPage } from "./routes/not-found";
 import { OverviewPage } from "./routes/overview";
+import { decisionSearchSchema, detailSearchSchema, loginSearchSchema } from "./routes/search";
 import { TokenSheetPage } from "./routes/tokens";
 
-function RootLayout() {
-  return (
-    <>
-      <ScrollRestoration />
-      <Outlet />
-    </>
-  );
+export interface RouterContext {
+  queryClient: QueryClient;
 }
 
-const rootRoute = createRootRoute({
+function RootLayout() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  return pathname === "/login" ? <Outlet /> : <AppShell />;
+}
+
+const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: RootLayout,
   notFoundComponent: NotFoundPage,
-});
-
-const appLayoutRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  id: "app-layout",
-  component: AppShell,
+  beforeLoad: async ({ context, location }) => {
+    if (location.pathname === "/login") {
+      return;
+    }
+    try {
+      await context.queryClient.ensureQueryData(sessionQueryOptions());
+    } catch (error) {
+      if (isUnauthenticated(error)) {
+        throw redirect({ to: "/login", search: { redirect: location.href } });
+      }
+      throw error;
+    }
+  },
 });
 
 const indexRoute = createRoute({
-  getParentRoute: () => appLayoutRoute,
+  getParentRoute: () => rootRoute,
   path: "/",
   component: OverviewPage,
 });
 
 const tokensRoute = createRoute({
-  getParentRoute: () => appLayoutRoute,
+  getParentRoute: () => rootRoute,
   path: "/design/tokens",
   component: TokenSheetPage,
+});
+
+const decisionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/decisions",
+  validateSearch: decisionSearchSchema,
+  component: DecisionsPage,
+});
+
+const decisionDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/decisions/$decisionId",
+  validateSearch: detailSearchSchema,
+  component: DecisionDetailPage,
+});
+
+const integrityRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/integrity",
+  component: IntegrityPage,
 });
 
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
+  validateSearch: loginSearchSchema,
   component: LoginPage,
 });
 
 const routeTree = rootRoute.addChildren([
-  appLayoutRoute.addChildren([indexRoute, tokensRoute]),
+  indexRoute,
+  tokensRoute,
+  decisionsRoute,
+  decisionDetailRoute,
+  integrityRoute,
   loginRoute,
 ]);
 
 export const router = createRouter({
   routeTree,
+  context: { queryClient },
   defaultPreload: "intent",
   scrollRestoration: true,
 });

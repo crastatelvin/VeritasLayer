@@ -49,7 +49,7 @@
 
 ---
 
-## M1 — Verifiable ledger (weeks 3–5)
+## M1 — Verifiable ledger (weeks 3–5)  ✅
 
 **Exit gate:** ingest → decision visible in UI → proof bundle download → `veritas-verify --trust <fp>` exits 0 offline; `tamper_sim` detects every scenario; fault injection loses zero acknowledged events; verifier 100% branch coverage; checkpoint chain verifies.
 
@@ -77,7 +77,7 @@
   - *Verify:* every tamper case fails verification; zero acknowledged loss/duplicates under faults.
 - [x] **M1.12 Audit-of-auditors** — `access.logged` events for auth, key ops, member changes, exports, reveal; `GET /v1/audit-log`; privileged-route test
   - *Verify:* every privileged route emits an access event; access stream verifies.
-- [ ] **M1.13 Web ledger flow** — login + session handling, app shell, decisions feed (virtualized, filters, URL state), decision detail (Overview + Integrity tab with hashes/checkpoint/proof/verify + Raw), basic trace view, ledger status strip
+- [x] **M1.13 Web ledger flow** — login + session handling, app shell, decisions feed (virtualized, filters, URL state), decision detail (Overview + Integrity tab with hashes/checkpoint/proof/verify + Raw), basic trace view, ledger status strip
   - *Verify:* Playwright login → decision → verify proof; axe clean on core screens; empty/loading/error states.
 
 ---

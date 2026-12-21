@@ -10,11 +10,16 @@ npm run dev        # http://127.0.0.1:5173 (proxies /v1, /healthz, /readyz to :8
 npm run typecheck  # tsc --noEmit
 npm run build      # typecheck + production bundle in dist/
 npm run preview    # serve dist/ on http://127.0.0.1:4173
+npm run e2e        # Playwright E2E + axe (needs Postgres, migrations and roles)
 ```
+
+E2E prerequisites: `make db && make migrate && make db-roles` in the repository root
+(Postgres on 127.0.0.1:55432). Playwright starts the API and the Vite dev server
+automatically unless they are already running.
 
 ## Structure
 
-- `src/routes/` — TanStack Router pages: overview (`/`), login placeholder (`/login`), token sheet (`/design/tokens`), 404.
+- `src/routes/` — TanStack Router pages: overview (`/`), decisions feed (`/decisions`), decision detail with Overview/Integrity/Raw tabs (`/decisions/$decisionId`), integrity center (`/integrity`), login (`/login`), token sheet (`/design/tokens`), 404. Filters and tabs live in the URL.
 - `src/components/` — app shell, brand mark, theme toggle.
 - `src/components/ui/` — design-system primitives (Button, Badge, ProvenanceChip, HashCopy, Input, Kbd, EmptyState, PageHeader).
 - `src/lib/` — typed fetch wrapper (`api.ts`, RFC 9457 errors, Zod validation), theme provider, version client.
@@ -27,8 +32,9 @@ semantic Tailwind utilities (`bg-surface`, `text-ink`, `border-hairline`, `bg-ve
 — no hard-coded hex values. Light theme is the default; dark mode is toggled via the topbar
 control and persisted in `localStorage` under `vl-theme`.
 
-## Current scope (M0.5)
+## Current scope (M1.13)
 
-This is the M0.5 skeleton: app shell, routing, query client, token layer and token sheet.
-Auth lands in M1.4, ledger views in M1.13, explainability in M2.6, governance in M3.
-The console never displays placeholder metrics or fabricated data.
+Login with the real session API, app shell, decisions feed (virtualized, URL filters),
+decision detail with integrity proofs, trace view and the integrity center. Explainability
+(M2.6), governance (M3) and the rest of the design follow. The console never displays
+placeholder metrics or fabricated data; empty and error states are explicit.
