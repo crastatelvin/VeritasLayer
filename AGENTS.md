@@ -27,14 +27,14 @@ Universal instructions for **any** AI coding agent or provider (Claude Code, Cod
 - **Security:** no secrets, `.env`, keys, real PII or customer data in git; every privileged action is ledgered; every route declares a server-side permission; parameterized SQL only; evidence sent to LLMs is untrusted data with no tools.
 - **Provider neutrality:** LLM provider code lives only in adapters; switching providers changes config/metadata only (invariant I7). Do not introduce provider-specific fields into ledger envelopes, API responses or UI.
 - **Ledger integrity:** do not change the canonical envelope, hash formula, Merkle/checkpoint spec, bundle format or verifier trust model without updating `DESIGN.md`, the ADR index, verifier tests and the tracker together.
-- **Legacy v1** (`backend/`, `frontend/`, `sdk/`, `tests/` until M0.9 removes it) is broken and superseded. Do not extend it; delete it in M0.9 once the new skeleton is green.
+- **Legacy v1** was removed in M0.9 and exists only in git history. Do not resurrect it; the v2 packages under `apps/` and `packages/` are the only code.
 - **Git:** never force-push `master`; never commit `.pgdata/`, `.data/`, `.veritas/`, `.venv/`, `node_modules/` or secrets.
 
-## Commands (created during M0.1–M0.4)
+## Commands
 
 `make bootstrap` · `make db` · `make migrate` · `make dev` · `make seed` · `make check` · `make test` · `make e2e` · `make bench` · `make load` · `make smoke` · `make reset`
 
-Until a target exists, the task's acceptance line in `TRACKER.md` is the command.
+Run `make help` for the current list. Targets for not-yet-built features print a message naming the milestone that adds them; until a target exists, the task's acceptance line in `TRACKER.md` is the command.
 
 ## When in doubt
 

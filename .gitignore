@@ -55,6 +55,3 @@ apps/web/coverage/
 *.swp
 *.swo
 
-# Legacy v1 local data (until M0.9 removes legacy code)
-chroma_db/
-backend/data/

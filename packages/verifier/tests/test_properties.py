@@ -6,7 +6,6 @@ from typing import Any
 
 from hypothesis import given, settings
 from hypothesis import strategies as st
-
 from veritas_verify.canonical import format_hash, sha256_bytes
 from veritas_verify.checkpoints import (
     Ed25519Signer,

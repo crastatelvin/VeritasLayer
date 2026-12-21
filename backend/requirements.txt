@@ -1,7 +1,0 @@
-fastapi
-uvicorn
-chromadb
-httpx
-pydantic
-sqlite3
-google-generativeai

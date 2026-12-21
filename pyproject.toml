@@ -27,10 +27,6 @@ dev = [
 line-length = 100
 target-version = "py314"
 extend-exclude = [
-    "backend",
-    "frontend",
-    "sdk",
-    "tests",
     ".venv",
     "node_modules",
     ".pgdata",
@@ -77,4 +73,3 @@ exclude_lines = [
 python_version = "3.14"
 strict = true
 warn_unreachable = true
-exclude = ["backend/", "frontend/", "sdk/", "tests/"]

@@ -10,7 +10,8 @@ from types import ModuleType
 
 import psycopg
 import pytest
-from hypothesis import HealthCheck, settings as hypothesis_settings
+from hypothesis import HealthCheck
+from hypothesis import settings as hypothesis_settings
 
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_TEST_DB_URL = "postgresql://127.0.0.1:55432/veritas_test"

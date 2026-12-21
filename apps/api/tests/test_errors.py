@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict
-
 from veritas_api.errors import Conflict, RateLimited, VeritasError
 from veritas_api.main import create_app
 

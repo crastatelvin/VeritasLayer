@@ -6,7 +6,6 @@ import hashlib
 from typing import Any
 
 import pytest
-
 from veritas_verify.canonical import format_hash, parse_hash
 from veritas_verify.events import (
     EVENT_HASH_DOMAIN,

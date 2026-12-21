@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 
 import pytest
-
 from veritas_verify.merkle import (
     EMPTY_ROOT,
     MerkleTree,
@@ -29,7 +28,7 @@ def _hashes(n: int) -> list[bytes]:
 
 
 def test_empty_tree_root_is_sha256_of_empty_input() -> None:
-    assert EMPTY_ROOT == hashlib.sha256(b"").digest()
+    assert hashlib.sha256(b"").digest() == EMPTY_ROOT
     assert merkle_root([]) == EMPTY_ROOT
     assert MerkleTree([]).size == 0
 

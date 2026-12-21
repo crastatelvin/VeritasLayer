@@ -398,7 +398,7 @@ KMS master key (per tenant, per region; external custody in prod)
 ## 11. Test, seed and development data
 
 - **Synthetic only:** fixtures, seed script (`make seed`, M2.9), golden explanation dataset (300+ synthetic traces) and the injection corpus (50+ synthetic cases) contain no real customer PII.
-- **No real PII in tests, screenshots or docs:** screenshots are generated from the seeded app (M5.8); screenshots currently in `docs/screenshots/` are legacy v1 placeholders and will be replaced.
+- **No real PII in tests, screenshots or docs:** no screenshots are committed yet; current ones will be generated from the seeded app at M5.8. Legacy v1 screenshots were removed with the v1 code in M0.9.
 - **CI databases:** ephemeral `pgvector/pgvector:pg18` service with synthetic fixtures only.
 - **Local dev:** `.pgdata/`, `.data/`, `.veritas/`, `.env` are git-ignored; local Postgres uses loopback trust auth; local keys are `0600` files generated on first boot; production refuses local keys unless explicitly opted in.
 - **Secret hygiene:** `.env.example` contains placeholders only; gitleaks scans full history in CI; the only allowlisted match is the documentation `Idempotency-Key` example in `docs/DESIGN.md` (not a credential).
@@ -418,8 +418,8 @@ KMS master key (per tenant, per region; external custody in prod)
 | Complete DPA/SCCs, privacy policy, DPIA template, sub-processor list, trust center | M4.11, M5.6 |
 | Confirm per-provider region and zero-retention/no-training availability; document what is sent to each provider | M2.2–M2.3, M4.11 |
 | Publish `security.txt` and responsible disclosure policy; bug bounty brief; external pentest | M4.10, M5.6 |
-| Replace legacy v1 screenshots and finish legacy removal | M0.9, M5.8 |
 | Complete OWASP LLM Top 10 detailed mapping (P1) | M4.10 |
+| Add current screenshots generated from the seeded app | M5.8 |
 
 ---
 

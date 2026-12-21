@@ -6,12 +6,11 @@ import hashlib
 from typing import Any
 
 import pytest
-
 from veritas_verify.canonical import canonicalize, format_hash, parse_hash, sha256_bytes
 from veritas_verify.checkpoints import (
     CHECKPOINT_HASH_DOMAIN,
-    Ed25519Signer,
     EcdsaP256Signer,
+    Ed25519Signer,
     PublicKey,
     checkpoint_merkle_root,
     checkpoint_signing_bytes,
@@ -339,7 +338,6 @@ def test_checkpoint_chain_detects_gaps_and_broken_links(ed_signer: Ed25519Signer
 
 def test_checkpoint_chain_key_validity_windows(ed_signer: Ed25519Signer) -> None:
     cp = sign_checkpoint(_unsigned(created_at="2026-12-21T10:00:00.000Z"), ed_signer)
-    keys = {ed_signer.key_id: ed_signer.public_key()}
 
     def check(status: str, valid_from: str | None, valid_until: str | None) -> list[str]:
         key = PublicKey.from_bytes(
