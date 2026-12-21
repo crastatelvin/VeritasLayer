@@ -4,7 +4,7 @@
 
 **Legend:** `[ ]` not started · `[~]` in progress · `[x]` done & verified
 **Current milestone:** M0 — Foundations
-**Next task:** M0.2
+**Next task:** M0.3
 **Design:** [`DESIGN.md`](./DESIGN.md) · **Plan:** [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) · **Rules:** [`CONVENTIONS.md`](./CONVENTIONS.md) · **Resume here:** [`HANDOFF.md`](./HANDOFF.md)
 
 > **Protocol for any provider/agent:** read `HANDOFF.md` → this file → `CONVENTIONS.md` → task's DESIGN section. Claim the first `[~]`/`[ ]` task in the current milestone by changing it to `[~]`, do the work, run the acceptance command, tick `[x]`, update `HANDOFF.md`, commit (`type(scope): summary`), push. Never tick without evidence. Parallel work uses a branch and one workstream per branch.
@@ -30,7 +30,7 @@
 
 - [x] **M0.1 Monorepo workspace** — root `pyproject.toml` (uv workspace: `apps/api`, `packages/verifier`, `packages/sdk-python`), skeleton packages, `Makefile`, `.env.example`, `.gitignore` (`.pgdata/`, `.data/`, `.veritas/`, `.venv/`), `make help`
   - *Verify:* `uv sync` succeeds; `python -c "import veritas_api, veritas_verify, veritaslayer"` works; `make help` lists targets.
-- [ ] **M0.2 Local Postgres + migration runner** — `scripts/pg.sh` (init/start/stop/status on 127.0.0.1:55432), `db/migrate.py` (idempotent, `$$`-aware, `schema_migrations`), `db/migrations/0001_identity.sql` (orgs, users, sessions, projects, environments, memberships, api_keys), `make db`, `make migrate`, `make db-test`
+- [x] **M0.2 Local Postgres + migration runner** — `scripts/pg.sh` (init/start/stop/status on 127.0.0.1:55432), `db/migrate.py` (idempotent, `$$`-aware, `schema_migrations`), `db/migrations/0001_identity.sql` (orgs, users, sessions, projects, environments, memberships, api_keys), `make db`, `make migrate`, `make db-test`
   - *Verify:* fresh `make db && make migrate` succeeds; second run is a no-op; test DB reset works.
 - [ ] **M0.3 API skeleton** — typed settings (`VERITAS_*`, production validation), structured JSON logging + request IDs, RFC 9457 `problem+json`, `/healthz`, `/readyz`, `/metrics`, `/v1/version`, CORS from config, security headers
   - *Verify:* `pytest apps/api/tests/test_health.py`; production mode refuses insecure defaults.

@@ -15,15 +15,15 @@
 | Design status | Approved — [`docs/DESIGN.md`](./DESIGN.md) v2.0 |
 | Plan status | Active — [`docs/IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) v2.0 |
 | Current milestone | **M0 — Foundations** (not started) |
-| Next task | **M0.1 — Monorepo workspace** |
+| Next task | **M0.3 — API skeleton** |
 | In progress | none |
 | Blockers | none |
 | LLM keys | none set; zero-key mode is the default and required for all tests |
 | Docker | absent; do not introduce a Docker requirement into dev/test |
 
-**What is done:** complete v2 design, implementation plan, tracker, conventions, ADR index, handoff, `AGENTS.md`, Apache-2.0 `LICENSE`, README v2 banner. No application code has been written yet; legacy v1 code is still present until M0.9 removes it.
+**What is done:** complete v2 design + plan + continuity docs; M0.1 uv workspace (`apps/api`, `packages/verifier`, `packages/sdk-python`, `Makefile`, `.env.example`); M0.2 local Postgres helper (`scripts/pg.sh`, cluster at `.pgdata` on `127.0.0.1:55432`) and idempotent migration runner (`db/migrate.py`, `0001_identity.sql`). Legacy v1 code is still present until M0.9 removes it.
 
-**What is next (in order):** M0.1 → M0.2 → M0.3 → M0.4 → M0.7 → M0.5 → M0.6 → M0.8 → M0.9, then tag `milestone-M0` and start M1.1. Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
+**What is next (in order):** M0.3 → M0.4 → M0.7 → M0.5 → M0.6 → M0.8 → M0.9, then tag `milestone-M0` and start M1.1. Full breakdown in `IMPLEMENTATION_PLAN.md` §4 and `TRACKER.md`.
 
 ---
 
@@ -43,6 +43,14 @@
 ---
 
 ## 3. Session log (newest first)
+
+### 2026-12-21 — M0.2 local Postgres + migration runner
+
+- **Done:** M0.2 — `scripts/pg.sh` (init/start/stop/status/reset-test/reset-dev/psql on `127.0.0.1:55432`, trust auth for local dev), `db/migrate.py` (idempotent, checksummed `schema_migrations`, `$$`/comment/string-aware statement splitter), `db/migrations/0001_identity.sql` (orgs, users, org_memberships, projects, environments, project_members, sessions, api_keys; RLS enabled + forced with `app.org_id` policies), splitter tests.
+- **Verified:** `make db` initializes and starts cluster; `make migrate` applies `0001_identity`; second run reports up to date; `make db-test` recreates `veritas_test` and migrating it succeeds; RLS catalog check shows `relrowsecurity=t, relforcerowsecurity=t` on all 7 tenant tables; `make check` green (5 tests).
+- **Next task:** M0.3 — API skeleton (typed settings, JSON logging, RFC 9457 problem+json, health/ready/metrics/version endpoints, CORS, security headers).
+- **Decisions:** local cluster uses trust auth on 127.0.0.1 for dev; non-superuser app role + grants arrive in M1.1 (`scripts/db_roles.sql`).
+- **Working tree:** clean on `master` after commit.
 
 ### 2026-12-21 — M0.1 monorepo workspace
 
