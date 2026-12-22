@@ -8,6 +8,7 @@ forced-RLS policies in the migrations apply. Deployments connect as
 
 from __future__ import annotations
 
+import contextlib
 import re
 import uuid
 from collections.abc import AsyncIterator
@@ -17,6 +18,7 @@ from typing import Any
 import psycopg
 from psycopg import sql
 from psycopg.rows import dict_row
+from psycopg_pool import AsyncConnectionPool
 
 from .settings import Settings
 
@@ -29,6 +31,28 @@ _ROLE_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 async def connect(settings: Settings) -> DbConnection:
     """Open one async connection with dict rows."""
     return await psycopg.AsyncConnection.connect(settings.database_url, row_factory=dict_row)
+
+
+async def reset_pool_connection(conn: DbConnection) -> None:
+    """Clear session role/tenant state before a pooled connection is reused."""
+    await execute(conn, "RESET ROLE")
+    await conn.execute("SELECT set_config('app.org_id', '', false)")
+    await conn.commit()
+
+
+def create_pool(settings: Settings) -> AsyncConnectionPool[DbConnection]:
+    """Create a lazy async connection pool for latency-sensitive paths."""
+    return AsyncConnectionPool(
+        settings.database_url,
+        open=False,
+        min_size=settings.db_pool_min,
+        max_size=settings.db_pool_max,
+        kwargs={"row_factory": dict_row},
+        check=AsyncConnectionPool.check_connection,
+        reset=reset_pool_connection,
+        timeout=5.0,
+        name="veritas-api",
+    )
 
 
 async def fetchone(conn: DbConnection, query: str, params: tuple[object, ...] = ()) -> DbRow | None:
@@ -59,6 +83,52 @@ async def set_org(conn: DbConnection, org_id: uuid.UUID) -> None:
     await conn.execute("SELECT set_config('app.org_id', %s, false)", (str(org_id),))
 
 
+async def apply_role(conn: DbConnection, settings: Settings) -> None:
+    """Switch to the configured least-privilege runtime role for this session."""
+    if not settings.db_role:
+        return
+    if not _ROLE_RE.match(settings.db_role):
+        raise ValueError("VERITAS_DB_ROLE must be a simple role name")
+    await conn.execute(sql.SQL("SET ROLE {}").format(sql.Identifier(settings.db_role)))
+
+
+@asynccontextmanager
+async def pooled_connection(
+    pool: AsyncConnectionPool[DbConnection], settings: Settings
+) -> AsyncIterator[DbConnection]:
+    """Check out a pooled tenant connection switched to the runtime role.
+
+    Transaction control belongs to the caller (the hot path commits its auth and
+    audit steps explicitly and treats audit failures as non-fatal). Any open
+    transaction is rolled back on exit, and the pool reset callback clears
+    session role and tenant state before the connection is reused.
+    """
+    if pool.closed:
+        await pool.open(wait=False)
+    conn = await pool.getconn()
+    try:
+        try:
+            await apply_role(conn, settings)
+        except BaseException:
+            with contextlib.suppress(Exception):
+                await conn.rollback()
+            raise
+        yield conn
+    except BaseException:
+        with contextlib.suppress(Exception):
+            await conn.rollback()
+        raise
+    finally:
+        with contextlib.suppress(Exception):
+            if (
+                not conn.closed
+                and conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE
+            ):
+                await conn.rollback()
+        with contextlib.suppress(Exception):
+            await pool.putconn(conn)
+
+
 @asynccontextmanager
 async def tenant_connection(
     settings: Settings, *, org_id: uuid.UUID | None = None
@@ -66,10 +136,7 @@ async def tenant_connection(
     """Connection scoped to one tenant, committed on success and rolled back on error."""
     conn = await connect(settings)
     try:
-        if settings.db_role:
-            if not _ROLE_RE.match(settings.db_role):
-                raise ValueError("VERITAS_DB_ROLE must be a simple role name")
-            await conn.execute(sql.SQL("SET ROLE {}").format(sql.Identifier(settings.db_role)))
+        await apply_role(conn, settings)
         if org_id is not None:
             await set_org(conn, org_id)
         yield conn

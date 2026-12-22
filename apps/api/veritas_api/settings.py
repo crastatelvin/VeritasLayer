@@ -80,6 +80,10 @@ class Settings(BaseSettings):
     export_sync_max_events: int = 500
     export_ttl_days: int = 7
 
+    # --- Policy governance ---
+    require_two_person_policy: bool = True
+    policy_eval_ledger_budget_ms: float = 20.0
+
     # --- LLM provider (default none => deterministic template explainer, zero keys) ---
     llm_provider: str = "none"
     llm_model: str = ""

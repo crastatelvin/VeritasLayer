@@ -86,6 +86,10 @@ GRANT SELECT, INSERT, UPDATE ON evidence_exports TO veritas_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON jobs TO veritas_app;
 GRANT EXECUTE ON FUNCTION vl_checkpoint_candidates(integer, integer, integer) TO veritas_app;
 
+-- Policies (0008_policies.sql): versions are immutable once activated (triggers).
+GRANT SELECT, INSERT, UPDATE ON policies, policy_versions TO veritas_app;
+GRANT SELECT, INSERT ON policy_evaluations TO veritas_app;
+
 -- Narrow cross-tenant lookups used before a tenant context exists (0003_auth.sql).
 GRANT EXECUTE ON FUNCTION vl_auth_memberships(uuid) TO veritas_app;
 GRANT EXECUTE ON FUNCTION vl_auth_session(text) TO veritas_app;

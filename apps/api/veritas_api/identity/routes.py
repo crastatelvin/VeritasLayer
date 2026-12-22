@@ -11,7 +11,13 @@ from ..db import tenant_connection
 from ..errors import NotFound
 from ..ledger.access import append_access_event, default_project_id
 from ..settings import Settings
-from .dependencies import ApiKeyManageDep, ApiKeyReadDep, Principal, PrincipalDep
+from .dependencies import (
+    ApiKeyManageDep,
+    ApiKeyReadDep,
+    Principal,
+    PrincipalDep,
+    principal_creator_id,
+)
 from .schemas import (
     ApiKeyCreated,
     ApiKeyCreateRequest,
@@ -207,7 +213,11 @@ async def api_keys_create(
     settings = _settings(request)
     async with tenant_connection(settings, org_id=principal.org_id) as conn:
         row, full_key, last4 = await create_api_key(
-            conn, settings, payload, org_id=principal.org_id, created_by=principal.user_id
+            conn,
+            settings,
+            payload,
+            org_id=principal.org_id,
+            created_by=principal_creator_id(principal),
         )
         await append_access_event(
             conn,

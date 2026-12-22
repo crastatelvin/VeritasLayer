@@ -201,6 +201,54 @@ async def test_api_key_lifecycle_and_scopes(
     assert (await admin_client.get("/v1/api-keys")).status_code == 401
 
 
+async def test_api_key_last_used_is_touched_at_most_once_a_minute(
+    api_client: httpx.AsyncClient, client_factory: ClientFactory, db_conn
+) -> None:
+    await _register(api_client)
+    created = await api_client.post(
+        "/v1/api-keys",
+        json={"name": "hot path key", "scopes": ["read"]},
+        headers=_csrf_headers(api_client),
+    )
+    key_id = created.json()["id"]
+    key_client = client_factory()
+    key_client.headers["Authorization"] = f"Bearer {created.json()['key']}"
+
+    assert (await key_client.get("/v1/auth/me")).status_code == 200
+    with db_conn.cursor() as cur:
+        cur.execute("SELECT last_used_at FROM api_keys WHERE id = %s", (key_id,))
+        first_use = cur.fetchone()[0]
+    db_conn.commit()
+    assert first_use is not None
+
+    # Within the throttle window a second use leaves the timestamp untouched.
+    with db_conn.cursor() as cur:
+        cur.execute("UPDATE api_keys SET last_used_at = now() WHERE id = %s", (key_id,))
+        cur.execute("SELECT last_used_at FROM api_keys WHERE id = %s", (key_id,))
+        pinned = cur.fetchone()[0]
+    db_conn.commit()
+    assert (await key_client.get("/v1/auth/me")).status_code == 200
+    with db_conn.cursor() as cur:
+        cur.execute("SELECT last_used_at FROM api_keys WHERE id = %s", (key_id,))
+        unchanged = cur.fetchone()[0]
+    db_conn.commit()
+    assert unchanged == pinned
+
+    # Once stale, the next use refreshes it.
+    with db_conn.cursor() as cur:
+        cur.execute(
+            "UPDATE api_keys SET last_used_at = now() - interval '2 minutes' WHERE id = %s",
+            (key_id,),
+        )
+    db_conn.commit()
+    assert (await key_client.get("/v1/auth/me")).status_code == 200
+    with db_conn.cursor() as cur:
+        cur.execute("SELECT last_used_at FROM api_keys WHERE id = %s", (key_id,))
+        refreshed = cur.fetchone()[0]
+    db_conn.commit()
+    assert refreshed > pinned
+
+
 async def test_api_keys_are_tenant_isolated(
     api_client: httpx.AsyncClient, client_factory: ClientFactory
 ) -> None:
@@ -239,11 +287,13 @@ async def test_login_rate_limit_returns_429(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Freeze the clock mid-window so a minute boundary cannot reset the counters.
+    # Anchor to the current time: the production cleanup drops windows older than
+    # a day relative to the database clock, which would erase a stale frozen one.
     from datetime import datetime
 
     from veritas_api.identity import service as identity_service
 
-    frozen = datetime(2026, 12, 21, 10, 15, 30, tzinfo=UTC)
+    frozen = datetime.now(UTC).replace(second=30, microsecond=0)
     monkeypatch.setattr(identity_service, "_utcnow", lambda: frozen)
 
     # Clear windows left by other tests and lower the limit for this test only.

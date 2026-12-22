@@ -68,6 +68,7 @@ class ApiKeyAuth:
     org_slug: str
     project_id: uuid.UUID | None
     scopes: frozenset[str]
+    created_by: uuid.UUID | None = None
 
 
 async def _fetchone(
@@ -308,7 +309,27 @@ async def resolve_api_key(
     org = await fetchone(conn, "SELECT name, slug FROM orgs WHERE id = %s", (row["org_id"],))
     if org is None:  # pragma: no cover - FK guarantees the org exists
         return None
-    await _execute(conn, "UPDATE api_keys SET last_used_at = now() WHERE id = %s", (row["key_id"],))
+    # Touch last_used_at at most once a minute per key: the hot path authenticates
+    # on every evaluation, and a write (plus its WAL fsync) per request is pure
+    # overhead that also churns the table for autovacuum. The creator is always
+    # resolved so the two-person policy rule keeps its accountable identity.
+    key_meta = await fetchone(
+        conn,
+        """
+        WITH touched AS (
+            UPDATE api_keys SET last_used_at = now()
+            WHERE id = %s
+              AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute')
+            RETURNING created_by
+        )
+        SELECT created_by FROM touched
+        UNION ALL
+        SELECT created_by FROM api_keys
+        WHERE id = %s AND NOT EXISTS (SELECT 1 FROM touched)
+        LIMIT 1
+        """,
+        (row["key_id"], row["key_id"]),
+    )
     return ApiKeyAuth(
         key_id=row["key_id"],
         org_id=row["org_id"],
@@ -316,6 +337,7 @@ async def resolve_api_key(
         org_slug=org["slug"],
         project_id=row["project_id"],
         scopes=frozenset(row["scopes"]),
+        created_by=key_meta["created_by"] if key_meta is not None else None,
     )
 
 

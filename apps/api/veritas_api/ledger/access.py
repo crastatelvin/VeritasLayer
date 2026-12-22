@@ -9,6 +9,7 @@ content, only the action, resource id, result and request id.
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from typing import Any, cast
 
 from psycopg.types.json import Jsonb
@@ -35,6 +36,41 @@ async def default_project_id(conn: DbConnection, org_id: uuid.UUID) -> uuid.UUID
 
         raise NotFound("Project not found")
     return cast(uuid.UUID, row["id"])
+
+
+def build_inline_event(
+    *,
+    org_id: uuid.UUID,
+    project_id: uuid.UUID,
+    stream_id: str,
+    event_type: str,
+    actor: dict[str, str],
+    payload_inline: dict[str, Any],
+    seq: int,
+    prev_hash: bytes,
+    environment: str = "system",
+) -> tuple[str, datetime, dict[str, Any], bytes]:
+    """Build a hashed inline-payload envelope for a given stream position."""
+    event_id = new_id("evt")
+    now = utcnow()
+    envelope: dict[str, Any] = {
+        "spec_version": "1.0",
+        "event_id": event_id,
+        "org_id": str(org_id),
+        "project_id": str(project_id),
+        "environment": environment,
+        "stream_id": stream_id,
+        "seq": seq,
+        "event_type": event_type,
+        "occurred_at": isoformat_z(now),
+        "received_at": isoformat_z(now),
+        "actor": actor,
+        "payload_inline": payload_inline,
+        "prev_hash": format_hash(prev_hash),
+    }
+    event_hash = compute_event_hash(envelope, prev_hash)
+    envelope["event_hash"] = format_hash(event_hash)
+    return event_id, now, envelope, event_hash
 
 
 async def append_inline_event(
@@ -66,25 +102,17 @@ async def append_inline_event(
     )
     seq = head["seq"] + 1 if head is not None else 1
     prev_hash: bytes = head["event_hash"] if head is not None else GENESIS_HASH
-    event_id = new_id("evt")
-    now = utcnow()
-    envelope: dict[str, Any] = {
-        "spec_version": "1.0",
-        "event_id": event_id,
-        "org_id": str(org_id),
-        "project_id": str(project_id),
-        "environment": environment,
-        "stream_id": stream_id,
-        "seq": seq,
-        "event_type": event_type,
-        "occurred_at": isoformat_z(now),
-        "received_at": isoformat_z(now),
-        "actor": actor,
-        "payload_inline": payload_inline,
-        "prev_hash": format_hash(prev_hash),
-    }
-    event_hash = compute_event_hash(envelope, prev_hash)
-    envelope["event_hash"] = format_hash(event_hash)
+    event_id, now, envelope, event_hash = build_inline_event(
+        org_id=org_id,
+        project_id=project_id,
+        stream_id=stream_id,
+        event_type=event_type,
+        actor=actor,
+        payload_inline=payload_inline,
+        seq=seq,
+        prev_hash=prev_hash,
+        environment=environment,
+    )
 
     await execute(
         conn,

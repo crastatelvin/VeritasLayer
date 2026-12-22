@@ -28,6 +28,13 @@ PRIVILEGED_ROUTES = {
     ("POST", "/v1/exports"),
     ("GET", "/v1/exports/{export_id}/download"),
     ("GET", "/v1/audit-log"),
+    ("POST", "/v1/policies"),
+    ("PATCH", "/v1/policies/{policy_id}"),
+    ("POST", "/v1/policies/{policy_id}/versions"),
+    ("POST", "/v1/policies/{policy_id}/activate"),
+    ("POST", "/v1/policies/{policy_id}/retire"),
+    ("POST", "/v1/policies/{policy_id}/rollback"),
+    ("POST", "/v1/policies/evaluate"),
 }
 
 
@@ -78,6 +85,29 @@ async def test_privileged_actions_are_audited(api_client: httpx.AsyncClient, db_
     download = await api_client.get(f"/v1/exports/{export.json()['id']}/download")
     assert download.status_code == 200
 
+    spec = {
+        "id": "audit_policy",
+        "name": "Audit Policy",
+        "when": "true",
+        "then": {"action": "deny", "reason": "audit_test"},
+    }
+    policy_created = await api_client.post(
+        "/v1/policies", json={"spec": spec}, headers=csrf_headers(api_client)
+    )
+    assert policy_created.status_code == 201, policy_created.text
+    policy_updated = await api_client.patch(
+        "/v1/policies/audit_policy",
+        json={"name": "Audit Policy Renamed"},
+        headers=csrf_headers(api_client),
+    )
+    assert policy_updated.status_code == 200, policy_updated.text
+    policy_version = await api_client.post(
+        "/v1/policies/audit_policy/versions",
+        json={"spec": {**spec, "when": "false"}},
+        headers=csrf_headers(api_client),
+    )
+    assert policy_version.status_code == 201, policy_version.text
+
     audit_view = await api_client.get("/v1/audit-log")
     assert audit_view.status_code == 200, audit_view.text
     assert audit_view.json()["items"]
@@ -94,6 +124,9 @@ async def test_privileged_actions_are_audited(api_client: httpx.AsyncClient, db_
         "export.created",
         "export.download",
         "audit_log.viewed",
+        "policy.created",
+        "policy.updated",
+        "policy.version_created",
         "auth.logout",
     ):
         assert expected in actions, f"missing access event: {expected}"

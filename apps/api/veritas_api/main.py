@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import __version__
 from .audit.routes import router as audit_router
+from .db import create_pool
 from .decisions.routes import router as decisions_router
 from .errors import register_error_handlers
 from .explain.routes import router as explain_router
@@ -21,9 +27,30 @@ from .middleware import (
     RequestContextMiddleware,
     SecurityHeadersMiddleware,
 )
+from .policy.cache import PolicyCache, run_policy_listener
+from .policy.routes import router as policies_router
 from .routes.health import ReadinessCheck, default_readiness_check
 from .routes.health import router as health_router
 from .settings import Settings, get_settings
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Start the cache-invalidation LISTEN task and stop it cleanly on shutdown."""
+    settings: Settings = app.state.settings
+    cache: PolicyCache = app.state.policy_cache
+    pool = app.state.db_pool
+    await pool.open(wait=False)
+    task = asyncio.create_task(run_policy_listener(settings, cache))
+    app.state.policy_listener_task = task
+    try:
+        yield
+    finally:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+        with contextlib.suppress(Exception):
+            await pool.close()
 
 
 def create_app(
@@ -43,9 +70,12 @@ def create_app(
         openapi_url="/openapi.json",
         docs_url="/docs",
         redoc_url=None,
+        lifespan=_lifespan,
     )
     app.state.settings = resolved
     app.state.readiness_check = readiness_check or default_readiness_check
+    app.state.policy_cache = PolicyCache()
+    app.state.db_pool = create_pool(resolved)
 
     register_error_handlers(app)
     app.include_router(health_router)
@@ -56,6 +86,7 @@ def create_app(
     app.include_router(exports_router)
     app.include_router(explain_router)
     app.include_router(audit_router)
+    app.include_router(policies_router)
 
     if resolved.cors_origin_list:
         app.add_middleware(

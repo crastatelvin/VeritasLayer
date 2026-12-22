@@ -46,6 +46,32 @@ JOBS_PROCESSED_TOTAL = Counter(
     registry=REGISTRY,
 )
 
+POLICY_EVALUATION_DURATION_SECONDS = Histogram(
+    "vl_policy_evaluation_duration_seconds",
+    "Latency of POST /v1/policies/evaluate (excluding HTTP overhead).",
+    buckets=(
+        0.001,
+        0.0025,
+        0.005,
+        0.01,
+        0.02,
+        0.03,
+        0.05,
+        0.1,
+        0.25,
+        0.5,
+        1.0,
+        2.5,
+    ),
+    registry=REGISTRY,
+)
+
+POLICY_EVALUATION_AUDIT_FAILURES_TOTAL = Counter(
+    "vl_policy_evaluation_audit_failures_total",
+    "Policy evaluations returned without a ledger record (budget exceeded or DB error).",
+    registry=REGISTRY,
+)
+
 BUILD_INFO = Gauge(
     "vl_build_info",
     "Build information; always 1.",

@@ -68,7 +68,9 @@ def _context(**overrides: Any) -> dict[str, Any]:
     ],
 )
 def test_truth_table(source: str, expected: bool) -> None:
-    cel = CelEngine()
+    # Semantics test: a generous timeout keeps a loaded CI machine from turning
+    # this into a timeout test (the timeout path has its own dedicated test).
+    cel = CelEngine(CelLimits(timeout_ms=1000.0))
     assert cel.evaluate(cel.compile(source), _context()) is expected
 
 

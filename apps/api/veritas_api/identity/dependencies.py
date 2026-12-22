@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import secrets
 import uuid
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import Depends, Request
 
-from ..db import tenant_connection
+from ..db import DbConnection, pooled_connection, tenant_connection
 from ..errors import Forbidden, Unauthenticated
 from ..settings import Settings
 from .service import resolve_api_key, resolve_session
@@ -36,6 +37,7 @@ class Principal:
     csrf_hash: str | None = None
     session_expires_at: datetime | None = None
     api_key_id: uuid.UUID | None = None
+    api_key_created_by: uuid.UUID | None = None
     project_id: uuid.UUID | None = None
 
 
@@ -81,6 +83,7 @@ async def get_principal(request: Request) -> Principal:
                 org_slug=key_auth.org_slug,
                 scopes=key_auth.scopes,
                 api_key_id=key_auth.key_id,
+                api_key_created_by=key_auth.created_by,
                 project_id=key_auth.project_id,
             )
         else:
@@ -108,6 +111,18 @@ async def get_principal(request: Request) -> Principal:
 
 
 PrincipalDep = Annotated[Principal, Depends(get_principal)]
+
+
+def principal_creator_id(principal: Principal) -> uuid.UUID | None:
+    """The human user accountable for this principal's actions.
+
+    Session principals act as themselves; an API key acts on behalf of the user
+    who created it (propagated through API-key-created keys) so the two-person
+    policy rule applies consistently to session and key callers.
+    """
+    if principal.kind == "session":
+        return principal.user_id
+    return principal.api_key_created_by
 
 
 def has_scope(principal: Principal, scope: str) -> bool:
@@ -207,3 +222,85 @@ async def require_explain(principal: PrincipalDep) -> Principal:
 
 
 ExplainDep = Annotated[Principal, Depends(require_explain)]
+
+
+async def require_policy_author(principal: PrincipalDep) -> Principal:
+    """Author policies: Owner/Admin/Developer sessions or a write-scoped key."""
+    if principal.kind == "session":
+        if principal.role not in ("owner", "admin", "developer"):
+            raise Forbidden("your role cannot author policies")
+    elif not has_scope(principal, "write"):
+        raise Forbidden("API key lacks the 'write' scope")
+    return principal
+
+
+PolicyAuthorDep = Annotated[Principal, Depends(require_policy_author)]
+
+
+async def require_policy_activate(principal: PrincipalDep) -> Principal:
+    """Activate/retire/roll back policies: Owner/Admin sessions or policy:activate keys."""
+    if principal.kind == "session":
+        if principal.role not in ("owner", "admin"):
+            raise Forbidden("your role cannot activate policies")
+    elif not has_scope(principal, "policy:activate"):
+        raise Forbidden("API key lacks the 'policy:activate' scope")
+    return principal
+
+
+PolicyActivateDep = Annotated[Principal, Depends(require_policy_activate)]
+
+
+@dataclass(frozen=True)
+class PolicyEvaluateAuth:
+    """Authenticated API key plus the request-scoped tenant connection.
+
+    The hot path reuses this single connection for authentication and the
+    bounded ``policy.evaluated`` ledger write, keeping p99 latency well under
+    the 50 ms target without opening two connections per evaluation.
+    """
+
+    principal: Principal
+    conn: DbConnection
+
+
+async def policy_evaluate_auth(request: Request) -> AsyncIterator[PolicyEvaluateAuth]:
+    """Authenticate an ``policy:evaluate`` API key and yield its tenant connection.
+
+    Only API keys with the ``policy:evaluate`` scope (or ``admin``) may call the
+    hot path. The connection is committed after authentication so any
+    ``last_used_at`` touch persists independently, then reused by the route for
+    project validation and the bounded audit transaction.
+    """
+    settings: Settings = request.app.state.settings
+    bearer = _bearer_token(request)
+    if bearer is None:
+        session_token = request.cookies.get(SESSION_COOKIE)
+        if not session_token:
+            raise Unauthenticated("authentication required")
+        async with tenant_connection(settings) as conn:
+            session = await resolve_session(conn, settings, session_token)
+        if session is None:
+            raise Unauthenticated("invalid or expired session")
+        raise Forbidden("policy evaluation requires an API key")
+
+    async with pooled_connection(request.app.state.db_pool, settings) as conn:
+        key_auth = await resolve_api_key(conn, settings, bearer)
+        if key_auth is None:
+            raise Unauthenticated("invalid or expired API key")
+        principal = Principal(
+            kind="api_key",
+            org_id=key_auth.org_id,
+            org_name=key_auth.org_name,
+            org_slug=key_auth.org_slug,
+            scopes=key_auth.scopes,
+            api_key_id=key_auth.key_id,
+            api_key_created_by=key_auth.created_by,
+            project_id=key_auth.project_id,
+        )
+        await conn.commit()
+        if not has_scope(principal, "policy:evaluate"):
+            raise Forbidden("API key lacks the 'policy:evaluate' scope")
+        yield PolicyEvaluateAuth(principal=principal, conn=conn)
+
+
+PolicyEvaluateContextDep = Annotated[PolicyEvaluateAuth, Depends(policy_evaluate_auth)]

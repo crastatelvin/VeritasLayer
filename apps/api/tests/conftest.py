@@ -140,6 +140,7 @@ async def client_factory(api_settings) -> AsyncIterator[Callable[[], httpx.Async
     yield make
     for client in clients:
         await client.aclose()
+    await app.state.db_pool.close()
 
 
 @pytest.fixture
