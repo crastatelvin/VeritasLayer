@@ -83,6 +83,9 @@ class Settings(BaseSettings):
     # --- Policy governance ---
     require_two_person_policy: bool = True
     policy_eval_ledger_budget_ms: float = 20.0
+    policy_simulation_inline_max: int = 200
+    policy_simulation_max_decisions: int = 2000
+    policy_simulation_sample_limit: int = 50
 
     # --- LLM provider (default none => deterministic template explainer, zero keys) ---
     llm_provider: str = "none"

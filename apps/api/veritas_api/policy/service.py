@@ -48,7 +48,9 @@ __all__ = [
     "create_policy",
     "create_policy_version",
     "get_policy_detail",
+    "get_simulation_target",
     "list_policies",
+    "load_visible_policy",
     "notify_policy_changed",
     "retire_policy_version",
     "rollback_policy",
@@ -281,6 +283,23 @@ async def list_policies(
     )
 
 
+async def load_visible_policy(
+    conn: DbConnection,
+    org_id: uuid.UUID,
+    policy_id: str,
+    *,
+    project_scope: uuid.UUID | None = None,
+) -> DbRow:
+    """Fetch a policy or raise a non-leaking 404 for invisible/unknown ids."""
+    policy = await fetchone(
+        conn, "SELECT * FROM policies WHERE org_id = %s AND id = %s", (org_id, policy_id)
+    )
+    if policy is None:
+        raise NotFound("Policy not found")
+    _assert_visible(policy, project_scope)
+    return policy
+
+
 async def get_policy_detail(
     conn: DbConnection,
     org_id: uuid.UUID,
@@ -288,13 +307,37 @@ async def get_policy_detail(
     *,
     project_scope: uuid.UUID | None = None,
 ) -> dict[str, Any]:
-    policy = await fetchone(
-        conn, "SELECT * FROM policies WHERE org_id = %s AND id = %s", (org_id, policy_id)
-    )
-    if policy is None:
-        raise NotFound("Policy not found")
-    _assert_visible(policy, project_scope)
+    policy = await load_visible_policy(conn, org_id, policy_id, project_scope=project_scope)
     return _detail(policy, await _versions(conn, org_id, policy_id))
+
+
+async def get_simulation_target(
+    conn: DbConnection, principal: Principal, policy_id: str, version: int | None
+) -> DbRow:
+    """The version to dry-run: explicit, else the newest version of the policy."""
+    await load_visible_policy(conn, principal.org_id, policy_id, project_scope=principal.project_id)
+    if version is not None:
+        target = await fetchone(
+            conn,
+            """
+            SELECT * FROM policy_versions
+            WHERE org_id = %s AND policy_id = %s AND version = %s
+            """,
+            (principal.org_id, policy_id, version),
+        )
+    else:
+        target = await fetchone(
+            conn,
+            """
+            SELECT * FROM policy_versions
+            WHERE org_id = %s AND policy_id = %s
+            ORDER BY version DESC LIMIT 1
+            """,
+            (principal.org_id, policy_id),
+        )
+    if target is None:
+        raise NotFound("Policy version not found")
+    return target
 
 
 async def _create_version_locked(

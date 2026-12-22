@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, Body, Query, Request
+from fastapi import APIRouter, Body, Query, Request, Response
 
 from ..db import fetchone, tenant_connection
 from ..errors import NotFound, ValidationFailed
@@ -13,11 +14,13 @@ from ..identity.dependencies import (
     PolicyAuthorDep,
     PolicyEvaluateContextDep,
     ReadDep,
+    principal_creator_id,
     scoped_project_id,
 )
+from ..jobs.queue import enqueue
 from ..pagination import decode_cursor, encode_cursor
 from ..settings import Settings
-from . import service
+from . import service, simulation
 from .cache import PolicyCache
 from .evaluate import evaluate_context
 from .schemas import (
@@ -32,6 +35,8 @@ from .schemas import (
     PolicySummary,
     PolicyUpdateRequest,
     PolicyVersionRequest,
+    SimulationRequest,
+    SimulationView,
 )
 
 router = APIRouter(prefix="/v1/policies", tags=["policies"])
@@ -123,6 +128,93 @@ async def evaluate_policies(
         conn=conn,
     )
     return EvaluateResponse.model_validate(result.to_dict())
+
+
+@router.post("/{policy_id}/simulate", response_model=SimulationView)
+async def simulate_policy(
+    policy_id: str,
+    payload: SimulationRequest,
+    request: Request,
+    response: Response,
+    principal: PolicyAuthorDep,
+) -> SimulationView:
+    """Dry-run a version against a context or historical decisions (bounded).
+
+    Small ranges run inline (200); larger ones enqueue ``policy.simulate`` and
+    return 202 with a queued simulation to poll. Simulations write no ledger
+    events.
+    """
+    settings = _settings(request)
+    project_id = scoped_project_id(principal, payload.project_id)
+    limit = min(
+        payload.limit or settings.policy_simulation_max_decisions,
+        settings.policy_simulation_max_decisions,
+    )
+    request_data = payload.model_dump(mode="json")
+    request_data["project_id"] = str(project_id) if project_id is not None else None
+    request_data["limit"] = limit
+    async with tenant_connection(settings, org_id=principal.org_id) as conn:
+        target = await service.get_simulation_target(conn, principal, policy_id, payload.version)
+        if payload.context is not None:
+            decisions = 1
+        else:
+            decisions = await simulation.count_simulation_decisions(
+                conn,
+                principal.org_id,
+                project_id=project_id,
+                since=payload.since,
+                until=payload.until,
+            )
+        inline = decisions <= settings.policy_simulation_inline_max
+        row = await simulation.create_simulation(
+            conn,
+            org_id=principal.org_id,
+            policy_id=policy_id,
+            version=int(target["version"]),
+            project_id=project_id,
+            request=request_data,
+            created_by=principal_creator_id(principal),
+            status="running" if inline else "queued",
+        )
+        simulation_id = uuid.UUID(str(row["id"]))
+        if inline:
+            result = await simulation.run_simulation(
+                conn,
+                settings,
+                org_id=principal.org_id,
+                policy_id=policy_id,
+                target=target,
+                request=request_data,
+            )
+            finished = await simulation.finish_simulation(conn, simulation_id, result=result)
+            assert finished is not None
+            row = finished
+        else:
+            await enqueue(
+                conn,
+                simulation.POLICY_SIMULATE,
+                {"org_id": str(principal.org_id), "simulation_id": str(simulation_id)},
+            )
+            response.status_code = 202
+    return SimulationView.model_validate(row)
+
+
+@router.get("/{policy_id}/simulations/{simulation_id}", response_model=SimulationView)
+async def get_policy_simulation(
+    policy_id: str,
+    simulation_id: uuid.UUID,
+    request: Request,
+    principal: ReadDep,
+) -> SimulationView:
+    settings = _settings(request)
+    async with tenant_connection(settings, org_id=principal.org_id) as conn:
+        await service.load_visible_policy(
+            conn, principal.org_id, policy_id, project_scope=principal.project_id
+        )
+        row = await simulation.get_simulation(conn, principal.org_id, policy_id, simulation_id)
+    if row is None:
+        raise NotFound("Simulation not found")
+    return SimulationView.model_validate(row)
 
 
 @router.get("/{policy_id}", response_model=PolicyDetail)

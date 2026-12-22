@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 import psycopg
 
-from ..db import fetchall, tenant_connection
+from ..db import DbConnection, DbRow, fetchall, tenant_connection
 from ..log import get_logger
 from ..settings import Settings
 from .engine import PolicyEngine
@@ -29,6 +29,7 @@ __all__ = [
     "ActivePolicies",
     "PolicyCache",
     "apply_policy_notification",
+    "fetch_active_policy_rows",
     "load_active_policies",
     "run_policy_listener",
 ]
@@ -86,30 +87,37 @@ class PolicyCache:
             return active
 
 
-async def load_active_policies(
-    settings: Settings, org_id: uuid.UUID, project_id: uuid.UUID | None
-) -> ActivePolicies:
-    """Load and compile every active policy applicable to ``project_id``.
+async def fetch_active_policy_rows(
+    conn: DbConnection, org_id: uuid.UUID, project_id: uuid.UUID | None
+) -> list[DbRow]:
+    """Every active policy version applicable to ``project_id``.
 
     Org-wide policies (``project_id IS NULL``) apply everywhere; project-scoped
     policies apply only when the effective project matches. With no effective
-    project only org-wide policies are loaded.
+    project only org-wide policies are returned.
     """
+    return await fetchall(
+        conn,
+        """
+        SELECT p.id AS policy_id, v.id AS version_id, v.spec
+        FROM policies p
+        JOIN policy_versions v
+          ON v.org_id = p.org_id AND v.policy_id = p.id
+        WHERE p.org_id = %s
+          AND v.status = 'active'
+          AND (p.project_id IS NULL OR p.project_id = %s::uuid)
+        ORDER BY p.id
+        """,
+        (org_id, project_id),
+    )
+
+
+async def load_active_policies(
+    settings: Settings, org_id: uuid.UUID, project_id: uuid.UUID | None
+) -> ActivePolicies:
+    """Load and compile every active policy applicable to ``project_id``."""
     async with tenant_connection(settings, org_id=org_id) as conn:
-        rows = await fetchall(
-            conn,
-            """
-            SELECT p.id AS policy_id, v.id AS version_id, v.spec
-            FROM policies p
-            JOIN policy_versions v
-              ON v.org_id = p.org_id AND v.policy_id = p.id
-            WHERE p.org_id = %s
-              AND v.status = 'active'
-              AND (p.project_id IS NULL OR p.project_id = %s::uuid)
-            ORDER BY p.id
-            """,
-            (org_id, project_id),
-        )
+        rows = await fetch_active_policy_rows(conn, org_id, project_id)
     specs: list[PolicySpec] = []
     version_ids: dict[str, uuid.UUID] = {}
     for row in rows:

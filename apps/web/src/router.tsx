@@ -18,6 +18,8 @@ import { IntegrityPage } from "./routes/integrity";
 import { LoginPage } from "./routes/login";
 import { NotFoundPage } from "./routes/not-found";
 import { OverviewPage } from "./routes/overview";
+import { PoliciesPage } from "./routes/policies";
+import { PolicyStudioPage } from "./routes/policy-studio";
 import { decisionSearchSchema, detailSearchSchema, loginSearchSchema } from "./routes/search";
 import { TokenSheetPage } from "./routes/tokens";
 
@@ -80,6 +82,18 @@ const integrityRoute = createRoute({
   component: IntegrityPage,
 });
 
+const policiesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/policies",
+  component: PoliciesPage,
+});
+
+const policyStudioRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/policies/$policyId",
+  component: PolicyStudioPage,
+});
+
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
@@ -93,6 +107,8 @@ const routeTree = rootRoute.addChildren([
   decisionsRoute,
   decisionDetailRoute,
   integrityRoute,
+  policiesRoute,
+  policyStudioRoute,
   loginRoute,
 ]);
 

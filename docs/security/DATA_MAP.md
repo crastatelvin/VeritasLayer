@@ -267,7 +267,7 @@ retention expiry job (hourly) or approved DSAR erasure
 | Keys (M1) | `encryption_keys` | Restricted | RLS | Only shredder mutates (destroy); tenant DEK rotation |
 | Projections (M1) | `agents`, `traces`, `spans`, `decisions`, `decision_evidence` | Confidential | RLS | Rebuildable from ledger; redacted content only; follow retention/erasure |
 | Derived explainability (M2) | `explanations`, `embeddings` (P1) | Confidential | RLS | Versioned/superseded; rebuildable embeddings |
-| Governance (M3) | `policies`, `policy_versions`, `policy_evaluations`, `approvals`, `approval_actions`, `incidents`, `incident_events`, `incident_links`, `frameworks`, `controls`, `control_evidence`, `evidence_exports`, `retention_policies`, `legal_holds`, `data_subjects`, `dsar_requests`, `webhooks`, `webhook_deliveries` | Confidential / Restricted | RLS | Per retention policy; immutable activated policy versions; ledgered transitions |
+| Governance (M3) | `policies`, `policy_versions`, `policy_evaluations`, `policy_simulations`, `approvals`, `approval_actions`, `incidents`, `incident_events`, `incident_links`, `frameworks`, `controls`, `control_evidence`, `evidence_exports`, `retention_policies`, `legal_holds`, `data_subjects`, `dsar_requests`, `webhooks`, `webhook_deliveries` | Confidential / Restricted | RLS | Per retention policy; immutable activated policy versions; ledgered transitions |
 | Jobs & metering (M1/M3) | `jobs`, `usage_meters`, `rate_limits`, `schema_migrations` | Internal / Confidential | RLS where tenant-scoped | Operational retention; rate-limit windows purged |
 | Search (M3) | FTS (`tsvector`) over redacted `decisions.summary` / `traces.name`; pgvector embeddings (P1) | Confidential | RLS | Derived, rebuildable; redacted content only |
 

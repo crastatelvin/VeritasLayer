@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .engine import EvaluationContext
 from .spec import PolicyActionName
@@ -137,3 +137,45 @@ class EvaluateResponse(BaseModel):
     results: list[PolicyOutcomeModel]
     audit_recorded: bool
     elapsed_ms: float
+
+
+class SimulationRequest(_Strict):
+    """Dry-run a policy version against one context or historical decisions."""
+
+    version: int | None = Field(default=None, ge=1)
+    project_id: uuid.UUID | None = None
+    since: datetime | None = None
+    until: datetime | None = None
+    limit: int | None = Field(default=None, ge=1, le=10000)
+    context: EvaluationContext | None = None
+
+    @field_validator("since", "until")
+    @classmethod
+    def _require_utc(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value
+
+    @model_validator(mode="after")
+    def _one_input(self) -> SimulationRequest:
+        if self.context is not None and (
+            self.project_id is not None or self.since is not None or self.until is not None
+        ):
+            raise ValueError("context cannot be combined with a project or date range")
+        if self.since is not None and self.until is not None and self.since > self.until:
+            raise ValueError("since must not be after until")
+        return self
+
+
+class SimulationView(BaseModel):
+    """A persisted simulation: queued/running while a worker job executes."""
+
+    id: uuid.UUID
+    policy_id: str
+    version: int
+    project_id: uuid.UUID | None
+    status: Literal["queued", "running", "completed", "failed"]
+    result: dict[str, Any] | None
+    error: str | None
+    created_at: datetime
+    completed_at: datetime | None

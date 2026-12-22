@@ -117,7 +117,7 @@
   - *Verify:* validation + truth table + limit/escape tests; no Python `eval`.
 - [x] **M3.2 Policy API + lifecycle + hot path** — CRUD, versions, activation (two-person for production), retire/rollback, cache invalidation via NOTIFY, ledger events, `POST /v1/policies/evaluate` + latency histogram, audit recording
   - *Verify:* evaluate p99 < 50 ms microbench; self-activation blocked; ledger event recorded; fail-open/closed tested.
-- [ ] **M3.3 Policy simulation + Policy Studio UI** — worker job + API + editor, test panel, dry-run range, action distribution, changed decisions, diff, activate flow
+- [x] **M3.3 Policy simulation + Policy Studio UI** — worker job + API + editor, test panel, dry-run range, action distribution, changed decisions, diff, activate flow
   - *Verify:* simulation matches live on fixtures; dry-run writes no ledger events; author activation blocked; tests + axe.
 - [ ] **M3.4 Approvals backend** — tables, create from policy/API, decide API, separation of duties, SLA/escalation jobs, timeout action, signed attestation, ledger events, notification hook
   - *Verify:* e2e policy→approval→decide→status; self-approval 403; double-decide 409; timeout denies with system actor.

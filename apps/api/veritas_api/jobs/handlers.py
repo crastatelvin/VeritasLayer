@@ -10,6 +10,7 @@ from ..explain.service import EXPLAIN_BUILD, explain_build
 from ..export.service import EXPORT_BUILD, export_handler
 from ..ledger.checkpoints import checkpoint_stream
 from ..metrics import CHECKPOINT_AGE_SECONDS, CHECKPOINT_LAG_EVENTS
+from ..policy.simulation import POLICY_SIMULATE, policy_simulation_handler
 from ..services import build_key_provider, build_object_store
 from ..settings import Settings
 from ..storage import ObjectStore
@@ -74,4 +75,5 @@ def default_handlers(settings: Settings) -> dict[str, Any]:
             key_provider=build_key_provider(settings),
         ),
         EXPLAIN_BUILD: partial(explain_build, settings=settings),
+        POLICY_SIMULATE: partial(policy_simulation_handler, settings=settings),
     }
