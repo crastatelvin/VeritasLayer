@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import __version__
+from .approvals.routes import router as approvals_router
 from .audit.routes import router as audit_router
 from .db import create_pool
 from .decisions.routes import router as decisions_router
@@ -87,6 +88,7 @@ def create_app(
     app.include_router(explain_router)
     app.include_router(audit_router)
     app.include_router(policies_router)
+    app.include_router(approvals_router)
 
     if resolved.cors_origin_list:
         app.add_middleware(

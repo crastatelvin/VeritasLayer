@@ -37,6 +37,16 @@ from ..timeutil import isoformat_z, utcnow
 log = get_logger("checkpoints")
 
 
+async def org_signer(conn: DbConnection, settings: Settings, org_id: uuid.UUID) -> Ed25519Signer:
+    """Load (or create) and register this org's Ed25519 signing key."""
+    signer = load_or_create_signer(
+        Path(settings.data_dir) / "keys" / "orgs" / str(org_id) / "checkpoint-ed25519.key",
+        env=settings.env,
+        allow_local_keys=settings.allow_local_keys,
+    )
+    return await _get_or_create_signing_key(conn, org_id, signer)
+
+
 async def _get_or_create_signing_key(
     conn: DbConnection, org_id: uuid.UUID, signer: Ed25519Signer
 ) -> Ed25519Signer:
@@ -123,12 +133,7 @@ async def checkpoint_stream(
         event_hashes = [row["event_hash"] for row in rows]
         root = merkle_root(event_hashes)
 
-        signer = load_or_create_signer(
-            Path(settings.data_dir) / "keys" / "orgs" / str(org_id) / "checkpoint-ed25519.key",
-            env=settings.env,
-            allow_local_keys=settings.allow_local_keys,
-        )
-        signer = await _get_or_create_signing_key(conn, org_id, signer)
+        signer = await org_signer(conn, settings, org_id)
 
         now = utcnow()
         signed = sign_checkpoint(

@@ -41,10 +41,11 @@ _log = get_logger("policy.cache")
 
 @dataclass(frozen=True)
 class ActivePolicies:
-    """Compiled engines for one tenant scope plus the active version ids."""
+    """Compiled engines for one tenant scope plus active version ids and specs."""
 
     engine: PolicyEngine
     version_ids: dict[str, uuid.UUID]
+    specs: dict[str, PolicySpec]
 
 
 class PolicyCache:
@@ -120,11 +121,13 @@ async def load_active_policies(
         rows = await fetch_active_policy_rows(conn, org_id, project_id)
     specs: list[PolicySpec] = []
     version_ids: dict[str, uuid.UUID] = {}
+    by_id: dict[str, PolicySpec] = {}
     for row in rows:
         spec = PolicySpec.model_validate(row["spec"])
         specs.append(spec)
+        by_id[spec.id] = spec
         version_ids[spec.id] = uuid.UUID(str(row["version_id"]))
-    return ActivePolicies(engine=PolicyEngine(specs), version_ids=version_ids)
+    return ActivePolicies(engine=PolicyEngine(specs), version_ids=version_ids, specs=by_id)
 
 
 def apply_policy_notification(cache: PolicyCache, payload: str | None) -> None:

@@ -9,6 +9,7 @@ jobs back off exponentially into ``dead``.
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from typing import Any, cast
 
 from psycopg.types.json import Jsonb
@@ -22,15 +23,17 @@ async def enqueue(
     payload: dict[str, Any] | None = None,
     *,
     max_attempts: int = 5,
+    run_at: datetime | None = None,
 ) -> uuid.UUID:
+    """Queue a job, optionally not before ``run_at`` (SLA timers, retries)."""
     row = await fetchone(
         conn,
         """
-        INSERT INTO jobs (kind, payload, max_attempts)
-        VALUES (%s, %s, %s)
+        INSERT INTO jobs (kind, payload, max_attempts, run_at)
+        VALUES (%s, %s, %s, COALESCE(%s, now()))
         RETURNING id
         """,
-        (kind, Jsonb(payload or {}), max_attempts),
+        (kind, Jsonb(payload or {}), max_attempts, run_at),
     )
     assert row is not None
     return cast(uuid.UUID, row["id"])

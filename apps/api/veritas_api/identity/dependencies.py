@@ -250,6 +250,29 @@ async def require_policy_activate(principal: PrincipalDep) -> Principal:
 PolicyActivateDep = Annotated[Principal, Depends(require_policy_activate)]
 
 
+async def require_approval_request(principal: PrincipalDep) -> Principal:
+    """Request an approval: governance roles or a write-scoped API key."""
+    if principal.kind == "session":
+        if principal.role not in ("owner", "admin", "approver", "developer"):
+            raise Forbidden("your role cannot request approvals")
+    elif not has_scope(principal, "write"):
+        raise Forbidden("API key lacks the 'write' scope")
+    return principal
+
+
+ApprovalRequestDep = Annotated[Principal, Depends(require_approval_request)]
+
+
+async def require_human(principal: PrincipalDep) -> Principal:
+    """Approval decisions are human acts: an API key can never decide."""
+    if principal.kind != "session":
+        raise Forbidden("approval decisions require a signed-in user")
+    return principal
+
+
+HumanDep = Annotated[Principal, Depends(require_human)]
+
+
 @dataclass(frozen=True)
 class PolicyEvaluateAuth:
     """Authenticated API key plus the request-scoped tenant connection.

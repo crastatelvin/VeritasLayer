@@ -91,6 +91,9 @@ GRANT SELECT, INSERT, UPDATE ON policies, policy_versions TO veritas_app;
 GRANT SELECT, INSERT ON policy_evaluations TO veritas_app;
 -- Policy simulations (0009_policy_simulations.sql): mutable job records, never ledgered.
 GRANT SELECT, INSERT, UPDATE ON policy_simulations TO veritas_app;
+-- Approvals (0010_approvals.sql): decisions update the row; actions are append-only.
+GRANT SELECT, INSERT, UPDATE ON approvals TO veritas_app;
+GRANT SELECT, INSERT ON approval_actions TO veritas_app;
 
 -- Narrow cross-tenant lookups used before a tenant context exists (0003_auth.sql).
 GRANT EXECUTE ON FUNCTION vl_auth_memberships(uuid) TO veritas_app;

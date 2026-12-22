@@ -27,10 +27,12 @@ from psycopg.types.json import Jsonb
 from veritas_verify.canonical import canonicalize, sha256_bytes
 from veritas_verify.events import GENESIS_HASH
 
+from ..approvals.service import APPROVAL_REQUEST
 from ..db import DbConnection, advisory_lock, execute, fetchone
 from ..errors import NotFound, ProviderUnavailable
-from ..identity.dependencies import Principal
+from ..identity.dependencies import Principal, principal_creator_id
 from ..ids import new_id
+from ..jobs.queue import enqueue
 from ..ledger.access import build_inline_event
 from ..log import get_logger
 from ..metrics import (
@@ -40,7 +42,7 @@ from ..metrics import (
 from ..settings import Settings
 from .cache import PolicyCache
 from .engine import EvaluationContext
-from .spec import PolicyActionName
+from .spec import PolicyActionName, PolicySpec, RequireApprovalAction
 
 __all__ = ["EvaluationOutcome", "evaluate_context"]
 
@@ -84,7 +86,9 @@ async def _record_evaluation(
     action: PolicyActionName,
     payload_inline: dict[str, Any],
     actor: dict[str, str],
-    version_ids: list[uuid.UUID],
+    version_ids: dict[str, uuid.UUID],
+    specs: dict[str, PolicySpec],
+    requester_id: uuid.UUID | None,
     latency_ms: float,
 ) -> str:
     """Append the governance event and evaluation projection atomically.
@@ -134,7 +138,7 @@ async def _record_evaluation(
                 seq=seq,
                 prev_hash=prev_hash,
             )
-            version_id = version_ids[0] if len(version_ids) == 1 else None
+            version_id = next(iter(version_ids.values())) if len(version_ids) == 1 else None
             results = payload_inline["results"]
             matched_ids = [item["policy_id"] for item in results if item.get("matched")]
             await execute(
@@ -178,6 +182,18 @@ async def _record_evaluation(
                     latency_ms,
                 ),
             )
+            await _enqueue_approvals(
+                conn,
+                org_id=org_id,
+                project_id=ledger_project_id,
+                decision_id=decision_id,
+                evaluation_id=evaluation_id,
+                results=results,
+                specs=specs,
+                version_ids=version_ids,
+                requester_id=requester_id,
+                actor=actor,
+            )
             await conn.commit()
     except BaseException:
         with contextlib.suppress(Exception):
@@ -185,6 +201,62 @@ async def _record_evaluation(
                 await conn.rollback()
         raise
     return str(event_id)
+
+
+async def _enqueue_approvals(
+    conn: DbConnection,
+    *,
+    org_id: uuid.UUID,
+    project_id: uuid.UUID,
+    decision_id: str | None,
+    evaluation_id: str,
+    results: list[dict[str, Any]],
+    specs: dict[str, PolicySpec],
+    version_ids: dict[str, uuid.UUID],
+    requester_id: uuid.UUID | None,
+    actor: dict[str, str],
+) -> None:
+    """Queue one approval per matched ``require_approval`` policy for a decision.
+
+    Runs in the same bounded transaction as the ``policy.evaluated`` event, so a
+    recorded evaluation and its approval requests are atomic; the worker creates
+    the approval rows (and their ledger events) shortly after.
+    """
+    if decision_id is None:
+        return
+    for item in results:
+        if not item.get("matched") or item.get("action") != "require_approval":
+            continue
+        spec = specs.get(str(item["policy_id"]))
+        if spec is None or not isinstance(spec.then, RequireApprovalAction):
+            continue
+        action = spec.then
+        version_id = version_ids.get(spec.id)
+        await enqueue(
+            conn,
+            APPROVAL_REQUEST,
+            {
+                "org_id": str(org_id),
+                "approval": {
+                    "project_id": str(project_id),
+                    "decision_id": decision_id,
+                    "policy_id": spec.id,
+                    "policy_version_id": str(version_id) if version_id is not None else None,
+                    "evaluation_id": evaluation_id,
+                    "title": spec.name,
+                    "summary": f"{action.reason} ({spec.id} v{spec.version})",
+                    "required_role": action.approvers.role,
+                    "required_approvals": action.approvers.min,
+                    "require_separate_requester": action.approvers.not_same_as == "requester",
+                    "escalation_role": None,
+                    "assignee_id": None,
+                    "requester_id": str(requester_id) if requester_id is not None else None,
+                    "on_timeout": spec.effective_on_timeout,
+                    "sla_minutes": action.sla_minutes,
+                    "actor": actor,
+                },
+            },
+        )
 
 
 async def evaluate_context(
@@ -250,7 +322,9 @@ async def evaluate_context(
             action=evaluation.action,
             payload_inline=payload_inline,
             actor=_actor(principal),
-            version_ids=list(active.version_ids.values()),
+            version_ids=dict(active.version_ids),
+            specs=active.specs,
+            requester_id=principal_creator_id(principal),
             latency_ms=pre_audit_elapsed_ms,
         )
         audit_recorded = True

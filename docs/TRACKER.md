@@ -119,7 +119,7 @@
   - *Verify:* evaluate p99 < 50 ms microbench; self-activation blocked; ledger event recorded; fail-open/closed tested.
 - [x] **M3.3 Policy simulation + Policy Studio UI** — worker job + API + editor, test panel, dry-run range, action distribution, changed decisions, diff, activate flow
   - *Verify:* simulation matches live on fixtures; dry-run writes no ledger events; author activation blocked; tests + axe.
-- [ ] **M3.4 Approvals backend** — tables, create from policy/API, decide API, separation of duties, SLA/escalation jobs, timeout action, signed attestation, ledger events, notification hook
+- [x] **M3.4 Approvals backend** — tables, create from policy/API, decide API, separation of duties, SLA/escalation jobs, timeout action, signed attestation, ledger events, notification hook
   - *Verify:* e2e policy→approval→decide→status; self-approval 403; double-decide 409; timeout denies with system actor.
 - [ ] **M3.5 Approvals UI** — inbox with SLA countdown, detail with evidence preview, approve/deny with reason, history, decision Human review tab
   - *Verify:* Playwright approval flow + conflict state; axe clean.
