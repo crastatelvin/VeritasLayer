@@ -263,6 +263,19 @@ async def require_approval_request(principal: PrincipalDep) -> Principal:
 ApprovalRequestDep = Annotated[Principal, Depends(require_approval_request)]
 
 
+async def require_incident_write(principal: PrincipalDep) -> Principal:
+    """Manage incidents: Owner/Admin/Compliance Officer sessions or a write key."""
+    if principal.kind == "session":
+        if principal.role not in ("owner", "admin", "compliance_officer"):
+            raise Forbidden("your role cannot manage incidents")
+    elif not has_scope(principal, "write"):
+        raise Forbidden("API key lacks the 'write' scope")
+    return principal
+
+
+IncidentWriteDep = Annotated[Principal, Depends(require_incident_write)]
+
+
 async def require_human(principal: PrincipalDep) -> Principal:
     """Approval decisions are human acts: an API key can never decide."""
     if principal.kind != "session":

@@ -94,6 +94,10 @@ GRANT SELECT, INSERT, UPDATE ON policy_simulations TO veritas_app;
 -- Approvals (0010_approvals.sql): decisions update the row; actions are append-only.
 GRANT SELECT, INSERT, UPDATE ON approvals TO veritas_app;
 GRANT SELECT, INSERT ON approval_actions TO veritas_app;
+-- Incidents (0011_incidents.sql): timeline is append-only; links can be removed.
+GRANT SELECT, INSERT, UPDATE ON incidents TO veritas_app;
+GRANT SELECT, INSERT ON incident_events TO veritas_app;
+GRANT SELECT, INSERT, DELETE ON incident_links TO veritas_app;
 
 -- Narrow cross-tenant lookups used before a tenant context exists (0003_auth.sql).
 GRANT EXECUTE ON FUNCTION vl_auth_memberships(uuid) TO veritas_app;

@@ -123,7 +123,7 @@
   - *Verify:* e2e policy→approval→decide→status; self-approval 403; double-decide 409; timeout denies with system actor.
 - [x] **M3.5 Approvals UI** — inbox with SLA countdown, detail with evidence preview, approve/deny with reason, history, decision Human review tab
   - *Verify:* Playwright approval flow + conflict state; axe clean.
-- [ ] **M3.6 Incidents** — tables, API, timeline, decision links, transitions, Art. 73 clock calculators (15/10/2 days), export hook, list/detail UI with deadlines
+- [x] **M3.6 Incidents** — tables, API, timeline, decision links, transitions, Art. 73 clock calculators (15/10/2 days), export hook, list/detail UI with deadlines
   - *Verify:* clock unit tests incl. timezone boundaries; transitions ledgered; export packet works.
 - [ ] **M3.7 Compliance center** — seed YAML frameworks (EU AI Act, NIST AI RMF, ISO 42001, SOC 2 subset, Colorado AI Act), controls + automation checks, status computation, attestations with expiry, API + UI
   - *Verify:* controls render with status/evidence; period recompute; stale attestation reverts; checks tested with fixtures.

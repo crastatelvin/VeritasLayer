@@ -16,6 +16,8 @@ import { queryClient } from "./lib/query";
 import { sessionQueryOptions } from "./lib/session";
 import { DecisionDetailPage } from "./routes/decision-detail";
 import { DecisionsPage } from "./routes/decisions";
+import { IncidentDetailPage } from "./routes/incident-detail";
+import { IncidentsPage } from "./routes/incidents";
 import { IntegrityPage } from "./routes/integrity";
 import { LoginPage } from "./routes/login";
 import { NotFoundPage } from "./routes/not-found";
@@ -90,6 +92,18 @@ const policiesRoute = createRoute({
   component: PoliciesPage,
 });
 
+const incidentsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/incidents",
+  component: IncidentsPage,
+});
+
+const incidentDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/incidents/$incidentId",
+  component: IncidentDetailPage,
+});
+
 const approvalsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/approvals",
@@ -125,6 +139,8 @@ const routeTree = rootRoute.addChildren([
   policyStudioRoute,
   approvalsRoute,
   approvalDetailRoute,
+  incidentsRoute,
+  incidentDetailRoute,
   loginRoute,
 ]);
 

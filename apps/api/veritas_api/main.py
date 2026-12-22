@@ -19,6 +19,7 @@ from .errors import register_error_handlers
 from .explain.routes import router as explain_router
 from .export.routes import router as exports_router
 from .identity.routes import router as identity_router
+from .incidents.routes import router as incidents_router
 from .ingest.routes import router as ingest_router
 from .ledger.routes import router as ledger_router
 from .log import configure_logging
@@ -89,6 +90,7 @@ def create_app(
     app.include_router(audit_router)
     app.include_router(policies_router)
     app.include_router(approvals_router)
+    app.include_router(incidents_router)
 
     if resolved.cors_origin_list:
         app.add_middleware(
