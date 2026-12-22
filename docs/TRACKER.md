@@ -121,7 +121,7 @@
   - *Verify:* simulation matches live on fixtures; dry-run writes no ledger events; author activation blocked; tests + axe.
 - [x] **M3.4 Approvals backend** — tables, create from policy/API, decide API, separation of duties, SLA/escalation jobs, timeout action, signed attestation, ledger events, notification hook
   - *Verify:* e2e policy→approval→decide→status; self-approval 403; double-decide 409; timeout denies with system actor.
-- [ ] **M3.5 Approvals UI** — inbox with SLA countdown, detail with evidence preview, approve/deny with reason, history, decision Human review tab
+- [x] **M3.5 Approvals UI** — inbox with SLA countdown, detail with evidence preview, approve/deny with reason, history, decision Human review tab
   - *Verify:* Playwright approval flow + conflict state; axe clean.
 - [ ] **M3.6 Incidents** — tables, API, timeline, decision links, transitions, Art. 73 clock calculators (15/10/2 days), export hook, list/detail UI with deadlines
   - *Verify:* clock unit tests incl. timezone boundaries; transitions ledgered; export packet works.

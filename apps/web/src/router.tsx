@@ -9,6 +9,8 @@ import {
 } from "@tanstack/react-router";
 
 import { AppShell } from "./components/AppShell";
+import { ApprovalDetailPage } from "./routes/approval-detail";
+import { ApprovalsPage } from "./routes/approvals";
 import { isUnauthenticated } from "./lib/api";
 import { queryClient } from "./lib/query";
 import { sessionQueryOptions } from "./lib/session";
@@ -88,6 +90,18 @@ const policiesRoute = createRoute({
   component: PoliciesPage,
 });
 
+const approvalsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/approvals",
+  component: ApprovalsPage,
+});
+
+const approvalDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/approvals/$approvalId",
+  component: ApprovalDetailPage,
+});
+
 const policyStudioRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/policies/$policyId",
@@ -109,6 +123,8 @@ const routeTree = rootRoute.addChildren([
   integrityRoute,
   policiesRoute,
   policyStudioRoute,
+  approvalsRoute,
+  approvalDetailRoute,
   loginRoute,
 ]);
 

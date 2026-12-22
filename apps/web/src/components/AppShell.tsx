@@ -30,7 +30,7 @@ import { BrandMark } from "./BrandMark";
 import { ThemeToggle } from "./ThemeToggle";
 import { Kbd } from "./ui/Kbd";
 
-type AppPath = "/" | "/decisions" | "/policies" | "/integrity" | "/design/tokens";
+type AppPath = "/" | "/decisions" | "/policies" | "/approvals" | "/integrity" | "/design/tokens";
 
 interface PrimaryNavItem {
   label: string;
@@ -42,6 +42,7 @@ const PRIMARY_NAV: PrimaryNavItem[] = [
   { label: "Overview", to: "/", icon: LayoutDashboard },
   { label: "Decisions", to: "/decisions", icon: ScrollText },
   { label: "Policies", to: "/policies", icon: ShieldCheck },
+  { label: "Approvals", to: "/approvals", icon: CheckCircle2 },
   { label: "Integrity", to: "/integrity", icon: Fingerprint },
   { label: "Design tokens", to: "/design/tokens", icon: Palette },
 ];
@@ -55,7 +56,6 @@ interface PlannedNavItem {
 const PLANNED_NAV: PlannedNavItem[] = [
   { label: "Traces", icon: GitBranch, milestone: "M2" },
   { label: "Agents", icon: Bot, milestone: "M2" },
-  { label: "Approvals", icon: CheckCircle2, milestone: "M3" },
   { label: "Incidents", icon: AlertTriangle, milestone: "M3" },
   { label: "Compliance", icon: Landmark, milestone: "M3" },
   { label: "Data", icon: Database, milestone: "M3" },
@@ -85,6 +85,12 @@ function routeTitle(pathname: string): string {
   }
   if (pathname.startsWith("/policies/")) {
     return "Policy Studio";
+  }
+  if (pathname === "/approvals") {
+    return "Approvals";
+  }
+  if (pathname.startsWith("/approvals/")) {
+    return "Approval detail";
   }
   return "Console";
 }

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -7,6 +7,7 @@ import {
   FileText,
   Fingerprint,
   GitBranch,
+  ShieldCheck,
 } from "lucide-react";
 import { lazy, Suspense, type ReactNode } from "react";
 
@@ -15,6 +16,7 @@ import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
 import { HashCopy } from "../components/ui/HashCopy";
 import { PageHeader } from "../components/ui/PageHeader";
+import { fetchApprovals } from "../lib/approvals";
 import { ApiError } from "../lib/api";
 import { fetchDecision, fetchDecisionTrace } from "../lib/decisions";
 import { TraceWaterfall } from "../features/explain/TraceWaterfall";
@@ -49,7 +51,7 @@ const STATUS_TONE: Record<string, BadgeTone> = {
   not_executed: "neutral",
 };
 
-type Tab = "overview" | "reasoning" | "integrity" | "raw";
+type Tab = "overview" | "reasoning" | "human-review" | "integrity" | "raw";
 
 function Section({
   title,
@@ -103,6 +105,52 @@ function QueryError({ title, error, onRetry }: { title: string; error: unknown; 
     </div>
   );
 }
+
+function HumanReviewTab({ decisionId }: { decisionId: string }) {
+  const approvals = useQuery({
+    queryKey: ["approvals", "decision", decisionId],
+    queryFn: ({ signal }) => fetchApprovals({ decision_id: decisionId }, null, signal),
+  });
+  const items = approvals.data?.items ?? [];
+  return (
+    <Section title="Human review" icon={<ShieldCheck className="size-4" aria-hidden="true" />}>
+      {approvals.isPending ? (
+        <p role="status" className="text-[13px] text-muted">
+          Loading approvals…
+        </p>
+      ) : approvals.isError ? (
+        <p className="text-[13px] text-muted">Could not load approvals for this decision.</p>
+      ) : items.length === 0 ? (
+        <p className="text-[13px] text-muted">
+          No approval requests are linked to this decision yet.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {items.map((approval) => (
+            <li key={approval.id}>
+              <Link
+                to="/approvals/$approvalId"
+                params={{ approvalId: approval.id }}
+                className="vl-transition flex flex-wrap items-center gap-2 rounded-md border border-hairline bg-surface px-3 py-2 text-[13px] hover:border-hairline-strong hover:bg-raised"
+              >
+                <span className="font-medium text-ink">{approval.title}</span>
+                <Badge tone={STATUS_TONE[approval.status] ?? "neutral"}>{approval.status}</Badge>
+                <span className="text-muted">role {approval.required_role}</span>
+                {approval.required_approvals > 1 ? (
+                  <span className="text-muted">
+                    {approval.approval_count}/{approval.required_approvals}
+                  </span>
+                ) : null}
+                <span className="ml-auto text-xs text-muted">{formatDateTime(approval.due_at)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
 
 export function DecisionDetailPage() {
   const { decisionId } = useParams({ from: "/decisions/$decisionId" });
@@ -202,6 +250,7 @@ export function DecisionDetailPage() {
   const tabs: Array<{ id: Tab; label: string }> = [
     { id: "overview", label: "Overview" },
     { id: "reasoning", label: "Reasoning" },
+    { id: "human-review", label: "Human review" },
     { id: "integrity", label: "Integrity" },
     { id: "raw", label: "Raw" },
   ];
@@ -356,6 +405,10 @@ export function DecisionDetailPage() {
         <Suspense fallback={<p role="status" className="text-sm text-muted">Loading reasoning view…</p>}>
           <ReasoningTab decisionId={decisionId} />
         </Suspense>
+      ) : null}
+
+      {tab === "human-review" ? (
+        <HumanReviewTab decisionId={decisionId} />
       ) : null}
 
       {tab === "integrity" ? (

@@ -75,6 +75,7 @@ async def _create(
     required_role: str = "approver",
     decision_id: str | None = None,
     required_approvals: int = 1,
+    require_separate_requester: bool = True,
     sla_minutes: int = 30,
     escalation_role: str | None = None,
 ) -> dict[str, Any]:
@@ -82,6 +83,7 @@ async def _create(
         "title": title,
         "required_role": required_role,
         "required_approvals": required_approvals,
+        "require_separate_requester": require_separate_requester,
         "sla_minutes": sla_minutes,
     }
     if decision_id is not None:
@@ -170,6 +172,9 @@ async def test_approval_request_decide_attestation_and_decision_status(
         assert cur.fetchone()[0] == "approved"
     db_conn.commit()
 
+    by_decision = await api_client.get("/v1/approvals", params={"decision_id": decision_id})
+    assert [item["id"] for item in by_decision.json()["items"]] == [approval_id]
+
     approved_row = _action_rows(db_conn, approval_id)[1]
     assert approved_row[0] == "approved"
     assert approved_row[1] == "user"
@@ -255,6 +260,16 @@ async def test_approval_separation_of_duties_roles_and_double_decide(
     )
     assert after_final.status_code == 409
     assert "already approved" in after_final.json()["detail"]
+
+    # Separation can be opted out explicitly (mirrors not_same_as: null in a policy).
+    self_review = await _create(api_client, title="Self review", require_separate_requester=False)
+    self_reviewed = await api_client.post(
+        f"/v1/approvals/{self_review['id']}/decide",
+        json={"decision": "approve", "reason": REASON},
+        headers=csrf_headers(api_client),
+    )
+    assert self_reviewed.status_code == 200, self_reviewed.text
+    assert self_reviewed.json()["status"] == "approved"
 
     # Cancelling is limited to the requester (or Owner/Admin) and pending requests.
     pending = await _create(api_client, title="Cancel me")

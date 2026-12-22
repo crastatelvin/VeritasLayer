@@ -563,6 +563,11 @@
             ],
             "title": "Project Id"
           },
+          "require_separate_requester": {
+            "default": true,
+            "title": "Require Separate Requester",
+            "type": "boolean"
+          },
           "required_approvals": {
             "default": 1,
             "maximum": 10.0,
@@ -4098,6 +4103,23 @@
                 }
               ],
               "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "decision_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Decision Id"
             }
           },
           {

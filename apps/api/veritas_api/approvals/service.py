@@ -298,6 +298,7 @@ async def create_approval(
         decision_id=payload.decision_id,
         summary=payload.summary,
         required_approvals=payload.required_approvals,
+        require_separate_requester=payload.require_separate_requester,
         escalation_role=payload.escalation_role,
         assignee_id=payload.assignee_id,
         requester_id=principal_creator_id(principal),
@@ -312,6 +313,7 @@ async def list_approvals(
     org_id: uuid.UUID,
     *,
     status: str | None,
+    decision_id: str | None,
     limit: int,
     after: tuple[datetime, uuid.UUID] | None,
 ) -> list[DbRow]:
@@ -322,11 +324,22 @@ async def list_approvals(
         SELECT * FROM approvals
         WHERE org_id = %s
           AND (%s::text IS NULL OR status = %s)
+          AND (%s::text IS NULL OR decision_id = %s)
           AND (%s::timestamptz IS NULL OR (created_at, id) < (%s, %s))
         ORDER BY created_at DESC, id DESC
         LIMIT %s
         """,
-        (org_id, status, status, cursor_ts, cursor_ts, cursor_id, limit),
+        (
+            org_id,
+            status,
+            status,
+            decision_id,
+            decision_id,
+            cursor_ts,
+            cursor_ts,
+            cursor_id,
+            limit,
+        ),
     )
 
 

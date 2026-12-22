@@ -22,6 +22,8 @@ export const decisionSearchSchema = (search: Record<string, unknown>) =>
 export const detailSearchSchema = (search: Record<string, unknown>) =>
   z
     .object({
-      tab: z.enum(["overview", "reasoning", "integrity", "raw"]).default("overview"),
+      tab: z
+        .enum(["overview", "reasoning", "human-review", "integrity", "raw"])
+        .default("overview"),
     })
     .parse(search);

@@ -14,7 +14,7 @@ function unique(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
 }
 
-const POLICY_ID = "e2e_refund_deny";
+const POLICY_ID = unique("e2e_refund_deny").replaceAll("-", "_");
 const POLICY_YAML = `id: ${POLICY_ID}
 name: E2E refund deny
 when: 'decision.type == "claim_denial"'

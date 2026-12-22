@@ -123,7 +123,15 @@ function Distribution({ label, counts }: { label: string; counts: Record<string,
   );
 }
 
-function SimulationOutput({ view, empty }: { view: SimulationView | undefined; empty: string }) {
+function SimulationOutput({
+  view,
+  empty,
+  label,
+}: {
+  view: SimulationView | undefined;
+  empty: string;
+  label: string;
+}) {
   if (view === undefined) {
     return <p className="text-[13px] text-muted">{empty}</p>;
   }
@@ -161,7 +169,12 @@ function SimulationOutput({ view, empty }: { view: SimulationView | undefined; e
       </div>
 
       {result.decisions === 1 && first !== undefined ? (
-        <div className="overflow-x-auto">
+        <div
+          role="group"
+          aria-label={`${label} policy outcomes`}
+          tabIndex={0}
+          className="overflow-x-auto"
+        >
           <table className="w-full text-left text-[13px]">
             <caption className="sr-only">Policy outcomes for the evaluated context</caption>
             <thead className="text-xs text-muted">
@@ -199,7 +212,12 @@ function SimulationOutput({ view, empty }: { view: SimulationView | undefined; e
           <summary className="cursor-pointer text-[13px] font-medium text-ink">
             Changed decisions ({result.changed})
           </summary>
-          <div className="mt-2 overflow-x-auto">
+          <div
+            role="group"
+            aria-label={`${label} changed decisions`}
+            tabIndex={0}
+            className="mt-2 overflow-x-auto"
+          >
             <table className="w-full text-left text-[13px]">
               <caption className="sr-only">Decisions whose action changed</caption>
               <thead className="text-xs text-muted">
@@ -446,7 +464,7 @@ export function PolicyStudioPage() {
         <h2 id="versions-heading" className="text-sm font-semibold text-ink">
           Versions
         </h2>
-        <div className="mt-2 overflow-x-auto">
+        <div role="region" aria-label="Policy versions" tabIndex={0} className="mt-2 overflow-x-auto">
           <table className="w-full text-left text-[13px]">
             <caption className="sr-only">Policy version history</caption>
             <thead className="text-xs text-muted">
@@ -575,7 +593,11 @@ export function PolicyStudioPage() {
             </Button>
           </div>
           <div className="mt-4 border-t border-hairline pt-3">
-            <SimulationOutput view={tester.view} empty="Run a test to see per-policy outcomes." />
+            <SimulationOutput
+              view={tester.view}
+              empty="Run a test to see per-policy outcomes."
+              label="Test"
+            />
           </div>
         </section>
 
@@ -616,7 +638,11 @@ export function PolicyStudioPage() {
             </Button>
           </div>
           <div className="mt-4 border-t border-hairline pt-3">
-            <SimulationOutput view={ranger.view} empty="Run a dry-run to compare against history." />
+            <SimulationOutput
+              view={ranger.view}
+              empty="Run a dry-run to compare against history."
+              label="Dry-run"
+            />
           </div>
         </section>
       </div>

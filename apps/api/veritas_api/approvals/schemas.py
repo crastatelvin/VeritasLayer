@@ -26,6 +26,7 @@ class ApprovalCreateRequest(_Strict):
     required_approvals: int = Field(default=1, ge=1, le=10)
     escalation_role: str | None = Field(default=None, min_length=2, max_length=64)
     assignee_id: uuid.UUID | None = None
+    require_separate_requester: bool = True
     sla_minutes: int = Field(default=60, ge=1, le=43_200)
     on_timeout: Literal["allow", "deny"] = "deny"
 

@@ -60,6 +60,7 @@ async def list_approvals(
     request: Request,
     principal: ReadDep,
     status: str | None = Query(default=None),
+    decision_id: str | None = Query(default=None, max_length=128),
     limit: int = Query(default=50, ge=1, le=200),
     cursor: str | None = None,
 ) -> ApprovalList:
@@ -68,7 +69,12 @@ async def list_approvals(
     after = _after(cursor)
     async with tenant_connection(_settings(request), org_id=principal.org_id) as conn:
         rows = await service.list_approvals(
-            conn, principal.org_id, status=status, limit=limit + 1, after=after
+            conn,
+            principal.org_id,
+            status=status,
+            decision_id=decision_id,
+            limit=limit + 1,
+            after=after,
         )
     items = rows[:limit]
     next_cursor = (
