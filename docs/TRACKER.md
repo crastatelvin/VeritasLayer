@@ -3,8 +3,8 @@
 **Living checklist and single source of truth for status.** A box is ticked only when its acceptance check passes — not when the code exists. Evidence (test name, command, commit) goes in the commit message; the session state goes in [`HANDOFF.md`](./HANDOFF.md).
 
 **Legend:** `[ ]` not started · `[~]` in progress · `[x]` done & verified
-**Current milestone:** M0 — Foundations
-**Next task:** M1.4
+**Current milestone:** M3 — Governance workflows (M0–M2 complete)
+**Next task:** M3.2
 **Design:** [`DESIGN.md`](./DESIGN.md) · **Plan:** [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) · **Rules:** [`CONVENTIONS.md`](./CONVENTIONS.md) · **Resume here:** [`HANDOFF.md`](./HANDOFF.md)
 
 > **Protocol for any provider/agent:** read `HANDOFF.md` → this file → `CONVENTIONS.md` → task's DESIGN section. Claim the first `[~]`/`[ ]` task in the current milestone by changing it to `[~]`, do the work, run the acceptance command, tick `[x]`, update `HANDOFF.md`, commit (`type(scope): summary`), push. Never tick without evidence. Parallel work uses a branch and one workstream per branch.
@@ -113,7 +113,7 @@
 
 **Exit gate:** policy→approval→decision e2e; dry-run prevents regressions; incident clocks correct; compliance center shows real evidence/gaps; audit packet verifies offline; erasure keeps chain valid; live tail + signed webhooks work.
 
-- [ ] **M3.1 Policy spec + CEL engine** — YAML schema, compile/cache/evaluate, cost limits + timeout, deterministic ordering, actions, validation paths, sandbox tests
+- [x] **M3.1 Policy spec + CEL engine** — YAML schema, compile/cache/evaluate, cost limits + timeout, deterministic ordering, actions, validation paths, sandbox tests
   - *Verify:* validation + truth table + limit/escape tests; no Python `eval`.
 - [ ] **M3.2 Policy API + lifecycle + hot path** — CRUD, versions, activation (two-person for production), retire/rollback, cache invalidation via NOTIFY, ledger events, `POST /v1/policies/evaluate` + latency histogram, audit recording
   - *Verify:* evaluate p99 < 50 ms microbench; self-activation blocked; ledger event recorded; fail-open/closed tested.

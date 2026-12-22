@@ -1,0 +1,23 @@
+id: high_value_refund_requires_approval
+name: High-value refunds require a finance approver
+version: 1
+priority: 100
+stage: pre_execution
+description: Refunds above $500 for high or critical risk agents need human approval.
+when: >-
+  decision.type == "refund" &&
+  decision.amount_usd > 500 &&
+  agent.risk_class in ["high", "critical"]
+then:
+  action: require_approval
+  approvers:
+    role: finance_approver
+    min: 1
+    not_same_as: requester
+  sla_minutes: 60
+  on_timeout: deny
+fail_mode: closed
+control:
+  framework: eu_ai_act
+  ref: Art.14
+tags: [refunds, human-oversight]
