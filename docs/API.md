@@ -107,7 +107,7 @@ List endpoints return `{ "items": [...], "next_cursor": "..." }`. Pass
 ```http
 POST /v1/ingest
 Authorization: Bearer vl_live_...
-Idempotency-Key: 01JFG8Z9K4V7M2Q1T6R3X5B8NC
+Idempotency-Key: <unique-uuid-per-logical-request>
 Content-Type: application/json
 
 {
