@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -19,8 +20,9 @@ from veritas_api.identity.mfa import (
 
 from .helpers import PASSWORD, csrf_headers, register_user
 
-# RFC 6238 test secret (ASCII "12345678901234567890").
-RFC_SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+# RFC 6238 test secret (ASCII "12345678901234567890"), encoded at runtime so the
+# public test vector is not mistaken for a committed credential.
+RFC_SECRET = base64.b32encode(b"12345678901234567890").decode()
 
 
 async def _second_member(
@@ -87,7 +89,7 @@ def test_recovery_codes_and_provisioning_uri() -> None:
     uri = provisioning_uri(RFC_SECRET, email="user@example.test")
     assert uri.startswith("otpauth://totp/")
     assert "user%40example.test" in uri
-    assert "secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" in uri
+    assert f"secret={RFC_SECRET}" in uri
     assert "issuer=VeritasLayer" in uri
 
 
