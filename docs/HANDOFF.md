@@ -14,8 +14,8 @@
 | Last verified commit | see `git log -1` — M3.7 compliance center (`feat(compliance): ...`) |
 | Design status | Approved — [`docs/DESIGN.md`](./DESIGN.md) v2.0 |
 | Plan status | Active — [`docs/IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) v2.0 |
-| Current milestone | **M4 — Enterprise hardening** (in progress: M4.1–M4.9 done; M0–M3 complete) |
-| Next task | **M4.10** (all deliverables done; external pentest booking pending) |
+| Current milestone | **M4 — Enterprise hardening** (in progress: M4.1–M4.9 and M4.11 done, M4.10 pending an external pentest booking; M0–M3 complete) |
+| Next task | **M5.1** (after the pentest booking; see `TRACKER.md`) |
 | In progress | none |
 | Blockers | none |
 | LLM keys | none set; zero-key mode is the default and required for all tests |
@@ -43,6 +43,14 @@
 ---
 
 ## 3. Session log (newest first)
+
+### 2026-12-23 — M4.11 documentation set
+
+- **Done:** M4.11 — `docs/API.md` (auth, scopes, errors, pagination, endpoint groups, ingest/OTLP/SSE examples), `docs/VERIFIER.md` (offline verification, checks, bundle layout, failure table, library use), `docs/SELF_HOST.md` (compose/Helm, configuration table, TLS, roles, upgrades, observability, hardening checklist), `docs/SECURITY_WHITEPAPER.md` (architecture, crypto, isolation, AI controls, supply chain, compliance mapping, limits), `docs/TRUST_CENTER.md` (published artifacts, explicit non-claims, data practices), and counsel-ready drafts `docs/legal/{TERMS_OF_SERVICE,PRIVACY_POLICY,DPA}.md`, alongside the existing quickstart, RUNBOOK and SCALING docs.
+- **Verified:** docs link check green (123 links in 27 files). A clean clone runs `make help` and `scripts/check_docs_links.py`, and every Makefile target referenced by the docs exists; dependency installation needs network so `make bootstrap`/`make check` are not run in the clone.
+- **Next task:** M5.1 once M4.10's external pentest is booked.
+- **Decisions:** the API reference points at the committed OpenAPI snapshot instead of duplicating field-level schemas; legal documents are clearly marked drafts with bracketed items for counsel; the trust center lists explicit non-claims (no certifications, no completed pentest, no final legal documents) to avoid overstating security posture.
+- **Working tree:** clean on `master` after commit.
 
 ### 2026-12-23 — M4.10 security review (deliverables)
 
