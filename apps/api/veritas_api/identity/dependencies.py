@@ -198,6 +198,19 @@ async def require_export(principal: PrincipalDep) -> Principal:
 ExportDep = Annotated[Principal, Depends(require_export)]
 
 
+async def require_webhook_manage(principal: PrincipalDep) -> Principal:
+    """Webhook management: Owner/Admin sessions or an admin-scoped key."""
+    if principal.kind == "session":
+        if principal.role not in ("owner", "admin"):
+            raise Forbidden("your role cannot manage webhooks")
+    elif not has_scope(principal, "admin"):
+        raise Forbidden("API key lacks the 'admin' scope")
+    return principal
+
+
+WebhookManageDep = Annotated[Principal, Depends(require_webhook_manage)]
+
+
 async def require_audit_log(principal: PrincipalDep) -> Principal:
     """Audit log: Owner/Admin/Auditor sessions or an admin-scoped key."""
     if principal.kind == "session":

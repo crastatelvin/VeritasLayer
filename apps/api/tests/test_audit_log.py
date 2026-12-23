@@ -29,6 +29,10 @@ PRIVILEGED_ROUTES = {
     ("GET", "/v1/exports/{export_id}/download"),
     ("GET", "/v1/audit-log"),
     ("GET", "/v1/audit-log/{event_id}"),
+    ("POST", "/v1/webhooks"),
+    ("PATCH", "/v1/webhooks/{webhook_id}"),
+    ("DELETE", "/v1/webhooks/{webhook_id}"),
+    ("POST", "/v1/webhooks/{webhook_id}/test"),
     ("POST", "/v1/policies"),
     ("PATCH", "/v1/policies/{policy_id}"),
     ("POST", "/v1/policies/{policy_id}/versions"),
@@ -151,6 +155,28 @@ async def test_privileged_actions_are_audited(api_client: httpx.AsyncClient, db_
         headers=csrf_headers(api_client),
     )
     assert attest.status_code == 200, attest.text
+    hook = await api_client.post(
+        "/v1/webhooks",
+        json={"url": "http://localhost:9999/hook", "events": ["decision.recorded"]},
+        headers=csrf_headers(api_client),
+    )
+    assert hook.status_code == 201, hook.text
+    hook_id = hook.json()["id"]
+    hook_updated = await api_client.patch(
+        f"/v1/webhooks/{hook_id}",
+        json={"enabled": False},
+        headers=csrf_headers(api_client),
+    )
+    assert hook_updated.status_code == 200, hook_updated.text
+    hook_tested = await api_client.post(
+        f"/v1/webhooks/{hook_id}/test", headers=csrf_headers(api_client)
+    )
+    assert hook_tested.status_code == 202, hook_tested.text
+    hook_deleted = await api_client.delete(
+        f"/v1/webhooks/{hook_id}", headers=csrf_headers(api_client)
+    )
+    assert hook_deleted.status_code == 204
+
     report = await api_client.post(
         "/v1/compliance/reports",
         json={
@@ -179,6 +205,10 @@ async def test_privileged_actions_are_audited(api_client: httpx.AsyncClient, db_
         "policy.version_created",
         "compliance.attested",
         "compliance.report_generated",
+        "webhook.created",
+        "webhook.updated",
+        "webhook.tested",
+        "webhook.deleted",
         "auth.logout",
     ):
         assert expected in actions, f"missing access event: {expected}"

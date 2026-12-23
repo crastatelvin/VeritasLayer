@@ -4,7 +4,7 @@
 
 **Legend:** `[ ]` not started · `[~]` in progress · `[x]` done & verified
 **Current milestone:** M3 — Governance workflows (M0–M2 complete)
-**Next task:** M3.11
+**Next task:** M3.12
 **Design:** [`DESIGN.md`](./DESIGN.md) · **Plan:** [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) · **Rules:** [`CONVENTIONS.md`](./CONVENTIONS.md) · **Resume here:** [`HANDOFF.md`](./HANDOFF.md)
 
 > **Protocol for any provider/agent:** read `HANDOFF.md` → this file → `CONVENTIONS.md` → task's DESIGN section. Claim the first `[~]`/`[ ]` task in the current milestone by changing it to `[~]`, do the work, run the acceptance command, tick `[x]`, update `HANDOFF.md`, commit (`type(scope): summary`), push. Never tick without evidence. Parallel work uses a branch and one workstream per branch.
@@ -133,8 +133,8 @@
   - *Verify:* audit packet ZIP verifies offline; expired export 410; manifest hash recorded; Playwright flow. — Verified 2026-12-23: `test_export_api.py` (audit packet contains report.html/summary.json/manifest and verifies with the `veritas-verify` CLI; manifest hash matches; `export.completed` governance event; expired download 410; download access event); `make check` green (654 passed, 1 live skip, 92.51% coverage); Playwright `exports.spec.ts` with axe plus all seven specs.
 - [x] **M3.10 Search + audit log** — FTS over redacted projections + filters; `GET /v1/search`; audit log UI with filters + event detail
   - *Verify:* RLS respected; redacted summary searchable, raw PII not; audit log shows privileged actions. — Verified 2026-12-23: `test_search_api.py` (redacted summary/agent searchable, raw email not, kind/project filters, tenant isolation, keyset pagination and validation) and `test_audit_log.py` (detail endpoint with envelope, access event, 404); `make check` green (657 passed, 1 live skip, 92.57% coverage); Playwright `search.spec.ts` with axe plus all eight specs.
-- [ ] **M3.11 Real-time + webhooks** — SSE cursor replay + LISTEN/NOTIFY wake-up + heartbeat; live tail UI pause/resume/"N new"; signed webhooks CRUD + delivery jobs + retries + SSRF-safe validation + test endpoint
-  - *Verify:* SSE reconnect no loss/dupes; webhook signature/retry/private-IP block tests; live tail Playwright.
+- [x] **M3.11 Real-time + webhooks** — SSE cursor replay + LISTEN/NOTIFY wake-up + heartbeat; live tail UI pause/resume/"N new"; signed webhooks CRUD + delivery jobs + retries + SSRF-safe validation + test endpoint
+  - *Verify:* SSE reconnect no loss/dupes; webhook signature/retry/private-IP block tests; live tail Playwright. — Verified 2026-12-23: `test_stream_api.py` (cursor replay has no gaps/dupes, frame redaction, tenant/project isolation, category mapping) and `test_webhooks_api.py` (CRUD, SSRF at creation and DNS rebinding at delivery, HMAC signature + replay window, retry then success, RBAC/tenant isolation, ingest delivery enqueue); `test_audit_log.py` webhook access events; `make check` green (668 passed, 1 live skip, 92.21% coverage); Playwright `live.spec.ts` with axe plus all nine specs.
 - [ ] **M3.12 Usage metering + plan limits** — `usage_meters` updates, `/v1/usage`, internal plans, soft/hard caps (`402`), usage UI
   - *Verify:* usage equals receipts; cap enforcement 402 without dropping acknowledged data; idempotent metering.
 

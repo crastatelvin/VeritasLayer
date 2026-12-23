@@ -23,6 +23,7 @@ from ..services import build_key_provider, build_object_store
 from ..settings import Settings
 from ..storage import ObjectStore
 from ..timeutil import utcnow
+from ..webhooks.service import WEBHOOK_DELIVER, webhook_deliver_handler
 
 CHECKPOINT_SCAN = "checkpoint.scan"
 RETENTION_EXPIRE = "retention.expire"
@@ -103,4 +104,7 @@ def default_handlers(settings: Settings) -> dict[str, Any]:
         POLICY_SIMULATE: partial(policy_simulation_handler, settings=settings),
         APPROVAL_REQUEST: partial(approval_request_handler, settings=settings),
         APPROVAL_SLA: partial(approval_sla_handler, settings=settings),
+        WEBHOOK_DELIVER: partial(
+            webhook_deliver_handler, settings=settings, key_provider=build_key_provider(settings)
+        ),
     }

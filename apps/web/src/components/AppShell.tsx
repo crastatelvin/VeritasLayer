@@ -1,4 +1,5 @@
 import {
+  Activity,
   AlertTriangle,
   Bot,
   CheckCircle2,
@@ -41,6 +42,7 @@ type AppPath =
   | "/exports"
   | "/search"
   | "/audit"
+  | "/live"
   | "/integrity"
   | "/design/tokens";
 
@@ -61,6 +63,7 @@ const PRIMARY_NAV: PrimaryNavItem[] = [
   { label: "Exports", to: "/exports", icon: Download },
   { label: "Search", to: "/search", icon: Search },
   { label: "Audit log", to: "/audit", icon: History },
+  { label: "Live tail", to: "/live", icon: Activity },
   { label: "Integrity", to: "/integrity", icon: Fingerprint },
   { label: "Design tokens", to: "/design/tokens", icon: Palette },
 ];
@@ -105,6 +108,9 @@ function routeTitle(pathname: string): string {
   }
   if (pathname === "/audit") {
     return "Audit log";
+  }
+  if (pathname === "/live") {
+    return "Live tail";
   }
   if (pathname === "/integrity") {
     return "Integrity";

@@ -38,6 +38,8 @@ from .routes.health import ReadinessCheck, default_readiness_check
 from .routes.health import router as health_router
 from .search.routes import router as search_router
 from .settings import Settings, get_settings
+from .stream.routes import router as stream_router
+from .webhooks.routes import router as webhooks_router
 
 _log = get_logger("main")
 
@@ -105,6 +107,8 @@ def create_app(
     app.include_router(compliance_router)
     app.include_router(data_lifecycle_router)
     app.include_router(search_router)
+    app.include_router(stream_router)
+    app.include_router(webhooks_router)
 
     if resolved.cors_origin_list:
         app.add_middleware(

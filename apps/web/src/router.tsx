@@ -15,6 +15,7 @@ import { CompliancePage } from "./routes/compliance";
 import { DataPage } from "./routes/data";
 import { ExportsPage } from "./routes/exports";
 import { AuditLogPage } from "./routes/audit-log";
+import { LiveTailPage } from "./routes/live";
 import { SearchPage } from "./routes/search-results";
 import { isUnauthenticated } from "./lib/api";
 import { queryClient } from "./lib/query";
@@ -115,6 +116,12 @@ const auditRoute = createRoute({
   component: AuditLogPage,
 });
 
+const liveRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/live",
+  component: LiveTailPage,
+});
+
 const integrityRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/integrity",
@@ -174,6 +181,7 @@ const routeTree = rootRoute.addChildren([
   exportsRoute,
   searchRoute,
   auditRoute,
+  liveRoute,
   integrityRoute,
   policiesRoute,
   policyStudioRoute,

@@ -108,6 +108,10 @@ GRANT SELECT, INSERT, UPDATE ON retention_policies, legal_holds, dsar_requests T
 GRANT SELECT, INSERT, UPDATE ON data_subjects TO veritas_app;
 GRANT SELECT, INSERT ON key_destroyed_audit TO veritas_app;
 GRANT EXECUTE ON FUNCTION vl_retention_orgs(integer) TO veritas_app;
+-- Webhooks (0015_webhooks.sql): subscriptions are mutable tenant records;
+-- deliveries are an attempt log written by the API and the delivery worker.
+GRANT SELECT, INSERT, UPDATE, DELETE ON webhooks TO veritas_app;
+GRANT SELECT, INSERT, UPDATE ON webhook_deliveries TO veritas_app;
 
 -- Narrow cross-tenant lookups used before a tenant context exists (0003_auth.sql).
 GRANT EXECUTE ON FUNCTION vl_auth_memberships(uuid) TO veritas_app;

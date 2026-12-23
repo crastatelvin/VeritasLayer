@@ -49,6 +49,7 @@ from ..log import get_logger
 from ..settings import Settings
 from ..storage import ObjectHashMismatch, ObjectStore, ObjectStoreError
 from ..subjects import subject_ref_hash
+from ..webhooks.service import enqueue_event_deliveries
 from .schemas import (
     AgentIn,
     DecisionIn,
@@ -469,6 +470,29 @@ async def ingest_batch(
         specs,
         receipts,
         redaction,
+    )
+    await enqueue_event_deliveries(
+        conn,
+        org_id,
+        project_id,
+        [
+            {
+                "event_id": receipt.event_id,
+                "event_type": receipt.event_type,
+                "stream_id": receipt.stream_id,
+                "seq": receipt.seq,
+                "occurred_at": receipt.occurred_at,
+                "payload": {
+                    "event_id": receipt.event_id,
+                    "event_type": receipt.event_type,
+                    "stream_id": receipt.stream_id,
+                    "seq": receipt.seq,
+                    "occurred_at": receipt.occurred_at,
+                    "decision": spec.decision_meta,
+                },
+            }
+            for spec, receipt in zip(specs, receipts, strict=True)
+        ],
     )
     response = IngestResponse(receipts=receipts)
     await execute(
