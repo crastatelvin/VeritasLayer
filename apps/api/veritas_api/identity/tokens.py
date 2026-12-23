@@ -12,7 +12,15 @@ import secrets
 SESSION_COOKIE = "vl_session"
 CSRF_COOKIE = "vl_csrf"
 API_KEY_SCOPES = frozenset(
-    {"ingest", "read", "write", "policy:evaluate", "policy:activate", "admin"}
+    {
+        "ingest",
+        "read",
+        "write",
+        "policy:evaluate",
+        "policy:activate",
+        "payload:reveal",
+        "admin",
+    }
 )
 API_KEY_PREFIX = "vl_live"
 

@@ -60,6 +60,37 @@ async def enqueue_if_absent(
     return await enqueue(conn, kind, payload, max_attempts=max_attempts)
 
 
+async def enqueue_if_due(
+    conn: DbConnection,
+    kind: str,
+    interval_seconds: float,
+    payload: dict[str, Any] | None = None,
+    *,
+    max_attempts: int = 5,
+) -> uuid.UUID | None:
+    """Enqueue when no queued/running job exists and the latest finished run is old.
+
+    Used by the scheduler for periodic jobs whose configured interval is longer
+    than the scheduler tick (for example hourly retention expiry).
+    """
+    existing = await fetchone(
+        conn,
+        """
+        SELECT id FROM jobs
+        WHERE kind = %s
+          AND (
+              status IN ('queued', 'running')
+              OR (status IN ('done', 'dead') AND updated_at > now() - make_interval(secs => %s))
+          )
+        LIMIT 1
+        """,
+        (kind, float(interval_seconds)),
+    )
+    if existing is not None:
+        return None
+    return await enqueue(conn, kind, payload, max_attempts=max_attempts)
+
+
 async def claim(
     conn: DbConnection,
     worker_id: str,

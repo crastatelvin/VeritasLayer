@@ -102,6 +102,12 @@ GRANT SELECT, INSERT, DELETE ON incident_links TO veritas_app;
 -- versioned YAML; evidence is tenant-scoped and recomputed/attested by the API.
 GRANT SELECT, INSERT, UPDATE ON compliance_frameworks, compliance_controls TO veritas_app;
 GRANT SELECT, INSERT, UPDATE ON control_evidence TO veritas_app;
+-- Data lifecycle (0013_data_lifecycle.sql): policies/holds/DSAR are mutable tenant
+-- records; key_destroyed_audit is append-only (triggers reject changes).
+GRANT SELECT, INSERT, UPDATE ON retention_policies, legal_holds, dsar_requests TO veritas_app;
+GRANT SELECT, INSERT, UPDATE ON data_subjects TO veritas_app;
+GRANT SELECT, INSERT ON key_destroyed_audit TO veritas_app;
+GRANT EXECUTE ON FUNCTION vl_retention_orgs(integer) TO veritas_app;
 
 -- Narrow cross-tenant lookups used before a tenant context exists (0003_auth.sql).
 GRANT EXECUTE ON FUNCTION vl_auth_memberships(uuid) TO veritas_app;

@@ -37,6 +37,7 @@ type AppPath =
   | "/approvals"
   | "/incidents"
   | "/compliance"
+  | "/data"
   | "/integrity"
   | "/design/tokens";
 
@@ -53,6 +54,7 @@ const PRIMARY_NAV: PrimaryNavItem[] = [
   { label: "Approvals", to: "/approvals", icon: CheckCircle2 },
   { label: "Incidents", to: "/incidents", icon: AlertTriangle },
   { label: "Compliance", to: "/compliance", icon: Landmark },
+  { label: "Data", to: "/data", icon: Database },
   { label: "Integrity", to: "/integrity", icon: Fingerprint },
   { label: "Design tokens", to: "/design/tokens", icon: Palette },
 ];
@@ -66,7 +68,6 @@ interface PlannedNavItem {
 const PLANNED_NAV: PlannedNavItem[] = [
   { label: "Traces", icon: GitBranch, milestone: "M2" },
   { label: "Agents", icon: Bot, milestone: "M2" },
-  { label: "Data", icon: Database, milestone: "M3" },
   { label: "Exports", icon: Download, milestone: "M3" },
   { label: "Integrations", icon: Plug, milestone: "M3" },
   { label: "Settings", icon: Settings, milestone: "M4" },
@@ -87,6 +88,9 @@ function routeTitle(pathname: string): string {
   }
   if (pathname === "/compliance") {
     return "Compliance";
+  }
+  if (pathname === "/data") {
+    return "Data lifecycle";
   }
   if (pathname === "/integrity") {
     return "Integrity";

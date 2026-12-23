@@ -12,6 +12,7 @@ import { AppShell } from "./components/AppShell";
 import { ApprovalDetailPage } from "./routes/approval-detail";
 import { ApprovalsPage } from "./routes/approvals";
 import { CompliancePage } from "./routes/compliance";
+import { DataPage } from "./routes/data";
 import { isUnauthenticated } from "./lib/api";
 import { queryClient } from "./lib/query";
 import { sessionQueryOptions } from "./lib/session";
@@ -87,6 +88,12 @@ const complianceRoute = createRoute({
   component: CompliancePage,
 });
 
+const dataRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/data",
+  component: DataPage,
+});
+
 const integrityRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/integrity",
@@ -142,6 +149,7 @@ const routeTree = rootRoute.addChildren([
   decisionsRoute,
   decisionDetailRoute,
   complianceRoute,
+  dataRoute,
   integrityRoute,
   policiesRoute,
   policyStudioRoute,

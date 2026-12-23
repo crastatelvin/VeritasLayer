@@ -15,6 +15,7 @@ from .approvals.routes import router as approvals_router
 from .audit.routes import router as audit_router
 from .compliance.catalog import sync_catalog
 from .compliance.routes import router as compliance_router
+from .data_lifecycle.routes import router as data_lifecycle_router
 from .db import create_pool, tenant_connection
 from .decisions.routes import router as decisions_router
 from .errors import register_error_handlers
@@ -101,6 +102,7 @@ def create_app(
     app.include_router(approvals_router)
     app.include_router(incidents_router)
     app.include_router(compliance_router)
+    app.include_router(data_lifecycle_router)
 
     if resolved.cors_origin_list:
         app.add_middleware(

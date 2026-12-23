@@ -14,13 +14,13 @@ from typing import Any
 from ..db import connect, fetchone
 from ..log import get_logger
 from ..settings import Settings
-from .handlers import CHECKPOINT_SCAN
-from .queue import enqueue_if_absent
+from .handlers import CHECKPOINT_SCAN, RETENTION_EXPIRE
+from .queue import enqueue_if_absent, enqueue_if_due
 
 log = get_logger("scheduler")
 
 SCHEDULER_LOCK_KEY = "vl:scheduler"
-SCHEDULED_KINDS = (CHECKPOINT_SCAN,)
+SCHEDULED_KINDS = (CHECKPOINT_SCAN, RETENTION_EXPIRE)
 
 
 async def try_acquire(conn: Any) -> bool:
@@ -40,8 +40,13 @@ class Scheduler:
         self.interval_seconds = interval_seconds
 
     async def enqueue_periodic(self, conn: Any) -> None:
+        intervals = {RETENTION_EXPIRE: self.settings.retention_job_interval_seconds}
         for kind in SCHEDULED_KINDS:
-            await enqueue_if_absent(conn, kind)
+            interval = intervals.get(kind)
+            if interval is None:
+                await enqueue_if_absent(conn, kind)
+            else:
+                await enqueue_if_due(conn, kind, interval)
 
     async def run_forever(self, stop: asyncio.Event) -> None:
         conn = await connect(self.settings)

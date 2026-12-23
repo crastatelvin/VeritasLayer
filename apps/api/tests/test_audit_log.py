@@ -37,6 +37,19 @@ PRIVILEGED_ROUTES = {
     ("POST", "/v1/policies/evaluate"),
     ("POST", "/v1/compliance/controls/{control_id}/attest"),
     ("POST", "/v1/compliance/reports"),
+    ("GET", "/v1/retention-policies"),
+    ("POST", "/v1/retention-policies"),
+    ("POST", "/v1/retention-policies/preview"),
+    ("GET", "/v1/legal-holds"),
+    ("POST", "/v1/legal-holds"),
+    ("POST", "/v1/legal-holds/{hold_id}/release"),
+    ("GET", "/v1/dsar"),
+    ("POST", "/v1/dsar"),
+    ("GET", "/v1/dsar/{dsar_id}"),
+    ("POST", "/v1/dsar/{dsar_id}/approve"),
+    ("POST", "/v1/dsar/{dsar_id}/reject"),
+    ("POST", "/v1/dsar/{dsar_id}/execute"),
+    ("GET", "/v1/dsar/{dsar_id}/bundle"),
 }
 
 

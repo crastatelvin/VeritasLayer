@@ -4,7 +4,7 @@
 
 **Legend:** `[ ]` not started · `[~]` in progress · `[x]` done & verified
 **Current milestone:** M3 — Governance workflows (M0–M2 complete)
-**Next task:** M3.8
+**Next task:** M3.9
 **Design:** [`DESIGN.md`](./DESIGN.md) · **Plan:** [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) · **Rules:** [`CONVENTIONS.md`](./CONVENTIONS.md) · **Resume here:** [`HANDOFF.md`](./HANDOFF.md)
 
 > **Protocol for any provider/agent:** read `HANDOFF.md` → this file → `CONVENTIONS.md` → task's DESIGN section. Claim the first `[~]`/`[ ]` task in the current milestone by changing it to `[~]`, do the work, run the acceptance command, tick `[x]`, update `HANDOFF.md`, commit (`type(scope): summary`), push. Never tick without evidence. Parallel work uses a branch and one workstream per branch.
@@ -127,8 +127,8 @@
   - *Verify:* clock unit tests incl. timezone boundaries; transitions ledgered; export packet works.
 - [x] **M3.7 Compliance center** — seed YAML frameworks (EU AI Act, NIST AI RMF, ISO 42001, SOC 2 subset, Colorado AI Act), controls + automation checks, status computation, attestations with expiry, API + UI
   - *Verify:* controls render with status/evidence; period recompute; stale attestation reverts; checks tested with fixtures. — Verified 2026-12-23: `test_compliance.py`, `test_compliance_checks.py`, Playwright `compliance.spec.ts` with axe; `make check` green (646 passed, 1 live skip, 93.05% coverage).
-- [ ] **M3.8 Data lifecycle** — retention policies + resolver, legal holds, DSAR intake/approval/execution, crypto-shredding job, tombstones, S3 lifecycle hook stub, restore-drill key replay, Data UI
-  - *Verify:* expiry destroys keys + tombstone + verifier passes; hold blocks; erasure unreadable + chain valid; DSAR export complete; replay test.
+- [x] **M3.8 Data lifecycle** — retention policies + resolver, legal holds, DSAR intake/approval/execution, crypto-shredding job, tombstones, S3 lifecycle hook stub, restore-drill key replay, Data UI
+  - *Verify:* expiry destroys keys + tombstone + verifier passes; hold blocks; erasure unreadable + chain valid; DSAR export complete; replay test. — Verified 2026-12-23: `test_data_lifecycle.py` (retention specificity + EU floor, preview, expiry shredding/tombstone/verifier, hold blocking + release, DSAR access bundle, erasure two-person + holds + verify-after-erasure + restore replay, RBAC/tenant isolation); `make check` green (652 passed, 1 live skip, 92.49% coverage); Playwright `data.spec.ts` with axe plus the five existing specs.
 - [ ] **M3.9 Exports + audit packets** — generalized export job (evidence/proof/audit packet: report.html + summary.json + bundle), expiry, list/download UI, offline verify integration, download ledgered
   - *Verify:* audit packet ZIP verifies offline; expired export 410; manifest hash recorded; Playwright flow.
 - [ ] **M3.10 Search + audit log** — FTS over redacted projections + filters; `GET /v1/search`; audit log UI with filters + event detail

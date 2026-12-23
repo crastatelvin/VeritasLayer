@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from functools import partial
 from typing import Any
 
@@ -11,6 +12,7 @@ from ..approvals.service import (
     approval_request_handler,
     approval_sla_handler,
 )
+from ..data_lifecycle.retention import run_retention_expiry
 from ..db import fetchall, tenant_connection
 from ..explain.service import EXPLAIN_BUILD, explain_build
 from ..export.service import EXPORT_BUILD, export_handler
@@ -23,6 +25,7 @@ from ..storage import ObjectStore
 from ..timeutil import utcnow
 
 CHECKPOINT_SCAN = "checkpoint.scan"
+RETENTION_EXPIRE = "retention.expire"
 _CANDIDATE_LIMIT = 100
 _LAG_SAMPLE_LIMIT = 1000
 
@@ -70,10 +73,26 @@ async def checkpoint_scan(
     CHECKPOINT_AGE_SECONDS.set(max(ages) if ages else 0.0)
 
 
+async def retention_expire(
+    payload: dict[str, Any],
+    *,
+    settings: Settings,
+    object_store: ObjectStore,
+) -> None:
+    """Expire due events and crypto-shred their per-event keys."""
+    org_id = payload.get("org_id")
+    await run_retention_expiry(
+        settings,
+        object_store,
+        org_id=uuid.UUID(str(org_id)) if org_id else None,
+    )
+
+
 def default_handlers(settings: Settings) -> dict[str, Any]:
     object_store = build_object_store(settings)
     return {
         CHECKPOINT_SCAN: partial(checkpoint_scan, settings=settings, object_store=object_store),
+        RETENTION_EXPIRE: partial(retention_expire, settings=settings, object_store=object_store),
         EXPORT_BUILD: partial(
             export_handler,
             settings=settings,

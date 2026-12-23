@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+from datetime import datetime
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
@@ -57,6 +58,16 @@ class ObjectStore(Protocol):
     def read_verified(self, key: str, expected_sha256: bytes) -> bytes: ...
 
     def exists(self, key: str) -> bool: ...
+
+    def schedule_lifecycle_delete(
+        self, keys: list[str], *, not_before: datetime, reason: str
+    ) -> None:
+        """Hook for deleting ciphertext after WORM retention (S3 lifecycle/legal hold).
+
+        Local WORM storage keeps ciphertext forever; crypto-shredding already makes
+        it unreadable, so the local implementation is a no-op.
+        """
+        ...
 
 
 class LocalFSStore:
@@ -133,6 +144,12 @@ class LocalFSStore:
     def exists(self, key: str) -> bool:
         return self._path(key).is_file()
 
+    def schedule_lifecycle_delete(
+        self, keys: list[str], *, not_before: datetime, reason: str
+    ) -> None:
+        """Local WORM store never deletes ciphertext; crypto-shredding is authoritative."""
+        del keys, not_before, reason
+
     @staticmethod
     def _fsync_dir(path: Path) -> None:
         fd = os.open(path, os.O_RDONLY)
@@ -153,4 +170,13 @@ class S3ObjectStore:
     def __init__(self, *args: object, **kwargs: object) -> None:
         raise NotImplementedError(
             "S3 object storage is not implemented yet (M4.9); use VERITAS_OBJECT_STORE=local"
+        )
+
+    def schedule_lifecycle_delete(
+        self, keys: list[str], *, not_before: datetime, reason: str
+    ) -> None:
+        """S3 Object Lock lifecycle/legal-hold hook placeholder (M4.9)."""
+        del keys, not_before, reason
+        raise NotImplementedError(
+            "S3 lifecycle deletion is not implemented yet (M4.9); use VERITAS_OBJECT_STORE=local"
         )

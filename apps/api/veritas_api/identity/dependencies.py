@@ -298,6 +298,44 @@ async def require_human(principal: PrincipalDep) -> Principal:
 HumanDep = Annotated[Principal, Depends(require_human)]
 
 
+async def require_lifecycle_write(principal: PrincipalDep) -> Principal:
+    """Manage retention, legal holds and DSAR intake: governance roles or a write key."""
+    if principal.kind == "session":
+        if principal.role not in ("owner", "admin", "compliance_officer"):
+            raise Forbidden("your role cannot manage data lifecycle records")
+    elif not has_scope(principal, "write"):
+        raise Forbidden("API key lacks the 'write' scope")
+    return principal
+
+
+LifecycleWriteDep = Annotated[Principal, Depends(require_lifecycle_write)]
+
+
+async def require_lifecycle_admin(principal: PrincipalDep) -> Principal:
+    """Release legal holds and approve/reject DSARs: Owner/Admin signed-in users only."""
+    if principal.kind != "session":
+        raise Forbidden("this data lifecycle action requires a signed-in user")
+    if principal.role not in ("owner", "admin"):
+        raise Forbidden("your role cannot perform this data lifecycle action")
+    return principal
+
+
+LifecycleAdminDep = Annotated[Principal, Depends(require_lifecycle_admin)]
+
+
+async def require_dsar_execute(principal: PrincipalDep) -> Principal:
+    """Execute a DSAR (including payload reveal): DPO/Admin/Owner or a payload:reveal key."""
+    if principal.kind == "session":
+        if principal.role not in ("owner", "admin", "compliance_officer"):
+            raise Forbidden("your role cannot execute DSAR requests")
+    elif not (has_scope(principal, "payload:reveal") and has_scope(principal, "write")):
+        raise Forbidden("API key lacks the 'payload:reveal' and 'write' scopes")
+    return principal
+
+
+DsarExecuteDep = Annotated[Principal, Depends(require_dsar_execute)]
+
+
 @dataclass(frozen=True)
 class PolicyEvaluateAuth:
     """Authenticated API key plus the request-scoped tenant connection.

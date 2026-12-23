@@ -10,11 +10,9 @@ its bytes are verified.
 from __future__ import annotations
 
 import asyncio
-import hmac
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from hashlib import sha256
 from typing import Any, Literal, cast
 
 from psycopg.types.json import Jsonb
@@ -31,6 +29,11 @@ from ..crypto import (
     payload_aad,
     wrap_event_key,
 )
+from ..data_lifecycle.retention import (
+    load_retention_context,
+    resolve_retention_days,
+    retention_until_for,
+)
 from ..db import DbConnection, advisory_lock, execute, fetchone
 from ..errors import (
     IdempotencyKeyReused,
@@ -45,6 +48,7 @@ from ..ledger.keys import get_or_create_tenant_dek
 from ..log import get_logger
 from ..settings import Settings
 from ..storage import ObjectHashMismatch, ObjectStore, ObjectStoreError
+from ..subjects import subject_ref_hash
 from .schemas import (
     AgentIn,
     DecisionIn,
@@ -175,13 +179,14 @@ async def _resolve_project(
     if project_id is not None:
         row = await fetchone(
             conn,
-            "SELECT id, settings FROM projects WHERE id = %s AND org_id = %s",
+            "SELECT id, settings, retention_days FROM projects WHERE id = %s AND org_id = %s",
             (project_id, org_id),
         )
     else:
         row = await fetchone(
             conn,
-            "SELECT id, settings FROM projects WHERE org_id = %s ORDER BY created_at, id LIMIT 1",
+            "SELECT id, settings, retention_days FROM projects "
+            "WHERE org_id = %s ORDER BY created_at, id LIMIT 1",
             (org_id,),
         )
     if row is None:
@@ -241,10 +246,6 @@ def _actor(principal: Any) -> dict[str, str]:
     return {"type": "user", "id": str(principal.user_id)}
 
 
-def _subject_hash(settings: Settings, subject_ref: str) -> bytes:
-    return hmac.new(settings.api_key_pepper.encode(), subject_ref.encode(), sha256).digest()
-
-
 async def ingest_batch(
     conn: DbConnection,
     settings: Settings,
@@ -287,6 +288,19 @@ async def ingest_batch(
     agent_id = await _upsert_agent(conn, org_id, project_id, request.agent)
     tenant_dek = await get_or_create_tenant_dek(conn, org_id, key_provider)
     redaction = _redaction_config(project["settings"] or {})
+    retention_context = await load_retention_context(
+        conn,
+        org_id,
+        project_id,
+        int(project["retention_days"]),
+        settings.default_retention_days,
+    )
+    retention_days, _floor_applies = resolve_retention_days(
+        retention_context,
+        agent_id=agent_id,
+        agent_risk_class=request.agent.risk_class or "standard",
+        data_class="default",
+    )
 
     stream_id = f"agent:{request.agent.name}:{request.environment}"
     await advisory_lock(conn, f"{org_id}:{stream_id}")
@@ -304,6 +318,7 @@ async def ingest_batch(
 
     received_at = datetime.now(UTC)
     received_iso = _iso(received_at)
+    retention_until = retention_until_for(received_at, retention_days)
     specs = _event_specs(request, received_at)
     receipts: list[Receipt] = []
     max_global_seq = 0
@@ -396,11 +411,13 @@ async def ingest_batch(
             INSERT INTO ledger_events (
                 org_id, project_id, stream_id, seq, event_id, event_type, occurred_at,
                 received_at, trace_id, span_id, idempotency_key, prev_hash, event_hash,
-                payload_ref, plaintext_hash, ciphertext_hash, key_id, envelope, actor
+                payload_ref, plaintext_hash, ciphertext_hash, key_id, envelope, actor,
+                retention_until
             ) VALUES (
                 %s, %s, %s, %s, %s, %s, %s,
                 %s, %s, %s, %s, %s, %s,
-                %s, %s, %s, %s, %s, %s
+                %s, %s, %s, %s, %s, %s,
+                %s
             )
             RETURNING global_seq
             """,
@@ -424,6 +441,7 @@ async def ingest_batch(
                 key_id,
                 Jsonb(envelope),
                 Jsonb(_actor(principal)),
+                retention_until,
             ),
         )
         assert inserted is not None
@@ -543,7 +561,7 @@ async def _project(
         decision = spec.source
         decision_id = spec.decision_id or receipt.event_id
         subject_hash = (
-            _subject_hash(settings, decision.subject_ref) if decision.subject_ref else None
+            subject_ref_hash(settings, decision.subject_ref) if decision.subject_ref else None
         )
         await execute(
             conn,
