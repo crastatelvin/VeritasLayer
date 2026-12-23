@@ -26,7 +26,8 @@ describe("redactValue", () => {
   });
 
   test("redacts email, JWT and API-key patterns inside strings", () => {
-    const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
+    // Assembled at runtime so the fixture is not mistaken for a leaked credential.
+    const jwt = ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiIxMjM0NTY3ODkwIn0", "dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"].join(".");
     const text = redactString(
       `mail alice@example.com jwt ${jwt} key sk-abcdefghijklmnop1234`,
       options,
