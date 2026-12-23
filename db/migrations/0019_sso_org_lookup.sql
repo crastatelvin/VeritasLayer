@@ -15,4 +15,5 @@ AS $$
 $$;
 
 REVOKE ALL ON FUNCTION vl_org_by_slug(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION vl_org_by_slug(text) TO veritas_app;
+-- EXECUTE for veritas_app is granted by scripts/db_roles.sql, which runs after
+-- migrations (the runtime role may not exist yet on a fresh database).
