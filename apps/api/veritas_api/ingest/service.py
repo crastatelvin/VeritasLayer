@@ -551,11 +551,11 @@ async def _project(
                 project_id,
                 agent_id,
                 trace.trace_id,
-                trace.name,
+                redacted(trace.name) if trace.name is not None else None,
                 trace.status,
                 trace.started_at,
                 trace.ended_at,
-                Jsonb(trace.attributes),
+                Jsonb(redacted(trace.attributes)),
             ),
         )
     for span in request.spans:
@@ -579,11 +579,11 @@ async def _project(
                 span.span_id,
                 span.parent_span_id,
                 span.kind,
-                span.name,
+                redacted(span.name) if span.name is not None else None,
                 span.started_at,
                 span.ended_at,
                 span.status,
-                Jsonb(span.attributes),
+                Jsonb(redacted(span.attributes)),
             ),
         )
 

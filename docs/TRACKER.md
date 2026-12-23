@@ -4,7 +4,7 @@
 
 **Legend:** `[ ]` not started · `[~]` in progress · `[x]` done & verified
 **Current milestone:** M3 — Governance workflows (M0–M2 complete)
-**Next task:** M4.4
+**Next task:** M4.5
 **Design:** [`DESIGN.md`](./DESIGN.md) · **Plan:** [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) · **Rules:** [`CONVENTIONS.md`](./CONVENTIONS.md) · **Resume here:** [`HANDOFF.md`](./HANDOFF.md)
 
 > **Protocol for any provider/agent:** read `HANDOFF.md` → this file → `CONVENTIONS.md` → task's DESIGN section. Claim the first `[~]`/`[ ]` task in the current milestone by changing it to `[~]`, do the work, run the acceptance command, tick `[x]`, update `HANDOFF.md`, commit (`type(scope): summary`), push. Never tick without evidence. Parallel work uses a branch and one workstream per branch.
@@ -150,8 +150,8 @@
   - *Verify:* TOTP flow tests; policy blocks un-MFA'd admin; revocation immediate. — Verified 2026-12-23: `test_mfa_sessions.py` (RFC 6238 vectors, enrollment, TOTP replay rejection, one-time recovery codes, admin MFA policy blocks then unblocks after enrollment, session list/rotate/revoke-all plus idle and absolute expiry, policy RBAC, ledger events); existing login rate-limit test (429 + Retry-After); `make check` green (693 passed, 1 live skip, 91.95% coverage); all ten Playwright specs pass with axe.
 - [x] **M4.3 OIDC SSO** — discovery, auth code + PKCE, state/nonce, domain verification, JIT provisioning default role, basic group→role mapping, IdP config UI
   - *Verify:* mock OIDC IdP tests (login, JIT, state/nonce failures, role mapping); UI config tested. — Verified 2026-12-23: `test_sso.py` with a mock OIDC IdP (RS256 ID tokens, discovery/JWKS/token endpoints) covers login, JIT provisioning, group→role mapping, default role, existing-membership preservation, state/nonce/tampered/missing-cookie failures, allowed-domain and verification rules, disabled providers, provider RBAC/tenant isolation and SSO access events; `make check` green (697 passed, 1 live skip, 91.61% coverage); Playwright `sso.spec.ts` with axe plus all eleven specs.
-- [ ] **M4.4 OTLP/HTTP ingest** — JSON + protobuf decode, GenAI semconv + OpenInference mapping to trace/spans/decisions, `POST /v1/otlp/v1/traces`, partialSuccess, limits, tests, Collector example
-  - *Verify:* JSON + protobuf fixtures ingest; malformed rows partialSuccess never 500; kind/decision inference tested.
+- [x] **M4.4 OTLP/HTTP ingest** — JSON + protobuf decode, GenAI semconv + OpenInference mapping to trace/spans/decisions, `POST /v1/otlp/v1/traces`, partialSuccess, limits, tests, Collector example
+  - *Verify:* JSON + protobuf fixtures ingest; malformed rows partialSuccess never 500; kind/decision inference tested. — Verified 2026-12-23: `test_otlp_api.py` (JSON and hand-encoded protobuf fixtures; GenAI/OpenInference kind + decision inference; partialSuccess for malformed rows; malformed protobuf/JSON and unsupported content types return 422 never 500; idempotent retries; ingest-scope enforcement); `examples/otel-collector.yaml`; `make check` green (702 passed, 1 live skip, 90.65% coverage); all eleven Playwright specs pass with axe.
 - [ ] **M4.5 TypeScript SDK alpha** — config, client, `startTrace`/`span`/`recordDecision`, batch + retry + idempotency, basic redaction, Vitest + mock-server tests, npm build
   - *Verify:* unit + integration tests; example runs against local API.
 - [ ] **M4.6 Hardening** — rate limits per key/IP/org, size caps, CSP/HSTS/security headers, CSRF coverage, SSRF egress checks, log scrubbing tests, gitleaks/Semgrep/CodeQL configs, dependency audit gates

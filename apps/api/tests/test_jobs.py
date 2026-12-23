@@ -186,7 +186,14 @@ async def test_scheduler_leader_election(migrated_test_db: str) -> None:
         assert await try_acquire(conn_a) is True
         assert await try_acquire(conn_b) is False
         await conn_a.close()
-        assert await try_acquire(conn_b) is True
+        # Session-level advisory locks are released by the server when the
+        # backend exits; under load that can trail the client-side close.
+        for _ in range(100):
+            if await try_acquire(conn_b):
+                break
+            await asyncio.sleep(0.01)
+        else:
+            raise AssertionError("scheduler leader lock was not released after close")
     finally:
         await conn_b.close()
 

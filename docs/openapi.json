@@ -10745,6 +10745,30 @@
         ]
       }
     },
+    "/v1/otlp/v1/traces": {
+      "post": {
+        "description": "OTLP/HTTP traces (JSON or protobuf). Malformed traces are partially rejected.",
+        "operationId": "otlp_traces_v1_otlp_v1_traces_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Otlp Traces V1 Otlp V1 Traces Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Otlp Traces",
+        "tags": [
+          "ingest"
+        ]
+      }
+    },
     "/v1/plan": {
       "get": {
         "description": "The organization's plan and the internal plan catalog.",

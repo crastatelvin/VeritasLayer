@@ -1,0 +1,36 @@
+# OpenTelemetry Collector example for VeritasLayer OTLP/HTTP ingest (M4.4).
+#
+# Point your instrumented services at the collector (4317/4318), then export the
+# traces to VeritasLayer with an ingest-scoped API key:
+#
+#   VERITAS_API_KEY=vl_live_... otelcol --config examples/otel-collector.yaml
+#
+# VeritasLayer groups spans by trace id and maps GenAI semantic-convention and
+# OpenInference attributes to ledger events and inferred decisions.
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+    send_batch_size: 256
+    timeout: 2s
+
+exporters:
+  otlphttp/veritaslayer:
+    traces_endpoint: http://127.0.0.1:8000/v1/otlp/v1/traces
+    encoding: proto
+    headers:
+      Authorization: "Bearer ${env:VERITAS_API_KEY}"
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/veritaslayer]

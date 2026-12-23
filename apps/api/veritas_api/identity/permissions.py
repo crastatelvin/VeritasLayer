@@ -214,6 +214,7 @@ ROUTE_PERMISSIONS: dict[tuple[str, str], Permission] = {
     ("DELETE", "/v1/api-keys/{key_id}"): Permission.API_KEY_MANAGE,
     # Ingest and ledger reads
     ("POST", "/v1/ingest"): Permission.INGEST,
+    ("POST", "/v1/otlp/v1/traces"): Permission.INGEST,
     ("GET", "/v1/ledger/events"): Permission.LEDGER_READ,
     ("GET", "/v1/ledger/events/{event_id}"): Permission.LEDGER_READ,
     ("GET", "/v1/ledger/streams"): Permission.LEDGER_READ,
