@@ -47,6 +47,7 @@ VeritasLayer is a verifiable evidence layer for AI decisions. It is designed aro
 - `apps/api` — FastAPI skeleton: typed `VERITAS_*` settings with production validation, JSON logging + request IDs, RFC 9457 `problem+json`, security headers, CORS allowlist, `/healthz`, `/readyz` (DB + migrations probe), `/metrics`, `/v1/version`.
 - `packages/verifier` — offline verifier core: RFC 8785 JCS wrapper, `vl:event:v1` hash chain, RFC 6962/9162 Merkle tree with inclusion/consistency proofs, checkpoint hash/signature verification (Ed25519 / ECDSA P-256) with pinned trust anchors, bundle manifest/key schema and file digest verification. 79 tests including RFC vectors and Hypothesis mutation properties; 100% branch coverage on the verifier core.
 - `packages/sdk-python` — package skeleton (the capture SDK arrives in M2.7).
+- `packages/sdk-typescript` — `@veritaslayer/sdk` TypeScript SDK **alpha** (traces, spans, decisions, batching, retries, basic redaction; see its README).
 - `apps/web` — React 19 + Vite 8 + strict TypeScript + Tailwind v4 console skeleton ("The Ledger" token layer, light/dark themes): overview with honest not-connected states, login placeholder, 404, `/design/tokens` token sheet. No fabricated metrics, no telemetry.
 - `db/migrations/0001_identity.sql` — identity/tenancy schema (`orgs`, `users`, memberships, projects, environments, sessions, API keys) with RLS enabled and forced on all tenant tables.
 - `.github/workflows/ci.yml` — backend (Postgres 18 service, ruff, mypy strict, pytest coverage, pip-audit), web (`npm ci`, typecheck, build, npm audit), full-history gitleaks and docs link check; actions pinned by commit SHA.
@@ -97,7 +98,8 @@ apps/
   web/                     # React 19 + Vite 8 + TypeScript strict console + design tokens
 packages/
   verifier/                # veritas_verify: shared JCS/hash/Merkle/checkpoint/bundle library
-  sdk-python/              # veritaslayer Python SDK (skeleton; M2.7)
+  sdk-python/              # veritaslayer Python SDK
+  sdk-typescript/          # @veritaslayer/sdk TypeScript SDK (alpha; M4.5)
 db/
   migrations/              # PostgreSQL migrations (0001_identity.sql, ...)
   migrate.py               # idempotent migration runner
