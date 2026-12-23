@@ -909,6 +909,189 @@
         "title": "ApprovalView",
         "type": "object"
       },
+      "AttestRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "narrative": {
+            "maxLength": 5000,
+            "minLength": 10,
+            "title": "Narrative",
+            "type": "string"
+          },
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "status": {
+            "default": "met",
+            "enum": [
+              "met",
+              "partial"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "narrative",
+          "owner_id",
+          "expires_at"
+        ],
+        "title": "AttestRequest",
+        "type": "object"
+      },
+      "AttestationView": {
+        "properties": {
+          "algorithm": {
+            "title": "Algorithm",
+            "type": "string"
+          },
+          "attested_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attested At"
+          },
+          "attested_by": {
+            "format": "uuid",
+            "title": "Attested By",
+            "type": "string"
+          },
+          "attested_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attested By Name"
+          },
+          "expired": {
+            "title": "Expired",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "ledger_event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ledger Event Id"
+          },
+          "narrative": {
+            "title": "Narrative",
+            "type": "string"
+          },
+          "narrative_hash": {
+            "title": "Narrative Hash",
+            "type": "string"
+          },
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "signature": {
+            "title": "Signature",
+            "type": "string"
+          },
+          "signed_payload": {
+            "additionalProperties": true,
+            "title": "Signed Payload",
+            "type": "object"
+          },
+          "signing_key_id": {
+            "title": "Signing Key Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "met",
+              "partial"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "narrative",
+          "narrative_hash",
+          "owner_id",
+          "attested_by",
+          "attested_at",
+          "expires_at",
+          "expired",
+          "signature",
+          "signing_key_id",
+          "algorithm",
+          "signed_payload"
+        ],
+        "title": "AttestationView",
+        "type": "object"
+      },
       "AuthContext": {
         "properties": {
           "auth": {
@@ -959,6 +1142,54 @@
           "scopes"
         ],
         "title": "AuthContext",
+        "type": "object"
+      },
+      "AutomationEvidence": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "references": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceReference"
+            },
+            "title": "References",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "met",
+              "partial",
+              "gap"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "summary"
+        ],
+        "title": "AutomationEvidence",
         "type": "object"
       },
       "CheckpointList": {
@@ -1058,6 +1289,116 @@
         "title": "CheckpointSummary",
         "type": "object"
       },
+      "ComplianceReport": {
+        "properties": {
+          "attestations": {
+            "items": {
+              "$ref": "#/components/schemas/ControlAssessment"
+            },
+            "title": "Attestations",
+            "type": "array"
+          },
+          "controls": {
+            "items": {
+              "$ref": "#/components/schemas/ControlAssessment"
+            },
+            "title": "Controls",
+            "type": "array"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "framework": {
+            "$ref": "#/components/schemas/FrameworkSummary"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/ReportGap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "generated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generated At"
+          },
+          "generated_by": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Generated By",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "ledger_event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ledger Event Id"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "report_hash": {
+            "title": "Report Hash",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/StatusSummary"
+          }
+        },
+        "required": [
+          "id",
+          "framework",
+          "period_start",
+          "period_end",
+          "generated_at",
+          "generated_by",
+          "summary",
+          "controls",
+          "gaps",
+          "attestations",
+          "report_hash",
+          "disclaimer"
+        ],
+        "title": "ComplianceReport",
+        "type": "object"
+      },
       "ConsistencyProof": {
         "properties": {
           "consistency_path": {
@@ -1114,6 +1455,226 @@
           "second_checkpoint"
         ],
         "title": "ConsistencyProof",
+        "type": "object"
+      },
+      "ControlAssessment": {
+        "properties": {
+          "attestation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttestationView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "automation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutomationEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "automation_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Automation Key"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "evidence_count": {
+            "title": "Evidence Count",
+            "type": "integer"
+          },
+          "evidence_expectations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Expectations",
+            "type": "array"
+          },
+          "framework_key": {
+            "title": "Framework Key",
+            "type": "string"
+          },
+          "framework_name": {
+            "title": "Framework Name",
+            "type": "string"
+          },
+          "freshness": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Freshness"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "sort_order": {
+            "title": "Sort Order",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "met",
+              "partial",
+              "gap"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "status_source": {
+            "enum": [
+              "automation",
+              "attestation",
+              "none"
+            ],
+            "title": "Status Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "id",
+          "framework_key",
+          "framework_name",
+          "ref",
+          "title",
+          "description",
+          "automation_key",
+          "evidence_expectations",
+          "sort_order",
+          "status",
+          "status_source",
+          "evidence_count"
+        ],
+        "title": "ControlAssessment",
+        "type": "object"
+      },
+      "ControlList": {
+        "properties": {
+          "computed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Computed At"
+          },
+          "framework": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FrameworkSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ControlAssessment"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/StatusSummary"
+          }
+        },
+        "required": [
+          "period_start",
+          "period_end",
+          "computed_at",
+          "summary",
+          "items"
+        ],
+        "title": "ControlList",
         "type": "object"
       },
       "DecisionContext": {
@@ -1824,6 +2385,40 @@
         "title": "EvidenceIn",
         "type": "object"
       },
+      "EvidenceReference": {
+        "properties": {
+          "href": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Href"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "label"
+        ],
+        "title": "EvidenceReference",
+        "type": "object"
+      },
       "ExplainRequest": {
         "additionalProperties": false,
         "properties": {
@@ -2208,6 +2803,82 @@
           "expires_at"
         ],
         "title": "ExportSummary",
+        "type": "object"
+      },
+      "FrameworkList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FrameworkSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "FrameworkList",
+        "type": "object"
+      },
+      "FrameworkSummary": {
+        "properties": {
+          "authority": {
+            "title": "Authority",
+            "type": "string"
+          },
+          "control_count": {
+            "title": "Control Count",
+            "type": "integer"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "sort_order": {
+            "title": "Sort Order",
+            "type": "integer"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "name",
+          "version",
+          "authority",
+          "description",
+          "sort_order",
+          "control_count"
+        ],
+        "title": "FrameworkSummary",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -3869,6 +4540,73 @@
         "title": "RegisterRequest",
         "type": "object"
       },
+      "ReportGap": {
+        "properties": {
+          "control_id": {
+            "format": "uuid",
+            "title": "Control Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "met",
+              "partial",
+              "gap"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "control_id",
+          "ref",
+          "title",
+          "status",
+          "reason"
+        ],
+        "title": "ReportGap",
+        "type": "object"
+      },
+      "ReportRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "framework": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Framework",
+            "type": "string"
+          },
+          "period_end": {
+            "format": "date-time",
+            "title": "Period End",
+            "type": "string"
+          },
+          "period_start": {
+            "format": "date-time",
+            "title": "Period Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "framework",
+          "period_start",
+          "period_end"
+        ],
+        "title": "ReportRequest",
+        "type": "object"
+      },
       "SigningKeyList": {
         "properties": {
           "items": {
@@ -4231,6 +4969,44 @@
           "started_at"
         ],
         "title": "SpanIn",
+        "type": "object"
+      },
+      "StatusSummary": {
+        "properties": {
+          "attested": {
+            "title": "Attested",
+            "type": "integer"
+          },
+          "gap": {
+            "title": "Gap",
+            "type": "integer"
+          },
+          "met": {
+            "title": "Met",
+            "type": "integer"
+          },
+          "partial": {
+            "title": "Partial",
+            "type": "integer"
+          },
+          "stale_attestations": {
+            "title": "Stale Attestations",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "met",
+          "partial",
+          "gap",
+          "total",
+          "attested",
+          "stale_attestations"
+        ],
+        "title": "StatusSummary",
         "type": "object"
       },
       "TraceIn": {
@@ -5119,6 +5895,187 @@
         ]
       }
     },
+    "/v1/compliance/controls": {
+      "get": {
+        "description": "Assess controls for the period; automation evidence is recomputed and stored.",
+        "operationId": "list_controls_v1_compliance_controls_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "framework",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Framework"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period_start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Period Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period_end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Period End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Controls",
+        "tags": [
+          "compliance"
+        ]
+      }
+    },
+    "/v1/compliance/controls/{control_id}/attest": {
+      "post": {
+        "description": "Sign a manual attestation with narrative, owner and expiry.",
+        "operationId": "attest_control_v1_compliance_controls__control_id__attest_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "control_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Control Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ControlAssessment"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attest Control",
+        "tags": [
+          "compliance"
+        ]
+      }
+    },
+    "/v1/compliance/reports": {
+      "post": {
+        "description": "Generate a framework/period compliance report and record it in the ledger.",
+        "operationId": "generate_report_v1_compliance_reports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplianceReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Report",
+        "tags": [
+          "compliance"
+        ]
+      }
+    },
     "/v1/decisions": {
       "get": {
         "operationId": "list_decisions_v1_decisions_get",
@@ -5696,6 +6653,28 @@
         "summary": "Download",
         "tags": [
           "exports"
+        ]
+      }
+    },
+    "/v1/frameworks": {
+      "get": {
+        "description": "List the shipped compliance framework packs and their control counts.",
+        "operationId": "list_frameworks_v1_frameworks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrameworkList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Frameworks",
+        "tags": [
+          "compliance"
         ]
       }
     },

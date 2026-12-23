@@ -276,6 +276,18 @@ async def require_incident_write(principal: PrincipalDep) -> Principal:
 IncidentWriteDep = Annotated[Principal, Depends(require_incident_write)]
 
 
+async def require_compliance_attest(principal: PrincipalDep) -> Principal:
+    """Attest compliance controls: Owner/Admin/Auditor signed-in users only."""
+    if principal.kind != "session":
+        raise Forbidden("compliance attestations require a signed-in user")
+    if principal.role not in ("owner", "admin", "auditor"):
+        raise Forbidden("your role cannot attest compliance controls")
+    return principal
+
+
+ComplianceAttestDep = Annotated[Principal, Depends(require_compliance_attest)]
+
+
 async def require_human(principal: PrincipalDep) -> Principal:
     """Approval decisions are human acts: an API key can never decide."""
     if principal.kind != "session":

@@ -1,0 +1,65 @@
+key: eu_ai_act
+name: EU AI Act
+version: "Regulation (EU) 2024/1689"
+authority: European Union
+source_url: https://eur-lex.europa.eu/eli/reg/2024/1689/oj
+description: >-
+  Selected obligations for providers and deployers of high-risk AI systems:
+  automatic logging, transparency, human oversight, record retention,
+  post-market monitoring and serious-incident reporting.
+sort_order: 10
+controls:
+  - ref: "Art. 12"
+    title: Record-keeping and automatic logging
+    description: >-
+      High-risk AI systems must technically allow the logging of events over
+      their lifetime and enable traceability of operation.
+    automation_key: logging_chain
+    evidence_expectations:
+      - Every production high-risk agent has recorded decisions in the period.
+      - Ledger events exist and chain integrity is verifiable for the period.
+  - ref: "Art. 13"
+    title: Transparency and instructions for use
+    description: >-
+      Deployers receive sufficient information to interpret the system output
+      and use it appropriately, supported by evidence-grounded explanations.
+    automation_key: decision_explanations
+    evidence_expectations:
+      - High-risk decisions in the period have a current explanation artifact.
+      - Explanations cite evidence from the decision's recorded pack.
+  - ref: "Art. 14"
+    title: Human oversight
+    description: >-
+      High-risk AI systems are designed so that natural persons can effectively
+      oversee them, including overriding or halting a decision.
+    automation_key: human_oversight
+    evidence_expectations:
+      - A require_approval policy is active for oversight of consequential actions.
+      - Approval requests are exercised and decided by humans in the period.
+  - ref: "Art. 19, 26(6)"
+    title: Retention of automatically generated logs
+    description: >-
+      Automatically generated logs are kept for a period appropriate to the
+      purpose, at least six months unless otherwise provided by law.
+    automation_key: retention_floor
+    evidence_expectations:
+      - Projects with high-risk agents set retention_days to at least 180 days.
+      - Retention settings are recorded per project.
+  - ref: "Art. 72"
+    title: Post-market monitoring
+    description: >-
+      The provider establishes a documented post-market monitoring system to
+      collect and review performance and incident evidence after deployment.
+    automation_key: post_market_monitoring
+    evidence_expectations:
+      - Decision and trace capture is active in the period.
+      - Review artifacts (explanations or incidents) exist in the period.
+  - ref: "Art. 73"
+    title: Reporting of serious incidents
+    description: >-
+      Serious incidents are registered, linked to evidence and tracked against
+      the applicable reporting clock.
+    automation_key: incident_reporting
+    evidence_expectations:
+      - Reportable incidents in the period have awareness time and a deadline.
+      - No reportable incident is past deadline without being reported or closed.

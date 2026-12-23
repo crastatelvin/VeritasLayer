@@ -1,0 +1,54 @@
+key: nist_ai_rmf
+name: NIST AI RMF 1.0 + GenAI Profile
+version: "AI RMF 1.0 / NIST AI 600-1"
+authority: NIST
+source_url: https://www.nist.gov/itl/ai-risk-management-framework
+description: >-
+  Selected Govern, Map, Measure and Manage outcomes from the NIST AI Risk
+  Management Framework and the Generative AI Profile.
+sort_order: 20
+controls:
+  - ref: "GOVERN 1.1"
+    title: AI risk governance and policy lifecycle
+    description: >-
+      Policies, processes and accountabilities for AI risk management are
+      documented, approved and maintained across the lifecycle.
+    automation_key: policy_governance
+    evidence_expectations:
+      - At least one active policy version exists in the organization.
+      - Policy evaluations are recorded in the period.
+  - ref: "MAP 2.1"
+    title: AI system inventory and risk classification
+    description: >-
+      AI systems and their context are inventoried and classified by risk so
+      that controls can be matched to deployment scope.
+    automation_key: risk_inventory
+    evidence_expectations:
+      - High-risk agents are registered with version and risk class.
+      - High-risk agents have recorded decisions in the period.
+  - ref: "MEASURE 2.5"
+    title: Continuous measurement and monitoring
+    description: >-
+      Risk and performance are measured and monitored on an ongoing basis,
+      with explainability and policy evaluation evidence retained.
+    automation_key: monitoring_metrics
+    evidence_expectations:
+      - Decisions are recorded in the period.
+      - Explanations or policy evaluations are produced in the period.
+  - ref: "MANAGE 2.2"
+    title: Incident response and risk treatment
+    description: >-
+      Mechanisms are in place to respond to, recover from and communicate
+      AI incidents and near misses.
+    automation_key: incident_reporting
+    evidence_expectations:
+      - Reportable incidents are registered with deadlines.
+      - Reported or closed status is recorded before the deadline elapses.
+  - ref: "GenAI Profile 2.4"
+    title: GenAI output transparency and provenance
+    description: >-
+      Generative AI outputs are accompanied by information that supports
+      traceability and appropriate reliance by downstream users.
+    automation_key: decision_explanations
+    evidence_expectations:
+      - High-risk decisions carry a current evidence-grounded explanation.

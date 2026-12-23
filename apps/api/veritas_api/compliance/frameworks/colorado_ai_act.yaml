@@ -1,0 +1,43 @@
+key: colorado_ai_act
+name: Colorado AI Act
+version: "SB24-205 (2024)"
+authority: Colorado General Assembly
+source_url: https://leg.colorado.gov/bills/sb24-205
+description: >-
+  Selected readiness controls for Colorado's AI consumer-protection law:
+  impact assessment, consumer notice, correction and appeal with human review,
+  and Attorney General disclosure readiness.
+sort_order: 50
+controls:
+  - ref: "SB24-205 Impact assessment"
+    title: Impact assessment for high-risk systems
+    description: >-
+      Developers and deployers document the purpose, risks and foreseeable
+      impacts of high-risk AI systems, including mitigation measures.
+    automation_key: null
+    evidence_expectations:
+      - Impact assessment is documented, owned and reviewed before expiry.
+  - ref: "SB24-205 Consumer notice"
+    title: Consumer notice and explanation
+    description: >-
+      Consumers are informed when a consequential decision is made using AI
+      and receive meaningful information about the decision.
+    automation_key: null
+    evidence_expectations:
+      - Consumer-facing notice process is documented and attested.
+  - ref: "SB24-205 Correction and appeal"
+    title: Correction and appeal with human review
+    description: >-
+      Consumers can correct inaccurate data and appeal adverse consequential
+      decisions to a human reviewer.
+    automation_key: human_oversight
+    evidence_expectations:
+      - Human oversight policies are active and approval flows are exercised.
+  - ref: "SB24-205 AG disclosure"
+    title: Attorney General disclosure readiness
+    description: >-
+      Documentation and reporting evidence can be produced promptly if the
+      Attorney General requests disclosure of noncompliance.
+    automation_key: null
+    evidence_expectations:
+      - Disclosure procedure and evidence packet readiness are attested.

@@ -1,0 +1,51 @@
+key: soc2_subset
+name: SOC 2 (selected criteria)
+version: "AICPA TSC — selected security, availability and confidentiality criteria"
+authority: AICPA
+source_url: https://www.aicpa-cima.com/topic/audit-assurance/audit-and-assurance-greater-than-soc-2
+description: >-
+  Selected SOC 2 Trust Services Criteria relevant to the evidence platform:
+  logical access, monitoring, change management, availability integrity and
+  confidentiality.
+sort_order: 40
+controls:
+  - ref: "CC6.1"
+    title: Logical access and audit logging
+    description: >-
+      Logical access is restricted to authorized users and privileged actions
+      are recorded in a tamper-evident audit stream.
+    automation_key: access_audit
+    evidence_expectations:
+      - Access events are recorded in the period and the access stream chains.
+  - ref: "CC7.2"
+    title: System monitoring and anomaly evidence
+    description: >-
+      System components are monitored to detect anomalies and evidence of
+      operational activity is retained.
+    automation_key: monitoring_metrics
+    evidence_expectations:
+      - Decision activity and explanations or policy evaluations exist in the period.
+  - ref: "CC8.1"
+    title: Change management for governance policies
+    description: >-
+      Changes to policies and governance logic are authorized, tested and
+      recorded through a versioned lifecycle.
+    automation_key: policy_governance
+    evidence_expectations:
+      - Active policy versions exist and evaluation evidence is recorded.
+  - ref: "A1.2"
+    title: Availability and checkpoint coverage
+    description: >-
+      Ledger evidence is checkpointed and signed so completeness and integrity
+      can be verified for the period.
+    automation_key: checkpoint_coverage
+    evidence_expectations:
+      - Every stream with events in the period is covered by a signed checkpoint.
+  - ref: "C1.2"
+    title: Confidentiality and data handling review
+    description: >-
+      Confidential data handling practices are documented, reviewed and
+      supported by redaction and retention controls.
+    automation_key: null
+    evidence_expectations:
+      - Data handling review is attested with an owner and expiry date.

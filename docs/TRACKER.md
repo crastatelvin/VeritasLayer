@@ -4,7 +4,7 @@
 
 **Legend:** `[ ]` not started · `[~]` in progress · `[x]` done & verified
 **Current milestone:** M3 — Governance workflows (M0–M2 complete)
-**Next task:** M3.2
+**Next task:** M3.8
 **Design:** [`DESIGN.md`](./DESIGN.md) · **Plan:** [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) · **Rules:** [`CONVENTIONS.md`](./CONVENTIONS.md) · **Resume here:** [`HANDOFF.md`](./HANDOFF.md)
 
 > **Protocol for any provider/agent:** read `HANDOFF.md` → this file → `CONVENTIONS.md` → task's DESIGN section. Claim the first `[~]`/`[ ]` task in the current milestone by changing it to `[~]`, do the work, run the acceptance command, tick `[x]`, update `HANDOFF.md`, commit (`type(scope): summary`), push. Never tick without evidence. Parallel work uses a branch and one workstream per branch.
@@ -59,7 +59,7 @@
   - *Verify:* unit tests: wrap/unwrap, destroy → decrypt fails, AAD tamper fails, rotation preserves old events.
 - [x] **M1.3 ObjectStore LocalFS** — write-once (`O_EXCL`), fsync, 0444, content path, read/verify hash, exists; S3 protocol stub
   - *Verify:* overwrite refused; existing object hash mismatch fails; orphan write safe.
-- [ ] **M1.4 Identity + auth API** — register/login/logout/me, Argon2id, opaque session cookie + CSRF, org/project bootstrap, API keys CRUD (scopes, hash, prefix, expiry, revoke), login rate limiting
+- [x] **M1.4 Identity + auth API** — register/login/logout/me, Argon2id, opaque session cookie + CSRF, org/project bootstrap, API keys CRUD (scopes, hash, prefix, expiry, revoke), login rate limiting
   - *Verify:* integration tests for login/logout/CSRF/revocation/key scopes; no secrets in logs.
 - [x] **M1.5 Redaction engine v2** — shared structured-JSON recursion, sensitive-key rules, value recognizers, modes, custom rules; labeled PII corpus
   - *Verify:* PII corpus zero leaks incl. `"api_key": "sk-…"`, nested objects, arrays, headers.
@@ -100,7 +100,7 @@
   - *Verify:* Playwright template + mock-provider paths; citation click highlights evidence; axe clean; accessible graph fallback.
 - [x] **M2.7 Python SDK core** — config, sync/async `@AuditTrace`, contextvars, `vl.span`, `record_decision`, batching/gzip/timeouts/retries/jitter/429, idempotency, SQLite spool + bounded fail modes, flush/shutdown, redaction v2, exception safety, packaging + tests
   - *Verify:* sync/async/nested/concurrent tests; API down → spool → redeliver no dupes; README example runs.
-- [~] **M2.8 SDK auto-instrumentation** — OpenAI SDK wrapper + LangChain/LangGraph callback handler (LLM/tool/retrieval spans, model/token attrs), opt-in `vl.instrument()`
+- [x] **M2.8 SDK auto-instrumentation** — OpenAI SDK wrapper + LangChain/LangGraph callback handler (LLM/tool/retrieval spans, model/token attrs), opt-in `vl.instrument()`
   - *Verify:* example agent trace has LLM + tool spans; fake-client tests; SDK error never breaks app.
 - [x] **M2.9 Quickstart example + seed + docs** — runnable example app, `make seed`, `docs/quickstart.md`, smoke script
   - *Verify:* clean checkout quickstart works; smoke passes; decision appears and verifies.
@@ -125,8 +125,8 @@
   - *Verify:* Playwright approval flow + conflict state; axe clean.
 - [x] **M3.6 Incidents** — tables, API, timeline, decision links, transitions, Art. 73 clock calculators (15/10/2 days), export hook, list/detail UI with deadlines
   - *Verify:* clock unit tests incl. timezone boundaries; transitions ledgered; export packet works.
-- [ ] **M3.7 Compliance center** — seed YAML frameworks (EU AI Act, NIST AI RMF, ISO 42001, SOC 2 subset, Colorado AI Act), controls + automation checks, status computation, attestations with expiry, API + UI
-  - *Verify:* controls render with status/evidence; period recompute; stale attestation reverts; checks tested with fixtures.
+- [x] **M3.7 Compliance center** — seed YAML frameworks (EU AI Act, NIST AI RMF, ISO 42001, SOC 2 subset, Colorado AI Act), controls + automation checks, status computation, attestations with expiry, API + UI
+  - *Verify:* controls render with status/evidence; period recompute; stale attestation reverts; checks tested with fixtures. — Verified 2026-12-23: `test_compliance.py`, `test_compliance_checks.py`, Playwright `compliance.spec.ts` with axe; `make check` green (646 passed, 1 live skip, 93.05% coverage).
 - [ ] **M3.8 Data lifecycle** — retention policies + resolver, legal holds, DSAR intake/approval/execution, crypto-shredding job, tombstones, S3 lifecycle hook stub, restore-drill key replay, Data UI
   - *Verify:* expiry destroys keys + tombstone + verifier passes; hold blocks; erasure unreadable + chain valid; DSAR export complete; replay test.
 - [ ] **M3.9 Exports + audit packets** — generalized export job (evidence/proof/audit packet: report.html + summary.json + bundle), expiry, list/download UI, offline verify integration, download ledgered

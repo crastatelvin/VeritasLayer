@@ -1,0 +1,52 @@
+key: iso_iec_42001
+name: ISO/IEC 42001
+version: "ISO/IEC 42001:2023"
+authority: ISO/IEC
+source_url: https://www.iso.org/standard/81230.html
+description: >-
+  Selected management-system controls for an AI management system (AIMS),
+  covering policy, risk assessment, impact assessment, internal audit and
+  corrective action.
+sort_order: 30
+controls:
+  - ref: "5.2"
+    title: AI policy
+    description: >-
+      Top management establishes, documents and communicates an AI policy
+      appropriate to the organization's purpose and context.
+    automation_key: null
+    evidence_expectations:
+      - Current, approved AI policy is available to relevant roles.
+      - Policy ownership and review date are recorded.
+  - ref: "6.1.2"
+    title: AI risk assessment
+    description: >-
+      AI risks are identified, analyzed and evaluated for the systems in scope
+      and updated when context changes.
+    automation_key: risk_inventory
+    evidence_expectations:
+      - High-risk agents are inventoried and mapped to recorded decisions.
+  - ref: "8.4"
+    title: AI system impact assessment
+    description: >-
+      Potential impacts of AI systems on individuals and society are assessed
+      and documented before and during deployment.
+    automation_key: null
+    evidence_expectations:
+      - Impact assessment is documented, owned and reviewed before expiry.
+  - ref: "9.2"
+    title: Internal audit and evidence integrity
+    description: >-
+      Internal audits evaluate whether the AIMS conforms to planned
+      arrangements and evidence remains complete and verifiable.
+    automation_key: chain_integrity
+    evidence_expectations:
+      - Ledger event chains verify without errors for the period.
+  - ref: "10.2"
+    title: Nonconformity and corrective action
+    description: >-
+      Nonconformities and incidents are recorded, corrected and tracked to
+      closure with evidence of the response.
+    automation_key: incident_reporting
+    evidence_expectations:
+      - Reportable incidents have deadlines and timely status updates.

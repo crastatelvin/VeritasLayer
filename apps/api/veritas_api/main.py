@@ -13,7 +13,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import __version__
 from .approvals.routes import router as approvals_router
 from .audit.routes import router as audit_router
-from .db import create_pool
+from .compliance.catalog import sync_catalog
+from .compliance.routes import router as compliance_router
+from .db import create_pool, tenant_connection
 from .decisions.routes import router as decisions_router
 from .errors import register_error_handlers
 from .explain.routes import router as explain_router
@@ -22,7 +24,7 @@ from .identity.routes import router as identity_router
 from .incidents.routes import router as incidents_router
 from .ingest.routes import router as ingest_router
 from .ledger.routes import router as ledger_router
-from .log import configure_logging
+from .log import configure_logging, get_logger
 from .metrics import BUILD_INFO
 from .middleware import (
     BodySizeLimitMiddleware,
@@ -35,14 +37,21 @@ from .routes.health import ReadinessCheck, default_readiness_check
 from .routes.health import router as health_router
 from .settings import Settings, get_settings
 
+_log = get_logger("main")
+
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Start the cache-invalidation LISTEN task and stop it cleanly on shutdown."""
+    """Sync the compliance catalog, start the LISTEN task and stop cleanly."""
     settings: Settings = app.state.settings
     cache: PolicyCache = app.state.policy_cache
     pool = app.state.db_pool
     await pool.open(wait=False)
+    try:
+        async with tenant_connection(settings) as conn:
+            await sync_catalog(conn)
+    except Exception:  # pragma: no cover - readiness reports an unmigrated database
+        _log.warning("compliance_catalog_sync_failed", exc_info=True)
     task = asyncio.create_task(run_policy_listener(settings, cache))
     app.state.policy_listener_task = task
     try:
@@ -91,6 +100,7 @@ def create_app(
     app.include_router(policies_router)
     app.include_router(approvals_router)
     app.include_router(incidents_router)
+    app.include_router(compliance_router)
 
     if resolved.cors_origin_list:
         app.add_middleware(

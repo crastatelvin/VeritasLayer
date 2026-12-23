@@ -35,6 +35,8 @@ PRIVILEGED_ROUTES = {
     ("POST", "/v1/policies/{policy_id}/retire"),
     ("POST", "/v1/policies/{policy_id}/rollback"),
     ("POST", "/v1/policies/evaluate"),
+    ("POST", "/v1/compliance/controls/{control_id}/attest"),
+    ("POST", "/v1/compliance/reports"),
 }
 
 
@@ -112,6 +114,33 @@ async def test_privileged_actions_are_audited(api_client: httpx.AsyncClient, db_
     assert audit_view.status_code == 200, audit_view.text
     assert audit_view.json()["items"]
 
+    controls = await api_client.get(
+        "/v1/compliance/controls", params={"framework": "colorado_ai_act"}
+    )
+    assert controls.status_code == 200, controls.text
+    manual = next(item for item in controls.json()["items"] if item["automation_key"] is None)
+    attest = await api_client.post(
+        f"/v1/compliance/controls/{manual['id']}/attest",
+        json={
+            "status": "met",
+            "narrative": "Audit test control attestation narrative.",
+            "owner_id": user["user"]["id"],
+            "expires_at": "2099-01-01T00:00:00Z",
+        },
+        headers=csrf_headers(api_client),
+    )
+    assert attest.status_code == 200, attest.text
+    report = await api_client.post(
+        "/v1/compliance/reports",
+        json={
+            "framework": "eu_ai_act",
+            "period_start": "2026-01-01T00:00:00Z",
+            "period_end": "2026-02-01T00:00:00Z",
+        },
+        headers=csrf_headers(api_client),
+    )
+    assert report.status_code == 200, report.text
+
     logout = await api_client.post("/v1/auth/logout", headers=csrf_headers(api_client))
     assert logout.status_code == 204
 
@@ -127,6 +156,8 @@ async def test_privileged_actions_are_audited(api_client: httpx.AsyncClient, db_
         "policy.created",
         "policy.updated",
         "policy.version_created",
+        "compliance.attested",
+        "compliance.report_generated",
         "auth.logout",
     ):
         assert expected in actions, f"missing access event: {expected}"

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import importlib.util
 import os
 from collections.abc import AsyncIterator, Callable, Iterator
@@ -78,6 +79,23 @@ def migrated_test_db(migrate_module: ModuleType) -> Iterator[str]:
             conn.commit()
     finally:
         conn.close()
+
+    # Seed the shipped compliance catalog through the real runtime role so tests
+    # exercise the same grants and idempotent upsert path as project startup.
+    async def _sync_catalog() -> None:
+        from psycopg.rows import dict_row
+
+        from veritas_api.compliance.catalog import sync_catalog
+
+        async_conn = await psycopg.AsyncConnection.connect(url, row_factory=dict_row)
+        try:
+            await async_conn.execute("SET ROLE veritas_app")
+            await sync_catalog(async_conn)
+            await async_conn.commit()
+        finally:
+            await async_conn.close()
+
+    asyncio.run(_sync_catalog())
     assert applied, "expected at least one migration to be applied"
     yield url
 

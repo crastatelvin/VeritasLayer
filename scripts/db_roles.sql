@@ -98,6 +98,10 @@ GRANT SELECT, INSERT ON approval_actions TO veritas_app;
 GRANT SELECT, INSERT, UPDATE ON incidents TO veritas_app;
 GRANT SELECT, INSERT ON incident_events TO veritas_app;
 GRANT SELECT, INSERT, DELETE ON incident_links TO veritas_app;
+-- Compliance (0012_compliance.sql): catalog is global read-mostly data seeded from
+-- versioned YAML; evidence is tenant-scoped and recomputed/attested by the API.
+GRANT SELECT, INSERT, UPDATE ON compliance_frameworks, compliance_controls TO veritas_app;
+GRANT SELECT, INSERT, UPDATE ON control_evidence TO veritas_app;
 
 -- Narrow cross-tenant lookups used before a tenant context exists (0003_auth.sql).
 GRANT EXECUTE ON FUNCTION vl_auth_memberships(uuid) TO veritas_app;

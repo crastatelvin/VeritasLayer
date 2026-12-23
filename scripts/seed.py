@@ -18,6 +18,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from veritas_api.compliance.catalog import sync_catalog
 from veritas_api.crypto import LocalKeyProvider
 from veritas_api.db import DbConnection, fetchone, tenant_connection
 from veritas_api.identity.dependencies import Principal
@@ -174,6 +175,8 @@ def _batch_body(index: int, base: datetime) -> dict:
 
 async def seed_demo_data(settings: Settings) -> dict:
     """Create the demo org and 200 decisions once; returns a summary."""
+    async with tenant_connection(settings) as conn:
+        await sync_catalog(conn)
     org_id = uuid.uuid4()
     async with tenant_connection(settings, org_id=org_id) as conn:
         bootstrap = await _bootstrap(conn, settings)
