@@ -39,6 +39,7 @@ class Principal:
     api_key_id: uuid.UUID | None = None
     api_key_created_by: uuid.UUID | None = None
     project_id: uuid.UUID | None = None
+    mfa_required: bool = False
 
 
 def _bearer_token(request: Request) -> str | None:
@@ -112,6 +113,7 @@ async def get_principal(request: Request) -> Principal:
                 session_id=session.session_id,
                 csrf_hash=session.csrf_hash,
                 session_expires_at=session.expires_at,
+                mfa_required=session.mfa_required,
             )
     _check_csrf(request, principal, settings)
     request.state.principal = principal

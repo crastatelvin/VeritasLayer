@@ -8,16 +8,27 @@ before a tenant context exists.
 
 from __future__ import annotations
 
+import hashlib
 import re
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import psycopg
+from psycopg.types.json import Jsonb
 
+from ..crypto import decrypt_payload, encrypt_payload
 from ..db import DbConnection, DbRow, fetchall, fetchone, set_org
-from ..errors import Conflict, Forbidden, NotFound, RateLimited, Unauthenticated
+from ..errors import (
+    Conflict,
+    Forbidden,
+    NotFound,
+    RateLimited,
+    Unauthenticated,
+    ValidationFailed,
+)
 from ..settings import Settings
+from . import mfa
 from .passwords import hash_password, verify_password
 from .schemas import (
     ApiKeyCreateRequest,
@@ -58,6 +69,7 @@ class SessionAuth:
     role: str
     csrf_hash: str
     expires_at: datetime
+    mfa_required: bool = False
 
 
 @dataclass(frozen=True)
@@ -195,13 +207,19 @@ async def login_user(
 ) -> AuthResult:
     user = await fetchone(
         conn,
-        "SELECT id, email, name, password_hash, status FROM users WHERE email = %s",
+        """
+        SELECT id, email, name, password_hash, status, mfa_enabled,
+               mfa_secret_enc, mfa_last_counter
+        FROM users WHERE email = %s
+        """,
         (payload.email,),
     )
     if user is None or not verify_password(payload.password, user["password_hash"]):
         raise Unauthenticated("invalid email or password")
     if user["status"] != "active":
         raise Unauthenticated("invalid email or password")
+    if user["mfa_enabled"] and not await _verify_login_mfa(conn, settings, user, payload):
+        raise Unauthenticated("invalid or missing MFA code")
 
     memberships = await fetchall(
         conn, "SELECT org_id, role, org_name FROM vl_auth_memberships(%s)", (user["id"],)
@@ -258,11 +276,15 @@ async def resolve_session(conn: DbConnection, settings: Settings, token: str) ->
 
     await set_org(conn, row["org_id"])
     user = await fetchone(
-        conn, "SELECT email, name, status FROM users WHERE id = %s", (row["user_id"],)
+        conn,
+        "SELECT email, name, status, mfa_enabled FROM users WHERE id = %s",
+        (row["user_id"],),
     )
     if user is None or user["status"] != "active":
         return None
-    org = await fetchone(conn, "SELECT name, slug FROM orgs WHERE id = %s", (row["org_id"],))
+    org = await fetchone(
+        conn, "SELECT name, slug, settings FROM orgs WHERE id = %s", (row["org_id"],)
+    )
     membership = await fetchone(
         conn,
         "SELECT role FROM org_memberships WHERE org_id = %s AND user_id = %s",
@@ -273,6 +295,7 @@ async def resolve_session(conn: DbConnection, settings: Settings, token: str) ->
     await _execute(
         conn, "UPDATE sessions SET last_used_at = now() WHERE id = %s", (row["session_id"],)
     )
+    required_roles = (org["settings"] or {}).get("mfa_required_roles") or []
     return SessionAuth(
         session_id=row["session_id"],
         user_id=row["user_id"],
@@ -284,6 +307,7 @@ async def resolve_session(conn: DbConnection, settings: Settings, token: str) ->
         role=membership["role"],
         csrf_hash=row["csrf_hash"],
         expires_at=row["expires_at"],
+        mfa_required=bool(membership["role"] in required_roles and not user["mfa_enabled"]),
     )
 
 
@@ -462,6 +486,232 @@ async def revoke_api_key(conn: DbConnection, org_id: uuid.UUID, key_id: uuid.UUI
         conn, "SELECT 1 AS ok FROM api_keys WHERE id = %s AND org_id = %s", (key_id, org_id)
     )
     return existing is not None
+
+
+# --- MFA ---------------------------------------------------------------------
+
+
+def _mfa_key(settings: Settings) -> bytes:
+    return hashlib.sha256(("mfa:" + settings.session_secret).encode()).digest()
+
+
+def _mfa_aad(user_id: uuid.UUID) -> bytes:
+    return f"mfa:{user_id}".encode()
+
+
+async def _open_mfa_secret(conn: DbConnection, settings: Settings, row: DbRow) -> str:
+    if row["mfa_secret_enc"] is None:
+        raise ValidationFailed("MFA is not enrolled")
+    raw = decrypt_payload(row["mfa_secret_enc"], _mfa_key(settings), _mfa_aad(row["id"]))
+    return raw.decode()
+
+
+async def _verify_login_mfa(
+    conn: DbConnection, settings: Settings, user: DbRow, payload: LoginRequest
+) -> bool:
+    if payload.recovery_code is not None:
+        row = await fetchone(
+            conn,
+            """
+            UPDATE mfa_recovery_codes SET used_at = now()
+            WHERE user_id = %s AND code_hash = %s AND used_at IS NULL
+            RETURNING id
+            """,
+            (user["id"], mfa.hash_recovery_code(payload.recovery_code)),
+        )
+        return row is not None
+    if payload.totp_code is None:
+        return False
+    secret = await _open_mfa_secret(conn, settings, user)
+    counter = mfa.verify_totp(secret, payload.totp_code)
+    if counter is None or counter <= (user["mfa_last_counter"] or 0):
+        return False
+    await _execute(
+        conn, "UPDATE users SET mfa_last_counter = %s WHERE id = %s", (counter, user["id"])
+    )
+    return True
+
+
+async def _replace_recovery_codes(conn: DbConnection, user_id: uuid.UUID) -> list[str]:
+    codes = mfa.generate_recovery_codes()
+    await _execute(conn, "DELETE FROM mfa_recovery_codes WHERE user_id = %s", (user_id,))
+    for code in codes:
+        await _execute(
+            conn,
+            "INSERT INTO mfa_recovery_codes (user_id, code_hash) VALUES (%s, %s)",
+            (user_id, mfa.hash_recovery_code(code)),
+        )
+    return codes
+
+
+async def start_mfa_enrollment(
+    conn: DbConnection, settings: Settings, user_id: uuid.UUID
+) -> tuple[str, str]:
+    row = await fetchone(conn, "SELECT id, email, mfa_enabled FROM users WHERE id = %s", (user_id,))
+    if row is None:
+        raise NotFound("User not found")
+    if row["mfa_enabled"]:
+        raise Conflict("MFA is already enabled")
+    secret = mfa.generate_secret()
+    sealed = encrypt_payload(secret.encode(), _mfa_key(settings), _mfa_aad(user_id))
+    await _execute(conn, "UPDATE users SET mfa_secret_enc = %s WHERE id = %s", (sealed, user_id))
+    return secret, mfa.provisioning_uri(secret, email=row["email"])
+
+
+async def verify_mfa_enrollment(
+    conn: DbConnection, settings: Settings, user_id: uuid.UUID, code: str
+) -> list[str]:
+    row = await fetchone(
+        conn,
+        "SELECT id, mfa_enabled, mfa_secret_enc FROM users WHERE id = %s",
+        (user_id,),
+    )
+    if row is None:
+        raise NotFound("User not found")
+    if row["mfa_enabled"]:
+        raise Conflict("MFA is already enabled")
+    secret = await _open_mfa_secret(conn, settings, row)
+    counter = mfa.verify_totp(secret, code)
+    if counter is None:
+        raise ValidationFailed("invalid TOTP code")
+    await _execute(
+        conn,
+        "UPDATE users SET mfa_enabled = true, mfa_last_counter = %s WHERE id = %s",
+        (counter, user_id),
+    )
+    return await _replace_recovery_codes(conn, user_id)
+
+
+async def _check_user_proof(
+    conn: DbConnection, settings: Settings, user_id: uuid.UUID, password: str, code: str
+) -> None:
+    row = await fetchone(
+        conn,
+        """
+        SELECT id, password_hash, mfa_enabled, mfa_secret_enc, mfa_last_counter
+        FROM users WHERE id = %s
+        """,
+        (user_id,),
+    )
+    if row is None:
+        raise NotFound("User not found")
+    if not verify_password(password, row["password_hash"]):
+        raise Unauthenticated("invalid password")
+    if not row["mfa_enabled"]:
+        return
+    secret = await _open_mfa_secret(conn, settings, row)
+    counter = mfa.verify_totp(secret, code)
+    if counter is not None and counter > (row["mfa_last_counter"] or 0):
+        return
+    used = await fetchone(
+        conn,
+        """
+        UPDATE mfa_recovery_codes SET used_at = now()
+        WHERE user_id = %s AND code_hash = %s AND used_at IS NULL
+        RETURNING id
+        """,
+        (user_id, mfa.hash_recovery_code(code)),
+    )
+    if used is None:
+        raise ValidationFailed("invalid MFA code")
+
+
+async def disable_mfa(
+    conn: DbConnection, settings: Settings, user_id: uuid.UUID, password: str, code: str
+) -> None:
+    await _check_user_proof(conn, settings, user_id, password, code)
+    await _execute(
+        conn,
+        """
+        UPDATE users SET mfa_enabled = false, mfa_secret_enc = NULL, mfa_last_counter = NULL
+        WHERE id = %s
+        """,
+        (user_id,),
+    )
+    await _execute(conn, "DELETE FROM mfa_recovery_codes WHERE user_id = %s", (user_id,))
+
+
+async def regenerate_recovery_codes(
+    conn: DbConnection, settings: Settings, user_id: uuid.UUID, password: str, code: str
+) -> list[str]:
+    await _check_user_proof(conn, settings, user_id, password, code)
+    return await _replace_recovery_codes(conn, user_id)
+
+
+async def set_mfa_policy(
+    conn: DbConnection, org_id: uuid.UUID, required_roles: list[str]
+) -> list[str]:
+    row = await fetchone(
+        conn,
+        """
+        UPDATE orgs SET settings = settings || jsonb_build_object('mfa_required_roles', %s::jsonb)
+        WHERE id = %s RETURNING settings -> 'mfa_required_roles' AS roles
+        """,
+        (Jsonb(required_roles), org_id),
+    )
+    assert row is not None
+    return list(row["roles"] or [])
+
+
+# --- Sessions -----------------------------------------------------------------
+
+
+async def list_sessions(
+    conn: DbConnection, user_id: uuid.UUID, current_session_id: uuid.UUID | None
+) -> list[DbRow]:
+    rows = await fetchall(
+        conn,
+        """
+        SELECT id, org_id, ip::text AS ip, user_agent, created_at, last_used_at, expires_at
+        FROM sessions
+        WHERE user_id = %s AND revoked_at IS NULL AND expires_at > now()
+        ORDER BY last_used_at DESC, id
+        """,
+        (user_id,),
+    )
+    for row in rows:
+        row["current"] = row["id"] == current_session_id
+    return rows
+
+
+async def revoke_all_sessions(
+    conn: DbConnection,
+    user_id: uuid.UUID,
+    *,
+    keep_current: bool,
+    current_session_id: uuid.UUID | None,
+) -> int:
+    if keep_current and current_session_id is not None:
+        return await _execute(
+            conn,
+            """
+            UPDATE sessions SET revoked_at = now()
+            WHERE user_id = %s AND revoked_at IS NULL AND id <> %s
+            """,
+            (user_id, current_session_id),
+        )
+    return await _execute(
+        conn,
+        "UPDATE sessions SET revoked_at = now() WHERE user_id = %s AND revoked_at IS NULL",
+        (user_id,),
+    )
+
+
+async def rotate_session(conn: DbConnection, session_id: uuid.UUID) -> tuple[str, str, datetime]:
+    token = new_session_token()
+    csrf = new_csrf_token()
+    row = await fetchone(
+        conn,
+        """
+        UPDATE sessions SET token_hash = %s, csrf_hash = %s
+        WHERE id = %s AND revoked_at IS NULL
+        RETURNING expires_at
+        """,
+        (sha256_hex(token), sha256_hex(csrf), session_id),
+    )
+    if row is None:
+        raise Unauthenticated("session is no longer valid")
+    return token, csrf, row["expires_at"]
 
 
 def as_user_context(result: AuthResult) -> AuthContext:

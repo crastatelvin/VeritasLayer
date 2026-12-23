@@ -114,6 +114,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON webhooks TO veritas_app;
 GRANT SELECT, INSERT, UPDATE ON webhook_deliveries TO veritas_app;
 -- Usage (0016_usage.sql): monthly meters written by ingest/explain in-band.
 GRANT SELECT, INSERT, UPDATE ON usage_meters TO veritas_app;
+-- MFA (0017_mfa_sessions.sql): recovery codes are one-time rows per user.
+GRANT SELECT, INSERT, UPDATE, DELETE ON mfa_recovery_codes TO veritas_app;
 
 -- Narrow cross-tenant lookups used before a tenant context exists (0003_auth.sql).
 GRANT EXECUTE ON FUNCTION vl_auth_memberships(uuid) TO veritas_app;

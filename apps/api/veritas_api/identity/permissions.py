@@ -57,6 +57,7 @@ class Permission(StrEnum):
     WEBHOOK_MANAGE = "webhook:manage"
     API_KEY_READ = "api_key:read"
     API_KEY_MANAGE = "api_key:manage"
+    ORG_MANAGE = "org:manage"
 
 
 _ALL = frozenset(Permission)
@@ -167,6 +168,7 @@ API_KEY_SCOPES: dict[Permission, frozenset[str] | None] = {
     Permission.WEBHOOK_MANAGE: frozenset({"admin"}),
     Permission.API_KEY_READ: frozenset({"read"}),
     Permission.API_KEY_MANAGE: frozenset({"admin"}),
+    Permission.ORG_MANAGE: frozenset({"admin"}),
 }
 
 # Routes reachable without authentication. Everything else must be declared.
@@ -193,6 +195,14 @@ ROUTE_PERMISSIONS: dict[tuple[str, str], Permission] = {
     # Identity and keys
     ("POST", "/v1/auth/logout"): Permission.SELF_READ,
     ("GET", "/v1/auth/me"): Permission.SELF_READ,
+    ("POST", "/v1/auth/mfa/enroll"): Permission.SELF_READ,
+    ("POST", "/v1/auth/mfa/verify"): Permission.SELF_READ,
+    ("POST", "/v1/auth/mfa/disable"): Permission.SELF_READ,
+    ("POST", "/v1/auth/mfa/recovery-codes"): Permission.SELF_READ,
+    ("PUT", "/v1/auth/mfa-policy"): Permission.ORG_MANAGE,
+    ("GET", "/v1/auth/sessions"): Permission.SELF_READ,
+    ("POST", "/v1/auth/sessions/revoke-all"): Permission.SELF_READ,
+    ("POST", "/v1/auth/sessions/rotate"): Permission.SELF_READ,
     ("GET", "/v1/api-keys"): Permission.API_KEY_READ,
     ("POST", "/v1/api-keys"): Permission.API_KEY_MANAGE,
     ("DELETE", "/v1/api-keys/{key_id}"): Permission.API_KEY_MANAGE,
@@ -351,6 +361,10 @@ async def enforce_route_permission(request: Request) -> None:
     principal = await _principal(request)
     if not has_permission(principal, permission):
         raise Forbidden(f"missing permission: {permission}")
+    if getattr(principal, "mfa_required", False) and permission is not Permission.SELF_READ:
+        raise Forbidden(
+            "MFA is required for your role in this organization; enroll at /security first"
+        )
 
 
 __all__ = [

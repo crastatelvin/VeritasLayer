@@ -29,6 +29,12 @@ PRIVILEGED_ROUTES = {
     ("GET", "/v1/exports/{export_id}/download"),
     ("GET", "/v1/audit-log"),
     ("GET", "/v1/audit-log/{event_id}"),
+    ("POST", "/v1/auth/mfa/verify"),
+    ("POST", "/v1/auth/mfa/disable"),
+    ("POST", "/v1/auth/mfa/recovery-codes"),
+    ("PUT", "/v1/auth/mfa-policy"),
+    ("POST", "/v1/auth/sessions/revoke-all"),
+    ("POST", "/v1/auth/sessions/rotate"),
     ("POST", "/v1/webhooks"),
     ("PATCH", "/v1/webhooks/{webhook_id}"),
     ("DELETE", "/v1/webhooks/{webhook_id}"),
@@ -188,6 +194,19 @@ async def test_privileged_actions_are_audited(api_client: httpx.AsyncClient, db_
     )
     assert report.status_code == 200, report.text
 
+    policy = await api_client.put(
+        "/v1/auth/mfa-policy", json={"required_roles": []}, headers=csrf_headers(api_client)
+    )
+    assert policy.status_code == 200, policy.text
+    rotated = await api_client.post("/v1/auth/sessions/rotate", headers=csrf_headers(api_client))
+    assert rotated.status_code == 204, rotated.text
+    revoked = await api_client.post(
+        "/v1/auth/sessions/revoke-all",
+        json={"keep_current": True},
+        headers=csrf_headers(api_client),
+    )
+    assert revoked.status_code == 204, revoked.text
+
     logout = await api_client.post("/v1/auth/logout", headers=csrf_headers(api_client))
     assert logout.status_code == 204
 
@@ -209,6 +228,9 @@ async def test_privileged_actions_are_audited(api_client: httpx.AsyncClient, db_
         "webhook.updated",
         "webhook.tested",
         "webhook.deleted",
+        "mfa.policy_changed",
+        "session.rotated",
+        "session.revoked_all",
         "auth.logout",
     ):
         assert expected in actions, f"missing access event: {expected}"

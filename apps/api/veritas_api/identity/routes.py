@@ -7,9 +7,10 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Query, Request, Response
 
-from ..db import tenant_connection
-from ..errors import NotFound
+from ..db import DbConnection, tenant_connection
+from ..errors import Forbidden, NotFound
 from ..ledger.access import append_access_event, default_project_id
+from ..log import current_request_id
 from ..settings import Settings
 from .dependencies import (
     ApiKeyManageDep,
@@ -25,19 +26,38 @@ from .schemas import (
     ApiKeySummary,
     AuthContext,
     LoginRequest,
+    MfaDisableRequest,
+    MfaEnrollResponse,
+    MfaPolicyRequest,
+    MfaPolicyResponse,
+    MfaRecoveryCodesRequest,
+    MfaRecoveryCodesResponse,
+    MfaVerifyRequest,
+    MfaVerifyResponse,
     OrgSummary,
     RegisterRequest,
+    RevokeAllSessionsRequest,
+    SessionList,
+    SessionSummary,
     UserSummary,
 )
 from .service import (
     as_user_context,
     create_api_key,
+    disable_mfa,
     enforce_login_rate_limit,
     list_api_keys,
+    list_sessions,
     login_user,
+    regenerate_recovery_codes,
     register_user,
+    revoke_all_sessions,
     revoke_api_key,
     revoke_session,
+    rotate_session,
+    set_mfa_policy,
+    start_mfa_enrollment,
+    verify_mfa_enrollment,
 )
 from .tokens import CSRF_COOKIE, SESSION_COOKIE
 
@@ -249,3 +269,140 @@ async def api_keys_revoke(
     if not found:
         raise NotFound("API key not found")
     return Response(status_code=204)
+
+
+# --- MFA and sessions ---------------------------------------------------------
+
+
+def _require_session_user(principal: Principal) -> uuid.UUID:
+    if principal.kind != "session" or principal.user_id is None:
+        raise Forbidden("this action requires a signed-in user")
+    return principal.user_id
+
+
+async def _log_security_event(
+    conn: DbConnection, principal: Principal, action: str, resource: str
+) -> None:
+    await append_access_event(
+        conn,
+        org_id=principal.org_id,
+        project_id=principal.project_id or await default_project_id(conn, principal.org_id),
+        actor=_actor(principal),
+        action=action,
+        resource=resource,
+        request_id=current_request_id(),
+    )
+
+
+@router.post("/v1/auth/mfa/enroll", response_model=MfaEnrollResponse)
+async def mfa_enroll(request: Request, principal: PrincipalDep) -> MfaEnrollResponse:
+    """Start TOTP enrollment: returns the secret and otpauth:// URI exactly once."""
+    user_id = _require_session_user(principal)
+    settings = _settings(request)
+    async with tenant_connection(settings, org_id=principal.org_id) as conn:
+        secret, uri = await start_mfa_enrollment(conn, settings, user_id)
+    return MfaEnrollResponse(secret=secret, otpauth_uri=uri)
+
+
+@router.post("/v1/auth/mfa/verify", response_model=MfaVerifyResponse)
+async def mfa_verify(
+    payload: MfaVerifyRequest, request: Request, principal: PrincipalDep
+) -> MfaVerifyResponse:
+    """Confirm enrollment with a TOTP code and return one-time recovery codes."""
+    user_id = _require_session_user(principal)
+    settings = _settings(request)
+    async with tenant_connection(settings, org_id=principal.org_id) as conn:
+        codes = await verify_mfa_enrollment(conn, settings, user_id, payload.code)
+        await _log_security_event(conn, principal, "mfa.enabled", f"user:{user_id}")
+    return MfaVerifyResponse(recovery_codes=codes)
+
+
+@router.post("/v1/auth/mfa/disable", status_code=204)
+async def mfa_disable(
+    payload: MfaDisableRequest, request: Request, principal: PrincipalDep
+) -> Response:
+    """Disable MFA. Requires the account password and a TOTP or recovery code."""
+    user_id = _require_session_user(principal)
+    settings = _settings(request)
+    async with tenant_connection(settings, org_id=principal.org_id) as conn:
+        await disable_mfa(conn, settings, user_id, payload.password, payload.code)
+        await _log_security_event(conn, principal, "mfa.disabled", f"user:{user_id}")
+    return Response(status_code=204)
+
+
+@router.post("/v1/auth/mfa/recovery-codes", response_model=MfaRecoveryCodesResponse)
+async def mfa_recovery_codes(
+    payload: MfaRecoveryCodesRequest, request: Request, principal: PrincipalDep
+) -> MfaRecoveryCodesResponse:
+    """Replace all recovery codes; the old codes stop working immediately."""
+    user_id = _require_session_user(principal)
+    settings = _settings(request)
+    async with tenant_connection(settings, org_id=principal.org_id) as conn:
+        codes = await regenerate_recovery_codes(
+            conn, settings, user_id, payload.password, payload.code
+        )
+        await _log_security_event(
+            conn, principal, "mfa.recovery_codes_regenerated", f"user:{user_id}"
+        )
+    return MfaRecoveryCodesResponse(recovery_codes=codes)
+
+
+@router.put("/v1/auth/mfa-policy", response_model=MfaPolicyResponse)
+async def mfa_policy(
+    payload: MfaPolicyRequest, request: Request, principal: PrincipalDep
+) -> MfaPolicyResponse:
+    """Require MFA for the given roles in this organization (Owner/Admin)."""
+    settings = _settings(request)
+    async with tenant_connection(settings, org_id=principal.org_id) as conn:
+        roles = await set_mfa_policy(conn, principal.org_id, payload.required_roles)
+        await _log_security_event(conn, principal, "mfa.policy_changed", "org:mfa-policy")
+    return MfaPolicyResponse(required_roles=roles)
+
+
+@router.get("/v1/auth/sessions", response_model=SessionList)
+async def sessions_list(request: Request, principal: PrincipalDep) -> SessionList:
+    user_id = _require_session_user(principal)
+    settings = _settings(request)
+    session_id = principal.session_id
+    assert session_id is not None
+    async with tenant_connection(settings, org_id=principal.org_id) as conn:
+        rows = await list_sessions(conn, user_id, session_id)
+    return SessionList(items=[SessionSummary.model_validate(row) for row in rows])
+
+
+@router.post("/v1/auth/sessions/revoke-all", status_code=204)
+async def sessions_revoke_all(
+    payload: RevokeAllSessionsRequest, request: Request, principal: PrincipalDep
+) -> Response:
+    """Revoke every session for this user (optionally keeping the current one)."""
+    user_id = _require_session_user(principal)
+    settings = _settings(request)
+    async with tenant_connection(settings, org_id=principal.org_id) as conn:
+        await revoke_all_sessions(
+            conn,
+            user_id,
+            keep_current=payload.keep_current,
+            current_session_id=principal.session_id,
+        )
+        await _log_security_event(conn, principal, "session.revoked_all", f"user:{user_id}")
+    response = Response(status_code=204)
+    if not payload.keep_current:
+        _clear_auth_cookies(response)
+    return response
+
+
+@router.post("/v1/auth/sessions/rotate", status_code=204)
+async def sessions_rotate(request: Request, principal: PrincipalDep) -> Response:
+    """Rotate the current session token and CSRF secret; the old tokens stop working."""
+    _require_session_user(principal)
+    session_id = principal.session_id
+    assert session_id is not None
+    settings = _settings(request)
+    async with tenant_connection(settings, org_id=principal.org_id) as conn:
+        token, csrf, expires_at = await rotate_session(conn, session_id)
+        await _log_security_event(
+            conn, principal, "session.rotated", f"session:{principal.session_id}"
+        )
+    response = Response(status_code=204)
+    _set_auth_cookies(response, settings, token=token, csrf=csrf, expires_at=expires_at)
+    return response

@@ -7,7 +7,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .tokens import API_KEY_SCOPES
 
@@ -41,11 +41,19 @@ class LoginRequest(_Strict):
     email: str
     password: str = Field(min_length=1, max_length=256)
     org_id: uuid.UUID | None = None
+    totp_code: str | None = Field(default=None, max_length=16)
+    recovery_code: str | None = Field(default=None, max_length=64)
 
     @field_validator("email")
     @classmethod
     def _valid_email(cls, value: str) -> str:
         return _normalize_email(value)
+
+    @model_validator(mode="after")
+    def _one_mfa_code(self) -> LoginRequest:
+        if self.totp_code is not None and self.recovery_code is not None:
+            raise ValueError("provide either totp_code or recovery_code, not both")
+        return self
 
 
 class ApiKeyCreateRequest(_Strict):
@@ -115,3 +123,77 @@ class ApiKeyCreated(ApiKeySummary):
 class ApiKeyList(BaseModel):
     items: list[ApiKeySummary]
     next_cursor: str | None = None
+
+
+class MfaEnrollResponse(BaseModel):
+    secret: str
+    otpauth_uri: str
+
+
+class MfaVerifyRequest(_Strict):
+    code: str = Field(min_length=6, max_length=16)
+
+
+class MfaVerifyResponse(BaseModel):
+    """Recovery codes are returned once at enrollment; only hashes are stored."""
+
+    enabled: bool = True
+    recovery_codes: list[str]
+
+
+class MfaDisableRequest(_Strict):
+    password: str = Field(min_length=1, max_length=256)
+    code: str = Field(min_length=6, max_length=64)
+
+
+class MfaRecoveryCodesRequest(_Strict):
+    password: str = Field(min_length=1, max_length=256)
+    code: str = Field(min_length=6, max_length=64)
+
+
+class MfaRecoveryCodesResponse(BaseModel):
+    recovery_codes: list[str]
+
+
+class MfaPolicyRequest(_Strict):
+    required_roles: list[str] = Field(default_factory=list, max_length=7)
+
+    @field_validator("required_roles")
+    @classmethod
+    def _known_roles(cls, value: list[str]) -> list[str]:
+        known = {
+            "owner",
+            "admin",
+            "compliance_officer",
+            "approver",
+            "developer",
+            "auditor",
+            "viewer",
+        }
+        unknown = sorted(set(value) - known)
+        if unknown:
+            raise ValueError(f"unknown roles: {unknown}")
+        return sorted(set(value))
+
+
+class MfaPolicyResponse(BaseModel):
+    required_roles: list[str]
+
+
+class SessionSummary(BaseModel):
+    id: uuid.UUID
+    org_id: uuid.UUID
+    ip: str | None
+    user_agent: str | None
+    created_at: datetime
+    last_used_at: datetime
+    expires_at: datetime
+    current: bool
+
+
+class SessionList(BaseModel):
+    items: list[SessionSummary]
+
+
+class RevokeAllSessionsRequest(_Strict):
+    keep_current: bool = True
