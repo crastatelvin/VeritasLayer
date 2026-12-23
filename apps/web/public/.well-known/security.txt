@@ -1,0 +1,7 @@
+# RFC 9116 security contact information. Expires yearly; see SECURITY.md.
+Contact: mailto:security@veritaslayer.dev
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: en
+Canonical: https://veritaslayer.dev/.well-known/security.txt
+Policy: https://github.com/crastatelvin/VeritasLayer/blob/master/SECURITY.md
+Acknowledgments: https://github.com/crastatelvin/VeritasLayer/blob/master/docs/security/BUG_BOUNTY.md

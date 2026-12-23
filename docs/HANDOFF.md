@@ -15,7 +15,7 @@
 | Design status | Approved — [`docs/DESIGN.md`](./DESIGN.md) v2.0 |
 | Plan status | Active — [`docs/IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) v2.0 |
 | Current milestone | **M4 — Enterprise hardening** (in progress: M4.1–M4.9 done; M0–M3 complete) |
-| Next task | **M4.10 — Security review** |
+| Next task | **M4.10** (all deliverables done; external pentest booking pending) |
 | In progress | none |
 | Blockers | none |
 | LLM keys | none set; zero-key mode is the default and required for all tests |
@@ -43,6 +43,15 @@
 ---
 
 ## 3. Session log (newest first)
+
+### 2026-12-23 — M4.10 security review (deliverables)
+
+- **Done:** M4.10 deliverables — threat model fully reviewed for M4.10 (refreshed §9 control statuses, §10 inventory, new residual risks for SSO JIT, outbound SSRF and rate-limit fail-open); `scripts/sbom.py` generating a deterministic CycloneDX 1.5 SBOM (248 components) from the Python environment and both npm lockfiles; `scripts/security_scan.py`, an HTTP security baseline (headers, cookie flags, authn boundaries, error hygiene, CORS, CSRF/Origin, body limits, content types, traversal) that substitutes for ZAP (no Java here); `SECURITY.md`, `apps/web/public/.well-known/security.txt`, `docs/security/BUG_BOUNTY.md` and `docs/security/PENTEST_SCOPE.md` published.
+- **Verified:** the security baseline reports only informational findings (HSTS/Secure cookie on plain-HTTP localhost). gitleaks, pip-audit and npm audit are green in CI. Internal scans show no high/critical findings.
+- **Remaining:** an external penetration test must be booked and run; this cannot be done from the workspace, so the tracker task stays `[~]` until it is.
+- **Next task:** M4.11 (documentation set) can proceed in parallel once the pentest is booked/handled.
+- **Decisions:** ZAP was replaced by an in-repo HTTP baseline because no Java runtime is available; the SBOM is generated from the installed environment plus committed lockfiles so it is reproducible and diffable; the bounty brief and pentest scope are drafts with placeholder reward bands pending budget.
+- **Working tree:** clean on `master` after commit.
 
 ### 2026-12-23 — M4.9 deployment artifacts + DR
 

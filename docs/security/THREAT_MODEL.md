@@ -2,13 +2,13 @@
 
 | Field | Value |
 |---|---|
-| Status | Living document — reviewed for **M0.8** on 2026-12-21 against DESIGN §11.1 and §5.10 |
+| Status | Living document — reviewed for **M4.10** on 2026-12-23 against DESIGN §11.1 and §5.10 |
 | Design source | [`docs/DESIGN.md`](../DESIGN.md) — §1.3 invariants, §5.3–§5.10 ledger and crypto, §11 security and privacy |
 | Companion | [`docs/security/DATA_MAP.md`](./DATA_MAP.md) — data categories, flows, storage and retention |
 | Tracker | [`docs/TRACKER.md`](../TRACKER.md) — implementation status per milestone |
-| Next formal review | **M4.10 Security review** (update before GA; also review on any new trust boundary, external integration or schema/crypto change) |
+| Next formal review | **M5.6 launch gate** (also review on any new trust boundary, external integration or schema/crypto change) |
 
-> This document describes the **design target** and how each threat is controlled and verified. It is not a claim that every control is already shipped: implementation status is tracked honestly in the last column of each table and in [`docs/TRACKER.md`](../TRACKER.md). At M0 only the foundations exist (verifier core, API security middleware, identity schema with RLS, CI scans).
+> This document describes the **design target** and how each threat is controlled and verified. It is not a claim that every control is perfect: implementation status is tracked honestly in the last column of each table and in [`docs/TRACKER.md`](../TRACKER.md). As of the M4.10 review, M0–M4 core functionality is implemented and verified; open items are listed in §11.
 
 ---
 
@@ -162,7 +162,7 @@ VeritasLayer must never imply stronger guarantees than the cryptography and proc
 
 ## 6. STRIDE analysis
 
-The categories below are a direct review of the DESIGN §11.1 table — the six STRIDE categories plus its additional **Supply chain** row — against the detailed controls in §5, §9 and §11.2–§11.4. **Status** reflects the repository at M0.8: `M0` items exist today; `Planned (Mx.y)` items are tracked in [`docs/TRACKER.md`](../TRACKER.md) and are not yet claimed as done.
+The categories below are a direct review of the DESIGN §11.1 table — the six STRIDE categories plus its additional **Supply chain** row — against the detailed controls in §5, §9 and §11.2–§11.4. **Status** in these tables reflects the M0.8 baseline review: `M0` items existed then and `Planned (Mx.y)` items were tracked in [`docs/TRACKER.md`](../TRACKER.md). For the current state see §9 and §10, refreshed in the M4.10 review.
 
 ### 6.1 Spoofing
 
@@ -303,35 +303,35 @@ DESIGN §11.4 and the OWASP LLM Top 10 (2025) mapping. The explainability subsys
 
 Mapped from DESIGN §11.2. Target: OWASP ASVS L2 (L3 for authentication, session, cryptography, access control).
 
-| Area | Controls | Status |
+| Area | Controls | Status (M4.10) |
 |---|---|---|
-| Input validation | Pydantic v2 strict models; unknown fields rejected on ingest/security-sensitive endpoints; body/event size and batch limits; depth limits | Settings/error foundations **M0**; ingest limits Planned (M1.6) |
-| SQL | Parameterised queries only; no string-built SQL; raw psycopg3 with org scoping; no ORM | Migrations + tests **M0**; runtime Planned (M1.1+) |
-| Output encoding | React escapes by default; no `dangerouslySetInnerHTML`; evidence/LLM text rendered as text | **M0** skeleton; enforced in review/E2E (M4.12) |
-| Security headers / CSP | `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`/`frame-ancestors 'none'`, CSP `default-src 'self'`, HSTS in prod | Headers middleware **M0**; CSP/HSTS hardening Planned (M4.6) |
-| CORS | Explicit allowlist from config; production refuses `*` with credentials | **M0** (settings validation + middleware) |
-| CSRF | Double-submit token bound to session + same-origin `Origin` for cookie-auth mutations; API keys exempt | Planned (M1.4) |
-| SSRF | `safe_http`: scheme allowlist, DNS + private/loopback/link-local/metadata rejection, re-resolve each attempt, no redirects, timeouts, egress proxy allowlist in prod | Planned (M3.11, M4.6) |
-| File uploads | None in v2.0; exports are server-generated ZIPs with safe filenames | Planned (M1.10) |
-| Error handling | RFC 9457 `problem+json` with safe detail, `code`, `request_id`; internal errors return request ID only; production refuses debug | **M0** |
-| Logging | JSON logs with `request_id`, `org_id`, `user_id`/`key_id`, route, status, latency; never payloads/tokens/cookies/Authorization/provider keys; scrubber + tests | JSON logging + request IDs **M0**; scrub tests Planned (M4.6) |
-| Secrets | Environment/KMS/secret manager; `.env` ignored; `.env.example` placeholders; CI secrets via GitHub; production refuses insecure defaults and local keys without explicit opt-in | **M0** |
-| Scanning | gitleaks (full history), pip-audit, npm audit in CI; Semgrep + CodeQL, Trivy, ZAP baseline (P1) | gitleaks + pip-audit + npm audit **M0**; SAST/DAST Planned (M4.6, M4.10) |
-| Disclosure / pentest | `security.txt`, responsible disclosure policy, bug bounty before GA, external penetration test before GA; high/critical findings block GA | Planned (M4.10, M5.6) |
-| Frontend | TypeScript strict, token-only styles, status never colour-only, accessible components; no secrets in bundle | Skeleton + token sheet **M0**; ESLint/Vitest/axe Planned (M4.12, M5.5) |
+| Input validation | Pydantic v2 strict models; unknown fields rejected on ingest/security-sensitive endpoints; body/event size and batch limits; depth limits; bounded OTLP decoder | **Implemented** across ingest, OTLP, lifecycle, policy and export paths |
+| SQL | Parameterised queries only; no string-built SQL without a static-fragment `noqa`; raw psycopg3 with org scoping; no ORM | **Implemented**; S608 lint and forced-RLS tests |
+| Output encoding | React escapes by default; no `dangerouslySetInnerHTML`; search snippets parsed into text segments; audit-packet HTML escaped | **Implemented**; axe E2E on every console screen |
+| Security headers / CSP | `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`/`frame-ancestors 'none'`, CSP `default-src 'self'`, Permissions-Policy, HSTS in production | **Implemented** (M4.6) |
+| CORS | Explicit allowlist from config; production refuses `*` with credentials | **Implemented** |
+| CSRF | Double-submit token bound to session + same-origin `Origin` for cookie-auth mutations; API keys exempt | **Implemented**; generated test covers every mutating route (M4.6) |
+| SSRF | Scheme allowlist, DNS + private/loopback/link-local/metadata rejection, re-resolve at delivery, no redirects, timeouts | **Implemented** for webhooks (creation + delivery) and OIDC issuers (M3.11, M4.3, M4.6); egress proxy is a deployment control |
+| File uploads | None in v2.0; exports are server-generated ZIPs with safe filenames | **Implemented** |
+| Error handling | RFC 9457 `problem+json` with safe detail, `code`, `request_id`; internal errors return request ID only; production refuses debug | **Implemented**; scan checks error hygiene |
+| Logging | JSON logs with `request_id`, `org_id`, `user_id`/`key_id`, route, status, latency; never payloads/tokens/cookies/Authorization/provider keys; scrubber + tests | **Implemented**; `scrub()` redacts bearer tokens, secret assignments, `vl_live_`/`sk-` keys and JWTs (M4.6) |
+| Secrets | Environment/KMS/secret manager; `.env` ignored; `.env.example` placeholders; production refuses insecure defaults and local keys without explicit opt-in | **Implemented** |
+| Scanning | gitleaks (full history), pip-audit, npm audit in CI; Semgrep + CodeQL configs committed; SBOM script; HTTP baseline scan | **Implemented** where tooling exists; ZAP needs Java and is replaced by `scripts/security_scan.py`; Trivy is a deployment follow-up |
+| Disclosure / pentest | `SECURITY.md`, `security.txt`, bug bounty brief, external penetration test before GA; high/critical findings block GA | **Drafted** (M4.10); pentest booking is an external action still pending |
+| Frontend | TypeScript strict, token-only styles, status never colour-only, accessible components; no secrets in bundle | **Implemented**; Playwright + axe on every screen |
 
 ---
 
-## 10. Control status at M0.8 (what exists today)
+## 10. Control status at M4.10 (what exists today)
 
 Honest inventory so this document cannot be mistaken for a description of shipped security:
 
-- **Verifier core (`packages/verifier`)** — RFC 8785 JCS wrapper, `vl:event:v1` hash + chain checks, RFC 6962/9162 Merkle tree + inclusion/consistency proofs, `vl:checkpoint:v1` Ed25519/ECDSA P-256 signing + trust-anchor/key-window checks, bundle manifest/key schema + file digest verification. 79 tests, Hypothesis mutation properties, 100% branch coverage on verifier core.
-- **API foundations** — typed settings with production validation (refuses debug, weak/empty session secret or API-key pepper, insecure cookies, `*` CORS, local keys without opt-in), JSON logging + request IDs, RFC 9457 errors, security headers, CORS allowlist, `/healthz`, `/readyz` (DB + migrations probe), `/metrics` (unprotected in dev; protection planned M4.7), `/v1/version`.
-- **Identity schema** — `0001_identity.sql`: orgs, users, org memberships, projects, environments, project members, sessions, API keys; RLS enabled and forced on all seven tenant tables; local Postgres helper on `127.0.0.1:55432` with trust auth (local dev only).
-- **Web skeleton** — strict TypeScript, token layer with light/dark themes, honest not-connected states (no fabricated metrics), no telemetry, theme-only browser storage.
-- **CI** — backend job (Postgres 18 service, ruff, mypy strict, pytest coverage, pip-audit), web job (`npm ci`, typecheck, build, npm audit), full-history gitleaks with a narrow documentation-placeholder allowlist, docs link check; actions pinned by commit SHA; minimal `permissions: contents: read`.
-- **Not yet implemented (do not claim as controls):** ledger schema/grants/triggers, crypto module, object store, auth API, redaction engine, ingest, workers/checkpoints, query API, offline CLI, exports, tamper/fault suites, audit-of-auditors, explainability, policies/approvals/incidents, retention/DSAR, search/webhooks, RBAC matrix, MFA/SSO, SSRF-safe webhooks, SAST/DAST, SBOM, pentest.
+- **Ledger** (`packages/verifier` + `apps/api`): RFC 8785 JCS, `vl:event:v1` hash chains, RFC 6962/9162 Merkle proofs, signed checkpoints with trust anchors, bundle manifest/digest verification, offline CLI, tombstones for erasure/retention, forced RLS plus append-only triggers, tamper/fault suites.
+- **Crypto and storage**: per-event AES-256-GCM keys wrapped by a tenant DEK (KMS/local), write-once object store, crypto-shredding with an append-only destroyed-key audit, restore drill with audit replay.
+- **Identity and access**: sessions with idle + absolute expiry, rotation and revoke-all, TOTP MFA with replay protection and recovery codes, per-org MFA policy, OIDC SSO with PKCE/state/nonce and JIT group mapping, API-key scopes, a central RBAC matrix covering every route, CSRF and rate limiting.
+- **Governance**: policies with a CEL sandbox, approvals with two-person rules, incidents with Art. 73 clocks, compliance center with signed attestations, retention/legal hold/DSAR, search, audit log, live tail, signed webhooks, usage meters and plan limits, exports and audit packets.
+- **Operations**: observability metrics/dashboard/alerts, `/metrics` protection, deployment artifacts and a runbook, load harness with documented results, SBOM script, HTTP security baseline.
+- **Open items:** external penetration test and bug bounty launch (external), Trivy/container scanning (needs images), semantic SAST execution in CI, reference-deployment performance validation and a 24 h soak (§12, `docs/SCALING.md`).
 
 ---
 
@@ -347,6 +347,9 @@ Honest inventory so this document cannot be mistaken for a description of shippe
 | Local dev Postgres trust auth | `127.0.0.1:55432` uses trust auth for developer convenience | Loopback only; non-superuser runtime role + grants arrive with ledger schema; never exposed beyond localhost | M1.1, M4.9 |
 | Anchoring is optional | Without RFC 3161/Rekor, existence proof relies on the pinned signing key and operator honesty over time | Anchoring configurable per org; failure raises integrity alert and is visible in UI; anchor verification in CLI; Rekor P1 | M1.9, M1.10, M6.4 |
 | Third-party dependencies and CI actions | Any dependency can be compromised; pinned SHAs reduce but do not remove risk | Lockfiles, audits, minimal permissions, Renovate/Dependabot with review, SBOM/signing (P1), external pentest | Continuous; M4.10 |
+| SSO JIT provisioning is only as strong as the IdP | A compromised IdP account can sign in as any allowed-domain user; group mapping can grant admin | Domain allowlists, verified-email requirement, never grants Owner, existing roles preserved, every SSO login ledgered; IdP hardening is the customer's responsibility | M4.10, M5.6 |
+| Webhook/OIDC outbound requests can be abused for SSRF | Operator-configured URLs are fetched by the server; DNS can change between validation and use | HTTPS-only, DNS resolution with non-global address rejection at creation and delivery, no redirects, admin-only configuration; egress proxy recommended in production | M4.10 |
+| Rate limiting fails open if the counter store is unavailable | Availability was chosen over strict enforcement to avoid a self-inflicted outage | The limiter logs and serves; per-login limits remain; monitor `rate_limit_unavailable` | M4.10 |
 | Legal documents are drafts until counsel review | ToS, DPA, privacy policy, DPIA, acceptable use are not legal advice | Legal counsel reviews before GA; data map feeds the DPA/privacy policy | M4.11, M5.6 |
 | Guest Auditor / P1 features | Time-boxed guest access and enterprise identity extensions are post-GA | Scoped read-only grants, watermarking, every view ledgered, planned M6.1–M6.2 | M6 |
 | Multi-region / residency expansion | v2.0 pins an org to one region; later multi-region adds replication paths | No cross-region replication without Enterprise contract; region recorded per org and provider | M6.3 |
@@ -370,6 +373,7 @@ Honest inventory so this document cannot be mistaken for a description of shippe
 
 ## 13. Review record and maintenance
 
+- **M4.10 review (2026-12-23):** full update after M0–M4 delivery. Re-checked every STRIDE row and the verification map against shipped code and tests; refreshed §9 control statuses and §10 inventory; added residual risks for SSO JIT trust, webhook/OIDC SSRF and rate-limit fail-open. Published `SECURITY.md`, `security.txt`, the bug bounty brief and the pentest scope. Internal scanning: gitleaks, pip-audit and npm audit are green in CI; the local HTTP baseline (`scripts/security_scan.py`, ZAP equivalent without Java) reports no high/medium findings; an SBOM is generated by `scripts/sbom.py`. External pentest booking remains open.
 - **M0.8 review (2026-12-21):** DESIGN §11.1 table (six STRIDE categories + supply chain) reviewed line-by-line against its controls; ledger abuse cases reviewed against §5.10; AI-specific risks reviewed against §11.4; every control mapped to a verification and milestone; no control gaps found in the design. Two implementation caveats recorded explicitly: (1) most application controls are still planned (see §10), and (2) the trust boundary for local/CE key custody is weaker than cloud KMS and is called out as a residual risk. Links added from DESIGN §5.9 and §11.1/§11.5 to this document and the data map.
 - **Triggers for an out-of-cycle update:** new external integration or sub-processor; new authentication method; change to canonical envelope, hash formula, Merkle/checkpoint spec, bundle format or trust model (requires ADR + DESIGN + verifier tests + tracker together); new data category or retention behaviour; security incident or near miss; new deployment mode.
 - **Scheduled reviews:** M4.10 security review (full update, SBOM, pentest scope); M5.6 launch gate; at least annually after GA.
