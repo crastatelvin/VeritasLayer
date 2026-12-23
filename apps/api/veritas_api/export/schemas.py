@@ -14,7 +14,7 @@ class _Strict(BaseModel):
 
 
 class ExportCreateRequest(_Strict):
-    kind: Literal["evidence_bundle", "proof_bundle"] = "proof_bundle"
+    kind: Literal["evidence_bundle", "proof_bundle", "audit_packet"] = "proof_bundle"
     project_id: uuid.UUID | None = None
     stream_ids: list[str] = Field(default_factory=list, max_length=100)
     decision_ids: list[str] = Field(default_factory=list, max_length=1000)

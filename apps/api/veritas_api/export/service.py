@@ -9,6 +9,7 @@ storage. Every download appends an ``access.logged`` event to the access stream.
 from __future__ import annotations
 
 import asyncio
+import html
 import io
 import tempfile
 import uuid
@@ -24,7 +25,7 @@ from veritas_verify.bundle import BundleManifest, BundleStream, KeyEntry
 from veritas_verify.canonical import canonicalize, format_hash, parse_hash, sha256_bytes
 from veritas_verify.checkpoints import PublicKey
 from veritas_verify.merkle import MerkleTree
-from veritas_verify.verify import VerifyOptions, verify_bundle
+from veritas_verify.verify import TOMBSTONE_EVENTS, VerifyOptions, verify_bundle
 
 from ..crypto import (
     LocalKeyProvider,
@@ -34,10 +35,10 @@ from ..crypto import (
     unwrap_event_key,
 )
 from ..db import DbConnection, DbRow, execute, fetchall, fetchone, tenant_connection
-from ..errors import Conflict, NotFound, ValidationFailed
+from ..errors import Conflict, Gone, NotFound, ValidationFailed
 from ..identity.dependencies import Principal, scoped_project_id
 from ..jobs.queue import enqueue
-from ..ledger.access import append_access_event, default_project_id
+from ..ledger.access import append_access_event, append_inline_event, default_project_id
 from ..ledger.checkpoints import checkpoint_stream
 from ..ledger.keys import get_or_create_tenant_dek
 from ..log import current_request_id, get_logger
@@ -330,7 +331,7 @@ async def _build_bundle(
     params: dict[str, Any] = export["params"]
     project_id = export["project_id"]
     kind = export["kind"]
-    mode = "full" if kind == "evidence_bundle" else "proof"
+    mode = "proof" if kind == "proof_bundle" else "full"
     include_payloads = params.get("include_payloads", "none")
 
     ranges = await _selected_stream_ranges(conn, org_id, params, project_id)
@@ -436,7 +437,190 @@ async def _build_bundle(
     )
     if not report.ok:
         raise ExportBuildError("bundle failed self-verification: " + "; ".join(report.errors[:5]))
+    if kind == "audit_packet":
+        summary = _packet_summary(
+            export=export,
+            params=params,
+            streams=streams,
+            events=all_events,
+            checkpoints=checkpoints,
+            proofs=proofs,
+            manifest_hash=format_hash(sha256_bytes(manifest_bytes)),
+            fingerprints=required_fingerprints,
+            verification=report,
+        )
+        bundle_dir.joinpath("summary.json").write_bytes(canonicalize(summary))
+        bundle_dir.joinpath("report.html").write_text(_render_report(summary), encoding="utf-8")
     return manifest_bytes
+
+
+def _packet_summary(
+    *,
+    export: DbRow,
+    params: dict[str, Any],
+    streams: list[BundleStream],
+    events: list[DbRow],
+    checkpoints: list[dict[str, Any]],
+    proofs: list[dict[str, Any]],
+    manifest_hash: str,
+    fingerprints: list[str],
+    verification: Any,
+) -> dict[str, Any]:
+    tombstones = [
+        str(event["event_id"]) for event in events if event["event_type"] in TOMBSTONE_EVENTS
+    ]
+    export_id = str(export["id"])
+    filename = f"veritas-export-{export_id}.zip"
+    return {
+        "export_id": export_id,
+        "kind": export["kind"],
+        "org_id": str(export["org_id"]),
+        "project_id": str(export["project_id"]) if export["project_id"] else None,
+        "generated_at": isoformat_z(utcnow()),
+        "scope": params,
+        "streams": [stream.model_dump(mode="json") for stream in streams],
+        "event_count": len(events),
+        "checkpoint_count": len(checkpoints),
+        "proof_count": len(proofs),
+        "tombstone_event_ids": tombstones,
+        "key_fingerprints_required": fingerprints,
+        "manifest_hash": manifest_hash,
+        "verification": {
+            "ok": bool(verification.ok),
+            "mode": verification.mode,
+            "events": verification.events,
+            "checkpoints": verification.checkpoints,
+            "proofs": verification.proofs,
+            "payloads": verification.payloads,
+            "tombstones": len(verification.tombstones),
+            "errors": list(verification.errors[:20]),
+        },
+        "verify_command": (f"veritas-verify {filename} --trust <fingerprint>"),
+        "integrity_statement": (
+            "The events in this packet are signed-ledger records: each stream forms a "
+            "SHA-256 hash chain and every included prefix is committed to by an Ed25519 "
+            "checkpoint signed with the organization's signing key. Included payloads "
+            "match their committed plaintext hashes. Tombstone events record expected "
+            "erasures or retention expiry; they are not integrity failures. This packet "
+            "does not prove that the recorded agent behavior itself was honest, nor that "
+            "any human attestation was wise."
+        ),
+    }
+
+
+def _render_report(summary: dict[str, Any]) -> str:
+    """Render the print-ready audit packet report (no external assets)."""
+    escape = html.escape
+
+    def cell(value: Any) -> str:
+        return f"<td>{escape(str(value))}</td>"
+
+    stream_rows = "".join(
+        "<tr>"
+        + cell(stream["stream_id"])
+        + cell(stream["from_seq"])
+        + cell(stream["to_seq"])
+        + cell(stream["event_count"])
+        + cell(stream["checkpoint_to_seq"])
+        + "</tr>"
+        for stream in summary["streams"]
+    )
+    scope_rows = "".join(
+        f'<tr><th scope="row">{escape(str(name))}</th><td>{escape(str(value))}</td></tr>'
+        for name, value in summary["scope"].items()
+        if value not in (None, "", [])
+    )
+    fingerprint_items = "".join(
+        f"<li><code>{escape(fingerprint)}</code></li>"
+        for fingerprint in summary["key_fingerprints_required"]
+    )
+    tombstone_block = (
+        f"<p><strong>{len(summary['tombstone_event_ids'])}</strong> tombstone event(s) "
+        "cover expected erasure or retention expiry; the verifier reports them as "
+        "expected erasures, not errors.</p>"
+        if summary["tombstone_event_ids"]
+        else "<p>No tombstone events are included in this scope.</p>"
+    )
+    verification = summary["verification"]
+    verified_label = "passed" if verification["ok"] else "FAILED"
+    css = (
+        ":root { color-scheme: light; }",
+        "body { font-family: ui-sans-serif, system-ui, sans-serif; margin: 2rem auto; "
+        "max-width: 60rem; padding: 0 1rem; color: #1a1a1a; line-height: 1.5; }",
+        "h1 { font-size: 1.6rem; margin-bottom: 0.25rem; }",
+        "h2 { font-size: 1.1rem; margin-top: 2rem; border-bottom: 1px solid #ccc; "
+        "padding-bottom: 0.25rem; }",
+        "table { border-collapse: collapse; width: 100%; margin-top: 0.75rem; font-size: 0.9rem; }",
+        "th, td { border: 1px solid #ccc; padding: 0.35rem 0.5rem; text-align: left; "
+        "vertical-align: top; }",
+        'th[scope="row"] { width: 12rem; background: #f4f4f4; }',
+        "code, pre { font-family: ui-monospace, monospace; font-size: 0.85rem; "
+        "background: #f4f4f4; }",
+        "pre { padding: 0.75rem; overflow-x: auto; }",
+        ".statement { border-left: 4px solid #444; padding-left: 1rem; }",
+        "footer { margin-top: 2.5rem; border-top: 1px solid #ccc; padding-top: 0.75rem; "
+        "font-size: 0.8rem; color: #555; }",
+        "@media print { body { margin: 0; max-width: none; } h2 { page-break-after: avoid; } }",
+    )
+    lines = [
+        "<!doctype html>",
+        '<html lang="en">',
+        "<head>",
+        '<meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        f"<title>VeritasLayer audit packet {escape(summary['export_id'])}</title>",
+        "<style>",
+        *(f"  {rule}" for rule in css),
+        "</style>",
+        "</head>",
+        "<body>",
+        "<h1>VeritasLayer audit packet</h1>",
+        f"<p>Export <code>{escape(summary['export_id'])}</code> · "
+        f"generated {escape(summary['generated_at'])}</p>",
+        "",
+        "<h2>Scope</h2>",
+        "<table>",
+        "<tbody>",
+        '<tr><th scope="row">Organization</th>'
+        f"<td><code>{escape(summary['org_id'])}</code></td></tr>",
+        '<tr><th scope="row">Project</th>'
+        f"<td><code>{escape(str(summary['project_id'] or 'all projects'))}</code></td></tr>",
+        '<tr><th scope="row">Manifest hash</th>'
+        f"<td><code>{escape(summary['manifest_hash'])}</code></td></tr>",
+        scope_rows,
+        "</tbody>",
+        "</table>",
+        "",
+        "<h2>Coverage</h2>",
+        "<table>",
+        "<thead><tr><th>Stream</th><th>From seq</th><th>To seq</th><th>Events</th>"
+        "<th>Checkpoint through</th></tr></thead>",
+        f"<tbody>{stream_rows}</tbody>",
+        "</table>",
+        f"<p>{summary['event_count']} event(s), {summary['checkpoint_count']} "
+        f"checkpoint(s), {summary['proof_count']} proof(s).</p>",
+        tombstone_block,
+        "",
+        "<h2>Integrity statement</h2>",
+        f'<p class="statement">{escape(summary["integrity_statement"])}</p>',
+        f"<p>Self-verification: <strong>{verified_label}</strong> in "
+        f"{escape(str(verification['mode']))} mode.</p>",
+        "",
+        "<h2>Verify offline</h2>",
+        "<p>Run the standalone verifier with no network access:</p>",
+        f"<pre>{escape(summary['verify_command'])}</pre>",
+        "<p>Trusted signing-key fingerprints for this packet:</p>",
+        f"<ul>{fingerprint_items}</ul>",
+        "<p>Exit code 0 means the packet is valid; 1 means invalid; "
+        "2 means a usage or IO error.</p>",
+        "",
+        "<footer>Generated by VeritasLayer. The ledger proves what was recorded and "
+        "that it was not altered; it does not prove that the recorded agent behavior "
+        "was honest.</footer>",
+        "</body>",
+        "</html>",
+    ]
+    return "\n".join(lines) + "\n"
 
 
 def _write_bundle_files(
@@ -508,6 +692,25 @@ async def build_export(
             (object_key, manifest_hash, settings.export_ttl_days, export_id),
         )
         assert updated is not None
+        requested_by = updated["requested_by"]
+        await append_inline_event(
+            conn,
+            org_id=updated["org_id"],
+            project_id=(updated["project_id"] or await default_project_id(conn, updated["org_id"])),
+            stream_id="governance",
+            event_type="export.completed",
+            actor=(
+                {"type": "user", "id": str(requested_by)}
+                if requested_by is not None
+                else {"type": "system", "id": "vl-worker"}
+            ),
+            payload_inline={
+                "export_id": str(export_id),
+                "kind": updated["kind"],
+                "manifest_hash": format_hash(updated["manifest_hash"]),
+                "object_ref": updated["object_ref"],
+            },
+        )
         return updated
     except Exception as exc:
         log.exception(
@@ -621,7 +824,7 @@ async def download_export(
     if row["status"] != "ready":
         raise Conflict(f"export is {row['status']}, not ready")
     if row["expires_at"] is not None and row["expires_at"] <= datetime.now(UTC):
-        raise Conflict("export has expired")
+        raise Gone("export has expired")
     if principal.project_id is not None and row["project_id"] != principal.project_id:
         raise NotFound("Export not found")
 

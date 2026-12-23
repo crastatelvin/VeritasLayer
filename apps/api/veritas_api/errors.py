@@ -85,6 +85,12 @@ class Conflict(VeritasError):
     title = "Conflict"
 
 
+class Gone(VeritasError):
+    status_code = 410
+    code = "gone"
+    title = "Gone"
+
+
 class IdempotencyKeyReused(Conflict):
     code = "idempotency_key_reused"
     title = "Idempotency Key Reused"

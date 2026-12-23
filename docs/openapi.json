@@ -2889,7 +2889,8 @@
             "default": "proof_bundle",
             "enum": [
               "evidence_bundle",
-              "proof_bundle"
+              "proof_bundle",
+              "audit_packet"
             ],
             "title": "Kind",
             "type": "string"
