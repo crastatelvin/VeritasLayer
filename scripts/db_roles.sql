@@ -112,6 +112,8 @@ GRANT EXECUTE ON FUNCTION vl_retention_orgs(integer) TO veritas_app;
 -- deliveries are an attempt log written by the API and the delivery worker.
 GRANT SELECT, INSERT, UPDATE, DELETE ON webhooks TO veritas_app;
 GRANT SELECT, INSERT, UPDATE ON webhook_deliveries TO veritas_app;
+-- Usage (0016_usage.sql): monthly meters written by ingest/explain in-band.
+GRANT SELECT, INSERT, UPDATE ON usage_meters TO veritas_app;
 
 -- Narrow cross-tenant lookups used before a tenant context exists (0003_auth.sql).
 GRANT EXECUTE ON FUNCTION vl_auth_memberships(uuid) TO veritas_app;

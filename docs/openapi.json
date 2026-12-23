@@ -4421,6 +4421,80 @@
         "title": "OrgSummary",
         "type": "object"
       },
+      "PlanResponse": {
+        "properties": {
+          "plan": {
+            "title": "Plan",
+            "type": "string"
+          },
+          "plan_name": {
+            "title": "Plan Name",
+            "type": "string"
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/PlanSummary"
+            },
+            "title": "Plans",
+            "type": "array"
+          },
+          "soft_cap_ratio": {
+            "title": "Soft Cap Ratio",
+            "type": "number"
+          }
+        },
+        "required": [
+          "plan",
+          "plan_name",
+          "soft_cap_ratio",
+          "plans"
+        ],
+        "title": "PlanResponse",
+        "type": "object"
+      },
+      "PlanSummary": {
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "limits": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Limits",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "description",
+          "current",
+          "limits"
+        ],
+        "title": "PlanSummary",
+        "type": "object"
+      },
       "PolicyActivateRequest": {
         "additionalProperties": false,
         "properties": {
@@ -6141,6 +6215,128 @@
           "attributes"
         ],
         "title": "TraceSpan",
+        "type": "object"
+      },
+      "UsageMetric": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "soft_cap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Soft Cap"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "warning",
+              "exceeded",
+              "unlimited"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "metric",
+          "label",
+          "quantity",
+          "limit",
+          "soft_cap",
+          "percent",
+          "state"
+        ],
+        "title": "UsageMetric",
+        "type": "object"
+      },
+      "UsageResponse": {
+        "properties": {
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/UsageMetric"
+            },
+            "title": "Metrics",
+            "type": "array"
+          },
+          "org_id": {
+            "format": "uuid",
+            "title": "Org Id",
+            "type": "string"
+          },
+          "period_end": {
+            "format": "date-time",
+            "title": "Period End",
+            "type": "string"
+          },
+          "period_start": {
+            "format": "date-time",
+            "title": "Period Start",
+            "type": "string"
+          },
+          "plan": {
+            "title": "Plan",
+            "type": "string"
+          },
+          "plan_name": {
+            "title": "Plan Name",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "org_id",
+          "plan",
+          "plan_name",
+          "period_start",
+          "period_end",
+          "metrics",
+          "warnings"
+        ],
+        "title": "UsageResponse",
         "type": "object"
       },
       "UserSummary": {
@@ -9472,6 +9668,28 @@
         ]
       }
     },
+    "/v1/plan": {
+      "get": {
+        "description": "The organization's plan and the internal plan catalog.",
+        "operationId": "get_plan_v1_plan_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Plan",
+        "tags": [
+          "billing"
+        ]
+      }
+    },
     "/v1/policies": {
       "get": {
         "operationId": "list_policies_v1_policies_get",
@@ -10351,6 +10569,28 @@
         "summary": "Live Tail",
         "tags": [
           "stream"
+        ]
+      }
+    },
+    "/v1/usage": {
+      "get": {
+        "description": "Current-period meters against the organization's plan limits.",
+        "operationId": "get_usage_v1_usage_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Usage",
+        "tags": [
+          "billing"
         ]
       }
     },

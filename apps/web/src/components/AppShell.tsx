@@ -7,6 +7,7 @@ import {
   Database,
   Download,
   Fingerprint,
+  Gauge,
   GitBranch,
   History,
   Landmark,
@@ -43,6 +44,7 @@ type AppPath =
   | "/search"
   | "/audit"
   | "/live"
+  | "/usage"
   | "/integrity"
   | "/design/tokens";
 
@@ -64,6 +66,7 @@ const PRIMARY_NAV: PrimaryNavItem[] = [
   { label: "Search", to: "/search", icon: Search },
   { label: "Audit log", to: "/audit", icon: History },
   { label: "Live tail", to: "/live", icon: Activity },
+  { label: "Usage", to: "/usage", icon: Gauge },
   { label: "Integrity", to: "/integrity", icon: Fingerprint },
   { label: "Design tokens", to: "/design/tokens", icon: Palette },
 ];
@@ -111,6 +114,9 @@ function routeTitle(pathname: string): string {
   }
   if (pathname === "/live") {
     return "Live tail";
+  }
+  if (pathname === "/usage") {
+    return "Usage";
   }
   if (pathname === "/integrity") {
     return "Integrity";

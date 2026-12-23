@@ -54,7 +54,7 @@ async def ingest(
     request_hash = sha256_bytes(canonicalize(payload.model_dump(mode="json")))
 
     async with tenant_connection(settings, org_id=principal.org_id) as conn:
-        result, replayed = await ingest_batch(
+        result, replayed, usage_warning = await ingest_batch(
             conn,
             settings,
             principal,
@@ -66,4 +66,6 @@ async def ingest(
         )
     if replayed:
         response.headers["Idempotent-Replayed"] = "true"
+    if usage_warning is not None:
+        response.headers["X-VL-Usage-Warning"] = usage_warning
     return result

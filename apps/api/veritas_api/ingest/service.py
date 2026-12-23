@@ -21,6 +21,7 @@ from veritas_verify.canonical import canonicalize, format_hash, sha256_bytes
 from veritas_verify.events import GENESIS_HASH, compute_event_hash
 from veritaslayer.redaction import RedactionConfig, RedactionError, redact_json
 
+from ..billing.service import record_ingest_usage, record_storage_usage
 from ..crypto import (
     LocalKeyProvider,
     compress,
@@ -257,8 +258,11 @@ async def ingest_batch(
     request_hash: bytes,
     object_store: ObjectStore,
     key_provider: LocalKeyProvider,
-) -> tuple[IngestResponse, bool]:
-    """Persist one ingest batch atomically. Returns ``(response, replayed)``."""
+) -> tuple[IngestResponse, bool, str | None]:
+    """Persist one ingest batch atomically.
+
+    Returns ``(response, replayed, usage_warning)``.
+    """
     org_id: uuid.UUID = principal.org_id
 
     await advisory_lock(conn, f"idem:{org_id}:{idempotency_key}")
@@ -275,7 +279,7 @@ async def ingest_batch(
             raise IdempotencyKeyReused(
                 "this Idempotency-Key was already used with a different request body"
             )
-        return IngestResponse.model_validate(existing["response"]), True
+        return IngestResponse.model_validate(existing["response"]), True, None
 
     item_count = len(request.spans) + len(request.decisions) + (1 if request.trace else 0)
     if item_count > settings.max_batch_items:
@@ -321,8 +325,10 @@ async def ingest_batch(
     received_iso = _iso(received_at)
     retention_until = retention_until_for(received_at, retention_days)
     specs = _event_specs(request, received_at)
+    usage_warning = await record_ingest_usage(conn, org_id, len(specs))
     receipts: list[Receipt] = []
     max_global_seq = 0
+    ciphertext_bytes = 0
 
     for spec in specs:
         _check_limits(spec.payload, spec.event_type)
@@ -347,6 +353,7 @@ async def ingest_batch(
         aad = payload_aad(event_id, str(org_id), stream_id, seq)
         ciphertext = encrypt_payload(compress(plaintext), event_key, aad)
         ciphertext_hash = sha256_bytes(ciphertext)
+        ciphertext_bytes += len(ciphertext)
         object_key = f"orgs/{org_id}/payloads/{event_id}.json.zst.enc"
         try:
             await asyncio.to_thread(object_store.put_or_verify, object_key, ciphertext)
@@ -471,6 +478,7 @@ async def ingest_batch(
         receipts,
         redaction,
     )
+    await record_storage_usage(conn, org_id, ciphertext_bytes)
     await enqueue_event_deliveries(
         conn,
         org_id,
@@ -505,7 +513,7 @@ async def ingest_batch(
     )
     # NOTIFY is transactional: listeners are woken only when this batch commits.
     await fetchone(conn, "SELECT pg_notify('vl_events', %s)", (f"{project_id}:{max_global_seq}",))
-    return response, False
+    return response, False, usage_warning
 
 
 async def _project(

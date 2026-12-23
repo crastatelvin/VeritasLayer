@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import __version__
 from .approvals.routes import router as approvals_router
 from .audit.routes import router as audit_router
+from .billing.routes import router as billing_router
 from .compliance.catalog import sync_catalog
 from .compliance.routes import router as compliance_router
 from .data_lifecycle.routes import router as data_lifecycle_router
@@ -105,6 +106,7 @@ def create_app(
     app.include_router(approvals_router)
     app.include_router(incidents_router)
     app.include_router(compliance_router)
+    app.include_router(billing_router)
     app.include_router(data_lifecycle_router)
     app.include_router(search_router)
     app.include_router(stream_router)

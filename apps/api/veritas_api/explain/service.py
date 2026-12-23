@@ -9,6 +9,7 @@ from psycopg.types.json import Jsonb
 
 from veritas_verify.canonical import canonicalize, sha256_bytes
 
+from ..billing.service import record_explanation_usage
 from ..crypto import LocalKeyProvider
 from ..db import DbConnection, execute, fetchall, fetchone
 from ..ledger.access import append_inline_event
@@ -104,6 +105,7 @@ async def generate_explanation(
         ),
     )
     assert row is not None
+    await record_explanation_usage(conn, org_id)
 
     decision = await fetchone(
         conn,
