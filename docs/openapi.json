@@ -7360,6 +7360,7 @@
     },
     "/metrics": {
       "get": {
+        "description": "Prometheus exposition; bearer-token protected when configured.",
         "operationId": "metrics_metrics_get",
         "responses": {
           "200": {
