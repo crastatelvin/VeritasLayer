@@ -251,9 +251,18 @@ class RateLimitMiddleware:
 
         allowed, retry_after = True, 0
         if self.pool is not None:
-            async with pooled_connection(self.pool, self.settings) as conn:
-                allowed, retry_after = await fixed_window(conn, keys, limit)
-                await conn.commit()  # counters must survive the request
+            # Availability first: if the counter store is unreachable the API keeps
+            # serving (the limit is best-effort) instead of failing every request.
+            try:
+                async with pooled_connection(self.pool, self.settings) as conn:
+                    allowed, retry_after = await fixed_window(conn, keys, limit)
+                    await conn.commit()  # counters must survive the request
+            except Exception:
+                access_log.warning(
+                    "rate limit unavailable; failing open",
+                    extra={"event": "rate_limit_unavailable"},
+                )
+                allowed, retry_after = True, 0
         if not allowed:
             response = problem_response(
                 status_code=429,
