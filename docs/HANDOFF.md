@@ -15,7 +15,7 @@
 | Design status | Approved — [`docs/DESIGN.md`](./DESIGN.md) v2.0 |
 | Plan status | Active — [`docs/IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) v2.0 |
 | Current milestone | **M4 — Enterprise hardening** (in progress: M4.1–M4.9 and M4.11 done, M4.10 pending an external pentest booking; M0–M3 complete) |
-| Next task | **M5.1** (after the pentest booking; see `TRACKER.md`) |
+| Next task | **M5.4** (M5.1/M5.2 need external accounts; M5.3 done) |
 | In progress | none |
 | Blockers | none |
 | LLM keys | none set; zero-key mode is the default and required for all tests |
@@ -43,6 +43,14 @@
 ---
 
 ## 3. Session log (newest first)
+
+### 2026-12-23 — M5.3 transactional email
+
+- **Done:** M5.3 — `veritas_api/notifications/mailer.py` with console (dev logs the link), SMTP (STARTTLS) and Postmark backends, MIME text/HTML bodies, standard headers and CR/LF injection guards. Migrations 0020 (`org_invitations` tenant table with RLS plus `password_reset_tokens` and the pre-auth `vl_invitation_by_token` lookup) and 0021 (`vl_revoke_user_sessions`). Identity flows: invite/list/revoke, accept (JIT user creation or existing-user password check, membership, session), forgot (non-enumerating, rate limited) and reset (single-use token, revokes all sessions). Approval creation emails eligible members. Access-ledger events for invite/revoke/accept.
+- **Verified:** `make check` green — 729 tests, 1 skipped (live), 90.42% coverage, web build within budget; OpenAPI snapshot current. `test_email_api.py` covers the flows above. All eleven Playwright specs pass with axe.
+- **Next task:** M5.4 — onboarding wizard + first event (console invite/reset pages are part of it).
+- **Decisions:** mail delivery is best effort (a mail outage logs and never fails the API request); forgot-password always returns the same 202 regardless of account existence; invitation and reset tokens are stored hashed and are single-use; reset revokes every session through a narrow SECURITY DEFINER function because sessions are tenant-scoped and the reset happens before tenant context exists.
+- **Working tree:** clean on `master` after commit.
 
 ### 2026-12-23 — M4.11 documentation set
 

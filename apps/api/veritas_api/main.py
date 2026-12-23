@@ -35,6 +35,7 @@ from .middleware import (
     RequestContextMiddleware,
     SecurityHeadersMiddleware,
 )
+from .notifications.mailer import build_email_sender
 from .observability import configure_observability
 from .policy.cache import PolicyCache, run_policy_listener
 from .policy.routes import router as policies_router
@@ -96,6 +97,7 @@ def create_app(
     app.state.settings = resolved
     app.state.readiness_check = readiness_check or default_readiness_check
     app.state.policy_cache = PolicyCache()
+    app.state.email_sender = build_email_sender(resolved)
     app.state.db_pool = create_pool(resolved)
 
     register_error_handlers(app)

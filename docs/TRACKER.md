@@ -179,8 +179,8 @@
   - *Verify:* ≥ 5 active partners; feedback log; fixes merged.
 - [ ] **M5.2 Billing (cloud)** — Stripe products/prices, checkout + portal, webhook handling (signature, idempotency), plan sync, overage reporting, 402 integration, test-mode E2E
   - *Verify:* Stripe test-mode subscribe→limits→cancel; webhook replay safe; no billing secrets in repo.
-- [ ] **M5.3 Transactional email** — adapter (SMTP/Postmark/console dev), invites, password reset, approval notifications, headers; templates tested
-  - *Verify:* dev logs links; invite/reset E2E; no email enumeration; rate limited.
+- [x] **M5.3 Transactional email** — adapter (SMTP/Postmark/console dev), invites, password reset, approval notifications, headers; templates tested
+  - *Verify:* dev logs links; invite/reset E2E; no email enumeration; rate limited. — Verified 2026-12-23: `notifications/mailer.py` with console/SMTP/Postmark backends and header-injection guards; migrations 0020 (invitations, reset tokens) and 0021 (cross-org session revoke); `test_email_api.py` covers invite→accept for new and existing users, RBAC/tenant isolation/duplicate/revoke, forgot-password non-enumeration, single-use reset with session revocation, 429 + Retry-After, input validation and approval-request notifications; `make check` green (729 passed, 1 live skip, 90.42% coverage); all eleven Playwright specs pass with axe. Console accept-invite/reset pages land with M5.4.
 - [ ] **M5.4 Onboarding wizard + first event** — wizard, SDK snippet, first-event live indicator, verify step, invite team, sample selector, empty states
   - *Verify:* Playwright register → onboarding → first event → verify → invite; < 15 min manual run.
 - [ ] **M5.5 Performance pass** — query plans/indexes, bundle analysis, Lighthouse, job tuning, cache headers

@@ -144,9 +144,15 @@ def api_settings(migrated_test_db: str, tmp_path: Path):
 
 
 @pytest.fixture
-async def client_factory(api_settings) -> AsyncIterator[Callable[[], httpx.AsyncClient]]:
+def api_app(api_settings):
+    """The FastAPI application shared by all clients of one test."""
+    return create_app(api_settings)
+
+
+@pytest.fixture
+async def client_factory(api_app) -> AsyncIterator[Callable[[], httpx.AsyncClient]]:
     """Create independent HTTP clients (separate cookie jars) for the same app."""
-    app = create_app(api_settings)
+    app = api_app
     transport = httpx.ASGITransport(app=app)
     clients: list[httpx.AsyncClient] = []
 

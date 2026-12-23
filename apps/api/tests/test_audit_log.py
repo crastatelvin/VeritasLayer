@@ -35,6 +35,8 @@ PRIVILEGED_ROUTES = {
     ("PUT", "/v1/auth/mfa-policy"),
     ("POST", "/v1/auth/sessions/revoke-all"),
     ("POST", "/v1/auth/sessions/rotate"),
+    ("POST", "/v1/members/invitations"),
+    ("DELETE", "/v1/members/invitations/{invitation_id}"),
     ("POST", "/v1/webhooks"),
     ("PATCH", "/v1/webhooks/{webhook_id}"),
     ("DELETE", "/v1/webhooks/{webhook_id}"),
@@ -194,6 +196,18 @@ async def test_privileged_actions_are_audited(api_client: httpx.AsyncClient, db_
     )
     assert report.status_code == 200, report.text
 
+    invited = await api_client.post(
+        "/v1/members/invitations",
+        json={"email": f"audit-{uuid.uuid4().hex[:8]}@example.test", "role": "viewer"},
+        headers=csrf_headers(api_client),
+    )
+    assert invited.status_code == 201, invited.text
+    invitation_id = invited.json()["id"]
+    invitation_revoked = await api_client.delete(
+        f"/v1/members/invitations/{invitation_id}", headers=csrf_headers(api_client)
+    )
+    assert invitation_revoked.status_code == 204
+
     policy = await api_client.put(
         "/v1/auth/mfa-policy", json={"required_roles": []}, headers=csrf_headers(api_client)
     )
@@ -228,6 +242,8 @@ async def test_privileged_actions_are_audited(api_client: httpx.AsyncClient, db_
         "webhook.updated",
         "webhook.tested",
         "webhook.deleted",
+        "member.invited",
+        "member.invitation_revoked",
         "mfa.policy_changed",
         "session.rotated",
         "session.revoked_all",

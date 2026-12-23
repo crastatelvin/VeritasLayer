@@ -114,6 +114,12 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON webhooks TO veritas_app;
 GRANT SELECT, INSERT, UPDATE ON webhook_deliveries TO veritas_app;
 -- Usage (0016_usage.sql): monthly meters written by ingest/explain in-band.
 GRANT SELECT, INSERT, UPDATE ON usage_meters TO veritas_app;
+-- Email flows (0020_email_tokens.sql): invitations are tenant records; reset
+-- tokens are user-scoped. The pre-auth invitation lookup is granted below.
+GRANT SELECT, INSERT, UPDATE, DELETE ON org_invitations TO veritas_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON password_reset_tokens TO veritas_app;
+GRANT EXECUTE ON FUNCTION vl_invitation_by_token(text) TO veritas_app;
+GRANT EXECUTE ON FUNCTION vl_revoke_user_sessions(uuid) TO veritas_app;
 -- MFA (0017_mfa_sessions.sql): recovery codes are one-time rows per user.
 GRANT SELECT, INSERT, UPDATE, DELETE ON mfa_recovery_codes TO veritas_app;
 -- SSO (0018_sso.sql): provider configuration is a tenant table.

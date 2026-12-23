@@ -73,10 +73,24 @@ class Settings(BaseSettings):
     rate_limit_login_per_min: int = 10
     rate_limit_api_per_min: int = 6000
     rate_limit_org_per_min: int = 60000
+    rate_limit_email_per_min: int = 5
     # Observability (M4.7): all optional. /metrics requires this bearer token when
     # set and is disabled in production without it (bind it to an internal network
     # otherwise).
     metrics_token: str = ""
+    # Transactional email (M5.3): console logs messages/links in development;
+    # SMTP or Postmark deliver in deployments.
+    email_backend: str = "console"
+    email_from: str = "VeritasLayer <no-reply@veritaslayer.dev>"
+    email_web_url: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = True
+    postmark_token: str = ""
+    invitation_ttl_hours: int = 168
+    password_reset_ttl_minutes: int = 60
     otel_exporter_otlp_endpoint: str = ""
     sentry_dsn: str = ""
 

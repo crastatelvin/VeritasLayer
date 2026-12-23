@@ -314,3 +314,54 @@ class SsoProviderList(BaseModel):
 class SsoStartResponse(BaseModel):
     authorization_url: str
     issuer: str
+
+
+class InvitationCreateRequest(_Strict):
+    email: str
+    role: Literal["admin", "compliance_officer", "approver", "developer", "auditor", "viewer"] = (
+        "viewer"
+    )
+
+    @field_validator("email")
+    @classmethod
+    def _valid_email(cls, value: str) -> str:
+        return _normalize_email(value)
+
+
+class InvitationView(BaseModel):
+    id: uuid.UUID
+    email: str
+    role: str
+    invited_by: uuid.UUID | None
+    expires_at: datetime
+    accepted_at: datetime | None
+    revoked_at: datetime | None
+    created_at: datetime
+
+
+class InvitationList(BaseModel):
+    items: list[InvitationView]
+
+
+class AcceptInvitationRequest(_Strict):
+    token: str = Field(min_length=8, max_length=512)
+    password: str = Field(min_length=12, max_length=256)
+    name: str = Field(min_length=1, max_length=120)
+
+
+class ForgotPasswordRequest(_Strict):
+    email: str
+
+    @field_validator("email")
+    @classmethod
+    def _valid_email(cls, value: str) -> str:
+        return _normalize_email(value)
+
+
+class ResetPasswordRequest(_Strict):
+    token: str = Field(min_length=8, max_length=512)
+    password: str = Field(min_length=12, max_length=256)
+
+
+class EmailAcceptedResponse(BaseModel):
+    status: Literal["accepted"] = "accepted"

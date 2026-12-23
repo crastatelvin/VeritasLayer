@@ -12,6 +12,7 @@ from ..identity.dependencies import (
     HumanDep,
     ReadDep,
 )
+from ..identity.service import notify_approval_requested
 from ..pagination import decode_cursor, encode_cursor
 from ..settings import Settings
 from . import service
@@ -52,6 +53,15 @@ async def create_approval(
 
     async with tenant_connection(_settings(request), org_id=principal.org_id) as conn:
         detail = await service.create_approval(conn, principal, payload)
+        await notify_approval_requested(
+            conn,
+            _settings(request),
+            request.app.state.email_sender,
+            org_id=principal.org_id,
+            approval_id=detail["id"],
+            title=detail["title"],
+            required_role=detail["required_role"],
+        )
     return ApprovalView.model_validate(detail)
 
 

@@ -30,12 +30,22 @@ from ..errors import (
     ValidationFailed,
 )
 from ..ledger.keys import get_or_create_tenant_dek
+from ..notifications.mailer import (
+    EmailSender,
+    OutboundEmail,
+    html_with_link,
+    send_email,
+    text_with_link,
+    web_base,
+)
+from ..ratelimit import fixed_window
 from ..settings import Settings
 from . import mfa, oidc
 from .passwords import hash_password, verify_password
 from .schemas import (
     ApiKeyCreateRequest,
     AuthContext,
+    InvitationCreateRequest,
     LoginRequest,
     OrgSummary,
     RegisterRequest,
@@ -988,6 +998,285 @@ async def provision_sso_user(
         csrf_token=csrf,
         expires_at=expires_at,
     )
+
+
+# --- Transactional email flows ------------------------------------------------
+
+
+async def create_invitation(
+    conn: DbConnection,
+    settings: Settings,
+    sender: EmailSender,
+    principal: Principal,
+    payload: InvitationCreateRequest,
+) -> DbRow:
+    org = await fetchone(conn, "SELECT name FROM orgs WHERE id = %s", (principal.org_id,))
+    assert org is not None
+    token = secrets.token_urlsafe(32)
+    expires_at = _utcnow() + timedelta(hours=settings.invitation_ttl_hours)
+    try:
+        row = await fetchone(
+            conn,
+            """
+            INSERT INTO org_invitations (org_id, email, role, token_hash, invited_by, expires_at)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            RETURNING *
+            """,
+            (
+                principal.org_id,
+                payload.email,
+                payload.role,
+                sha256_hex(token),
+                principal.user_id,
+                expires_at,
+            ),
+        )
+    except psycopg.errors.UniqueViolation as exc:
+        raise Conflict("an invitation for this email is already pending") from exc
+    assert row is not None
+    link = f"{web_base(settings)}/accept-invite?token={token}"
+    body = (
+        f"{principal.name or 'An administrator'} invited you to join {org['name']} "
+        f"on VeritasLayer as {payload.role}."
+    )
+    await send_email(
+        sender,
+        OutboundEmail(
+            to=payload.email,
+            subject=f"You are invited to {org['name']} on VeritasLayer",
+            text=text_with_link(
+                f"{body}\nThis invitation expires in {settings.invitation_ttl_hours} hours.",
+                link,
+            ),
+            html_body=html_with_link(body, link, "Accept the invitation"),
+            category="invitation",
+        ),
+    )
+    return row
+
+
+async def list_invitations(conn: DbConnection, org_id: uuid.UUID) -> list[DbRow]:
+    return await fetchall(
+        conn,
+        """
+        SELECT * FROM org_invitations
+        WHERE org_id = %s AND accepted_at IS NULL AND revoked_at IS NULL
+        ORDER BY created_at DESC, id DESC
+        """,
+        (org_id,),
+    )
+
+
+async def revoke_invitation(
+    conn: DbConnection, org_id: uuid.UUID, invitation_id: uuid.UUID
+) -> None:
+    row = await fetchone(
+        conn,
+        """
+        UPDATE org_invitations SET revoked_at = now()
+        WHERE org_id = %s AND id = %s AND accepted_at IS NULL AND revoked_at IS NULL
+        RETURNING id
+        """,
+        (org_id, invitation_id),
+    )
+    if row is None:
+        raise NotFound("Invitation not found")
+
+
+async def accept_invitation(
+    conn: DbConnection,
+    settings: Settings,
+    *,
+    token: str,
+    password: str,
+    name: str,
+    ip: str | None,
+    user_agent: str | None,
+) -> AuthResult:
+    invitation = await fetchone(
+        conn, "SELECT * FROM vl_invitation_by_token(%s)", (sha256_hex(token),)
+    )
+    invalid = ValidationFailed("invalid or expired invitation")
+    if (
+        invitation is None
+        or invitation["accepted_at"] is not None
+        or invitation["revoked_at"] is not None
+        or invitation["expires_at"] <= _utcnow()
+    ):
+        raise invalid
+    email = str(invitation["email"]).lower()
+    user = await fetchone(
+        conn,
+        "SELECT id, name, status, password_hash FROM users WHERE email = %s",
+        (email,),
+    )
+    if user is None:
+        user_id = uuid.uuid4()
+        display_name = name.strip()
+        await _execute(
+            conn,
+            "INSERT INTO users (id, email, password_hash, name) VALUES (%s, %s, %s, %s)",
+            (user_id, email, hash_password(password), display_name),
+        )
+    else:
+        if user["status"] != "active" or not verify_password(password, user["password_hash"]):
+            raise Unauthenticated("invalid invitation")
+        user_id = user["id"]
+        display_name = str(user["name"])
+    org_id: uuid.UUID = invitation["org_id"]
+    await set_org(conn, org_id)
+    membership = await fetchone(
+        conn,
+        "SELECT 1 AS found FROM org_memberships WHERE org_id = %s AND user_id = %s",
+        (org_id, user_id),
+    )
+    if membership is not None:
+        raise Conflict("already a member of this organization")
+    await _execute(
+        conn,
+        "INSERT INTO org_memberships (org_id, user_id, role) VALUES (%s, %s, %s)",
+        (org_id, user_id, invitation["role"]),
+    )
+    await _execute(
+        conn,
+        "UPDATE org_invitations SET accepted_at = now() WHERE id = %s AND accepted_at IS NULL",
+        (invitation["id"],),
+    )
+    org = await fetchone(conn, "SELECT name, slug FROM orgs WHERE id = %s", (org_id,))
+    assert org is not None
+    session_token, csrf, expires_at = await _create_session(
+        conn, settings, user_id=user_id, org_id=org_id, ip=ip, user_agent=user_agent
+    )
+    return AuthResult(
+        user_id=user_id,
+        email=email,
+        name=display_name,
+        org_id=org_id,
+        org_name=org["name"],
+        org_slug=org["slug"],
+        role=str(invitation["role"]),
+        session_token=session_token,
+        csrf_token=csrf,
+        expires_at=expires_at,
+    )
+
+
+async def enforce_email_rate_limit(
+    conn: DbConnection, settings: Settings, *, ip: str | None, email: str
+) -> None:
+    keys = [f"email:ip:{sha256_hex(ip or 'unknown')}", f"email:acct:{sha256_hex(email)}"]
+    allowed, retry_after = await fixed_window(conn, keys, settings.rate_limit_email_per_min)
+    await conn.commit()  # counters must survive a rejection
+    if not allowed:
+        raise RateLimited("too many email requests; try again later", retry_after=retry_after)
+
+
+async def request_password_reset(
+    conn: DbConnection, settings: Settings, sender: EmailSender, email: str
+) -> None:
+    """Send a reset link when the account exists; never reveal which case applied."""
+    user = await fetchone(conn, "SELECT id, email, status FROM users WHERE email = %s", (email,))
+    if user is None or user["status"] != "active":
+        return
+    token = secrets.token_urlsafe(32)
+    await _execute(
+        conn,
+        """
+        INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
+        VALUES (%s, %s, %s)
+        """,
+        (
+            user["id"],
+            sha256_hex(token),
+            _utcnow() + timedelta(minutes=settings.password_reset_ttl_minutes),
+        ),
+    )
+    link = f"{web_base(settings)}/reset-password?token={token}"
+    body = (
+        "A password reset was requested for your VeritasLayer account. "
+        f"The link expires in {settings.password_reset_ttl_minutes} minutes. "
+        "If this was not you, ignore this email."
+    )
+    await send_email(
+        sender,
+        OutboundEmail(
+            to=str(user["email"]),
+            subject="Reset your VeritasLayer password",
+            text=text_with_link(body, link),
+            html_body=html_with_link(body, link, "Reset your password"),
+            category="password_reset",
+        ),
+    )
+
+
+async def reset_password(conn: DbConnection, token: str, password: str) -> None:
+    row = await fetchone(
+        conn,
+        """
+        SELECT id, user_id, expires_at, used_at FROM password_reset_tokens
+        WHERE token_hash = %s
+        """,
+        (sha256_hex(token),),
+    )
+    if row is None or row["used_at"] is not None or row["expires_at"] <= _utcnow():
+        raise ValidationFailed("invalid or expired reset token")
+    await _execute(
+        conn,
+        "UPDATE users SET password_hash = %s WHERE id = %s",
+        (hash_password(password), row["user_id"]),
+    )
+    await _execute(
+        conn,
+        "UPDATE password_reset_tokens SET used_at = now() WHERE user_id = %s AND used_at IS NULL",
+        (row["user_id"],),
+    )
+    # Sessions are a tenant table under RLS and there is no tenant context here;
+    # the narrow SECURITY DEFINER function revokes every live session for the user.
+    await _execute(conn, "SELECT vl_revoke_user_sessions(%s)", (row["user_id"],))
+
+
+async def notify_approval_requested(
+    conn: DbConnection,
+    settings: Settings,
+    sender: EmailSender,
+    *,
+    org_id: uuid.UUID,
+    approval_id: uuid.UUID,
+    title: str,
+    required_role: str,
+) -> int:
+    """Email members who can decide a new approval. Best effort, returns recipients."""
+    recipients = await fetchall(
+        conn,
+        """
+        SELECT u.email FROM org_memberships m JOIN users u ON u.id = m.user_id
+        WHERE m.org_id = %s AND m.role = %s
+        """,
+        (org_id, required_role),
+    )
+    if not recipients:
+        recipients = await fetchall(
+            conn,
+            """
+            SELECT u.email FROM org_memberships m JOIN users u ON u.id = m.user_id
+            WHERE m.org_id = %s AND m.role IN ('owner', 'admin')
+            """,
+            (org_id,),
+        )
+    link = f"{web_base(settings)}/approvals/{approval_id}"
+    sent = 0
+    for recipient in recipients:
+        delivered = await send_email(
+            sender,
+            OutboundEmail(
+                to=str(recipient["email"]),
+                subject=f"Approval requested: {title}",
+                text=text_with_link(f"An approval is waiting for a {required_role}: {title}", link),
+                category="approval",
+            ),
+        )
+        sent += 1 if delivered else 0
+    return sent
 
 
 def as_user_context(result: AuthResult) -> AuthContext:

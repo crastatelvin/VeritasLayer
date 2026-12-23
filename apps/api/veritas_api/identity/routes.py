@@ -25,11 +25,17 @@ from .dependencies import (
     principal_creator_id,
 )
 from .schemas import (
+    AcceptInvitationRequest,
     ApiKeyCreated,
     ApiKeyCreateRequest,
     ApiKeyList,
     ApiKeySummary,
     AuthContext,
+    EmailAcceptedResponse,
+    ForgotPasswordRequest,
+    InvitationCreateRequest,
+    InvitationList,
+    InvitationView,
     LoginRequest,
     MfaDisableRequest,
     MfaEnrollResponse,
@@ -41,6 +47,7 @@ from .schemas import (
     MfaVerifyResponse,
     OrgSummary,
     RegisterRequest,
+    ResetPasswordRequest,
     RevokeAllSessionsRequest,
     SessionList,
     SessionSummary,
@@ -52,16 +59,20 @@ from .schemas import (
     UserSummary,
 )
 from .service import (
+    accept_invitation,
     as_user_context,
     create_api_key,
+    create_invitation,
     create_sso_provider,
     decrypt_sso_secret,
     delete_sso_provider,
     disable_mfa,
+    enforce_email_rate_limit,
     enforce_login_rate_limit,
     find_org_by_slug,
     get_sso_provider,
     list_api_keys,
+    list_invitations,
     list_sessions,
     list_sso_providers,
     login_user,
@@ -69,8 +80,11 @@ from .service import (
     provision_sso_user,
     regenerate_recovery_codes,
     register_user,
+    request_password_reset,
+    reset_password,
     revoke_all_sessions,
     revoke_api_key,
+    revoke_invitation,
     revoke_session,
     rotate_session,
     set_mfa_policy,
@@ -642,3 +656,97 @@ async def sso_callback(
     )
     redirect.delete_cookie(SSO_STATE_COOKIE, path="/")
     return redirect
+
+
+# --- Invitations and password reset -------------------------------------------
+
+
+@router.post("/v1/members/invitations", status_code=201, response_model=InvitationView)
+async def invite_member(
+    payload: InvitationCreateRequest, request: Request, principal: PrincipalDep
+) -> InvitationView:
+    """Invite a teammate by email. The link is sent by the configured mail backend."""
+    settings = _settings(request)
+    async with tenant_connection(settings, org_id=principal.org_id) as conn:
+        row = await create_invitation(
+            conn, settings, request.app.state.email_sender, principal, payload
+        )
+        await _log_security_event(conn, principal, "member.invited", f"invitation:{row['id']}")
+    return InvitationView.model_validate(row)
+
+
+@router.get("/v1/members/invitations", response_model=InvitationList)
+async def invitations_list(request: Request, principal: PrincipalDep) -> InvitationList:
+    settings = _settings(request)
+    async with tenant_connection(settings, org_id=principal.org_id) as conn:
+        rows = await list_invitations(conn, principal.org_id)
+    return InvitationList(items=[InvitationView.model_validate(row) for row in rows])
+
+
+@router.delete("/v1/members/invitations/{invitation_id}", status_code=204)
+async def invitation_revoke(
+    invitation_id: uuid.UUID, request: Request, principal: PrincipalDep
+) -> Response:
+    settings = _settings(request)
+    async with tenant_connection(settings, org_id=principal.org_id) as conn:
+        await revoke_invitation(conn, principal.org_id, invitation_id)
+        await _log_security_event(
+            conn, principal, "member.invitation_revoked", f"invitation:{invitation_id}"
+        )
+    return Response(status_code=204)
+
+
+@router.post("/v1/auth/invitations/accept", response_model=AuthContext)
+async def accept_invite(
+    payload: AcceptInvitationRequest, request: Request, response: Response
+) -> AuthContext:
+    """Accept an invitation (public): creates the user if needed and signs them in."""
+    settings = _settings(request)
+    async with tenant_connection(settings) as conn:
+        result = await accept_invitation(
+            conn,
+            settings,
+            token=payload.token,
+            password=payload.password,
+            name=payload.name,
+            ip=_client_ip(request),
+            user_agent=_user_agent(request),
+        )
+        await append_access_event(
+            conn,
+            org_id=result.org_id,
+            project_id=await default_project_id(conn, result.org_id),
+            actor={"type": "user", "id": str(result.user_id)},
+            action="member.invitation_accepted",
+            resource=f"user:{result.user_id}",
+            request_id=current_request_id(),
+        )
+    _set_auth_cookies(
+        response,
+        settings,
+        token=result.session_token,
+        csrf=result.csrf_token,
+        expires_at=result.expires_at,
+    )
+    return as_user_context(result)
+
+
+@router.post("/v1/auth/password/forgot", status_code=202, response_model=EmailAcceptedResponse)
+async def forgot_password(
+    payload: ForgotPasswordRequest, request: Request
+) -> EmailAcceptedResponse:
+    """Request a reset link. The response never reveals whether the account exists."""
+    settings = _settings(request)
+    async with tenant_connection(settings) as conn:
+        await enforce_email_rate_limit(conn, settings, ip=_client_ip(request), email=payload.email)
+        await request_password_reset(conn, settings, request.app.state.email_sender, payload.email)
+    return EmailAcceptedResponse()
+
+
+@router.post("/v1/auth/password/reset", status_code=204)
+async def reset_password_route(payload: ResetPasswordRequest, request: Request) -> Response:
+    """Set a new password from a single-use reset token; revokes every session."""
+    settings = _settings(request)
+    async with tenant_connection(settings) as conn:
+        await reset_password(conn, payload.token, payload.password)
+    return Response(status_code=204)
