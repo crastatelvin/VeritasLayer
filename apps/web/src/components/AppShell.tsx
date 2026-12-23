@@ -7,6 +7,7 @@ import {
   Download,
   Fingerprint,
   GitBranch,
+  History,
   Landmark,
   LayoutDashboard,
   Menu,
@@ -28,7 +29,6 @@ import { cn } from "../lib/cn";
 import { logout, sessionQueryOptions } from "../lib/session";
 import { BrandMark } from "./BrandMark";
 import { ThemeToggle } from "./ThemeToggle";
-import { Kbd } from "./ui/Kbd";
 
 type AppPath =
   | "/"
@@ -39,6 +39,8 @@ type AppPath =
   | "/compliance"
   | "/data"
   | "/exports"
+  | "/search"
+  | "/audit"
   | "/integrity"
   | "/design/tokens";
 
@@ -57,6 +59,8 @@ const PRIMARY_NAV: PrimaryNavItem[] = [
   { label: "Compliance", to: "/compliance", icon: Landmark },
   { label: "Data", to: "/data", icon: Database },
   { label: "Exports", to: "/exports", icon: Download },
+  { label: "Search", to: "/search", icon: Search },
+  { label: "Audit log", to: "/audit", icon: History },
   { label: "Integrity", to: "/integrity", icon: Fingerprint },
   { label: "Design tokens", to: "/design/tokens", icon: Palette },
 ];
@@ -95,6 +99,12 @@ function routeTitle(pathname: string): string {
   }
   if (pathname === "/exports") {
     return "Exports";
+  }
+  if (pathname === "/search") {
+    return "Search";
+  }
+  if (pathname === "/audit") {
+    return "Audit log";
   }
   if (pathname === "/integrity") {
     return "Integrity";
@@ -296,16 +306,13 @@ export function AppShell() {
           </div>
 
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-            <button
-              type="button"
-              disabled
-              className="hidden h-8 items-center gap-2 rounded-md border border-hairline bg-surface px-2.5 text-[13px] text-muted sm:inline-flex"
-              title="Global search arrives with the search API (M3.10)"
+            <Link
+              to="/search"
+              className="vl-transition hidden h-8 items-center gap-2 rounded-md border border-hairline bg-surface px-2.5 text-[13px] text-muted hover:border-hairline-strong hover:text-ink sm:inline-flex"
             >
               <Search className="size-3.5" aria-hidden="true" />
               <span>Search</span>
-              <Kbd className="ml-2">⌘K</Kbd>
-            </button>
+            </Link>
             <span
               className="hidden items-center gap-1.5 rounded-md border border-hairline bg-surface px-2 py-1 text-xs text-muted md:inline-flex"
               title="Live tail is not connected yet (M1.7, M3.11)"

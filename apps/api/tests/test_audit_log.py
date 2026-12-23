@@ -28,6 +28,7 @@ PRIVILEGED_ROUTES = {
     ("POST", "/v1/exports"),
     ("GET", "/v1/exports/{export_id}/download"),
     ("GET", "/v1/audit-log"),
+    ("GET", "/v1/audit-log/{event_id}"),
     ("POST", "/v1/policies"),
     ("PATCH", "/v1/policies/{policy_id}"),
     ("POST", "/v1/policies/{policy_id}/versions"),
@@ -126,6 +127,13 @@ async def test_privileged_actions_are_audited(api_client: httpx.AsyncClient, db_
     audit_view = await api_client.get("/v1/audit-log")
     assert audit_view.status_code == 200, audit_view.text
     assert audit_view.json()["items"]
+    first_event = audit_view.json()["items"][0]["event_id"]
+    audit_detail = await api_client.get(f"/v1/audit-log/{first_event}")
+    assert audit_detail.status_code == 200, audit_detail.text
+    assert audit_detail.json()["event_id"] == first_event
+    assert "payload_inline" in audit_detail.json()["envelope"]
+    missing = await api_client.get(f"/v1/audit-log/evt_{uuid.uuid4().hex}")
+    assert missing.status_code == 404
 
     controls = await api_client.get(
         "/v1/compliance/controls", params={"framework": "colorado_ai_act"}

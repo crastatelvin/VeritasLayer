@@ -11,7 +11,7 @@ from __future__ import annotations
 import contextlib
 import re
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -23,6 +23,7 @@ from psycopg_pool import AsyncConnectionPool
 from .settings import Settings
 
 DbRow = dict[str, Any]
+DbParams = tuple[object, ...] | Mapping[str, object]
 DbConnection = psycopg.AsyncConnection[DbRow]
 
 _ROLE_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -55,19 +56,19 @@ def create_pool(settings: Settings) -> AsyncConnectionPool[DbConnection]:
     )
 
 
-async def fetchone(conn: DbConnection, query: str, params: tuple[object, ...] = ()) -> DbRow | None:
+async def fetchone(conn: DbConnection, query: str, params: DbParams = ()) -> DbRow | None:
     async with conn.cursor() as cur:
         await cur.execute(query, params)
         return await cur.fetchone()
 
 
-async def fetchall(conn: DbConnection, query: str, params: tuple[object, ...] = ()) -> list[DbRow]:
+async def fetchall(conn: DbConnection, query: str, params: DbParams = ()) -> list[DbRow]:
     async with conn.cursor() as cur:
         await cur.execute(query, params)
         return list(await cur.fetchall())
 
 
-async def execute(conn: DbConnection, query: str, params: tuple[object, ...] = ()) -> int:
+async def execute(conn: DbConnection, query: str, params: DbParams = ()) -> int:
     async with conn.cursor() as cur:
         await cur.execute(query, params)
         return cur.rowcount

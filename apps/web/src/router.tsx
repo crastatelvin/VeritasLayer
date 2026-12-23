@@ -14,6 +14,8 @@ import { ApprovalsPage } from "./routes/approvals";
 import { CompliancePage } from "./routes/compliance";
 import { DataPage } from "./routes/data";
 import { ExportsPage } from "./routes/exports";
+import { AuditLogPage } from "./routes/audit-log";
+import { SearchPage } from "./routes/search-results";
 import { isUnauthenticated } from "./lib/api";
 import { queryClient } from "./lib/query";
 import { sessionQueryOptions } from "./lib/session";
@@ -101,6 +103,18 @@ const exportsRoute = createRoute({
   component: ExportsPage,
 });
 
+const searchRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/search",
+  component: SearchPage,
+});
+
+const auditRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/audit",
+  component: AuditLogPage,
+});
+
 const integrityRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/integrity",
@@ -158,6 +172,8 @@ const routeTree = rootRoute.addChildren([
   complianceRoute,
   dataRoute,
   exportsRoute,
+  searchRoute,
+  auditRoute,
   integrityRoute,
   policiesRoute,
   policyStudioRoute,
