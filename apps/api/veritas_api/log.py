@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any
@@ -27,9 +28,26 @@ def current_request_id() -> str | None:
     return request_id_var.get()
 
 
+_SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._~+/-]+=*"), r"\1[REDACTED]"),
+    (
+        re.compile(r"(?i)((?:password|passwd|secret|token|api[_-]?key)\s*[=:]\s*)[^\s,;&]+"),
+        r"\1[REDACTED]",
+    ),
+    (re.compile(r"\bvl_live_[A-Za-z0-9_]+"), "[REDACTED:api_key]"),
+    (re.compile(r"\bsk-[A-Za-z0-9_-]{8,}"), "[REDACTED:api_key]"),
+    (
+        re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"),
+        "[REDACTED:jwt]",
+    ),
+)
+
+
 def scrub(value: Any) -> str:
-    """Render a value for logs without leaking newlines or huge payloads."""
+    """Render a value for logs: no newlines, no obvious secrets, bounded size."""
     text = str(value).replace("\n", " ").replace("\r", " ")
+    for pattern, replacement in _SECRET_PATTERNS:
+        text = pattern.sub(replacement, text)
     return text[:500]
 
 
@@ -41,7 +59,7 @@ class JsonFormatter(logging.Formatter):
             "ts": datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
             "level": record.levelname,
             "logger": record.name,
-            "msg": record.getMessage(),
+            "msg": scrub(record.getMessage()),
         }
         request_id = getattr(record, "request_id", None) or request_id_var.get()
         if request_id:

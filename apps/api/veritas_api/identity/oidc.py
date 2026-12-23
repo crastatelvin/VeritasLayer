@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import ipaddress
 import json
 import secrets
 import time
@@ -63,8 +64,18 @@ def check_issuer(issuer: str, *, allow_http_localhost: bool) -> str:
         raise ValidationFailed(
             "OIDC issuer must use https (http is allowed only for localhost in development)"
         )
-    if not parsed.hostname:
+    host = parsed.hostname
+    if not host:
         raise ValidationFailed("OIDC issuer must include a host")
+    if allow_http_localhost and host in {"localhost", "127.0.0.1", "::1"}:
+        return issuer
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        pass  # A DNS name: discovery resolves it at request time.
+    else:
+        if not address.is_global:
+            raise ValidationFailed("OIDC issuer must be a publicly routable address")
     return issuer
 
 

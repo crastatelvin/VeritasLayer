@@ -4,7 +4,7 @@
 
 **Legend:** `[ ]` not started · `[~]` in progress · `[x]` done & verified
 **Current milestone:** M3 — Governance workflows (M0–M2 complete)
-**Next task:** M4.6
+**Next task:** M4.7
 **Design:** [`DESIGN.md`](./DESIGN.md) · **Plan:** [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) · **Rules:** [`CONVENTIONS.md`](./CONVENTIONS.md) · **Resume here:** [`HANDOFF.md`](./HANDOFF.md)
 
 > **Protocol for any provider/agent:** read `HANDOFF.md` → this file → `CONVENTIONS.md` → task's DESIGN section. Claim the first `[~]`/`[ ]` task in the current milestone by changing it to `[~]`, do the work, run the acceptance command, tick `[x]`, update `HANDOFF.md`, commit (`type(scope): summary`), push. Never tick without evidence. Parallel work uses a branch and one workstream per branch.
@@ -154,8 +154,8 @@
   - *Verify:* JSON + protobuf fixtures ingest; malformed rows partialSuccess never 500; kind/decision inference tested. — Verified 2026-12-23: `test_otlp_api.py` (JSON and hand-encoded protobuf fixtures; GenAI/OpenInference kind + decision inference; partialSuccess for malformed rows; malformed protobuf/JSON and unsupported content types return 422 never 500; idempotent retries; ingest-scope enforcement); `examples/otel-collector.yaml`; `make check` green (702 passed, 1 live skip, 90.65% coverage); all eleven Playwright specs pass with axe.
 - [x] **M4.5 TypeScript SDK alpha** — config, client, `startTrace`/`span`/`recordDecision`, batch + retry + idempotency, basic redaction, Vitest + mock-server tests, npm build
   - *Verify:* unit + integration tests; example runs against local API. — Verified 2026-12-23: `packages/sdk-typescript` Vitest suite (11 tests over a mock HTTP server: batching/auth/idempotency/redaction, retry with a reused key, `Retry-After`, batch splitting, non-retryable errors, auto-flush/close), `tsc` typecheck + `npm run build`, and `examples/quickstart.ts` run against the local API (decision recorded); CI job added. `make check` green (702 passed, 1 live skip, 90.65% coverage).
-- [ ] **M4.6 Hardening** — rate limits per key/IP/org, size caps, CSP/HSTS/security headers, CSRF coverage, SSRF egress checks, log scrubbing tests, gitleaks/Semgrep/CodeQL configs, dependency audit gates
-  - *Verify:* 429 + Retry-After tests; header tests; log scan finds no secrets; CI scanners green.
+- [x] **M4.6 Hardening** — rate limits per key/IP/org, size caps, CSP/HSTS/security headers, CSRF coverage, SSRF egress checks, log scrubbing tests, gitleaks/Semgrep/CodeQL configs, dependency audit gates
+  - *Verify:* 429 + Retry-After tests; header tests; log scan finds no secrets; CI scanners green. — Verified 2026-12-23: `test_hardening.py` (fixed-window counters and Retry-After, API and org 429 problem responses, CSRF required on every mutating route, log scrubbing of bearer/password/API-key/JWT values, OIDC issuer SSRF rules); existing header tests (CSP, HSTS in production, nosniff); `.semgrep.yml` + CodeQL config; gitleaks/pip-audit/npm audit gates in CI. `make check` green (708 passed, 1 live skip, 90.68% coverage); all eleven Playwright specs pass with axe.
 - [ ] **M4.7 Observability** — complete Prometheus metrics, Grafana dashboard JSON, alert rules (SLO burn, checkpoint lag, verification failure, queue depth, LLM fallback spike), structured logs, optional OTel traces + Sentry, `/metrics` protection
   - *Verify:* metrics cover SLOs; dashboard imports; alert rules validated.
 - [ ] **M4.8 Load/soak/fault harness** — `scripts/loadtest.py`, scenarios (burst 1k/s, soak 250 ev/s, evaluate latency, SSE clients), `scripts/bench.py`, fault hooks, tuning, `docs/SCALING.md` with measured numbers

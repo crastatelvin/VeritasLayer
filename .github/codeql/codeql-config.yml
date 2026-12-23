@@ -1,0 +1,15 @@
+# CodeQL configuration for the VeritasLayer monorepo.
+# GitHub code scanning runs this through the repository's CodeQL setup.
+name: VeritasLayer CodeQL
+queries:
+  - uses: security-and-quality
+paths-ignore:
+  - apps/web/node_modules
+  - apps/web/dist
+  - packages/sdk-typescript/node_modules
+  - packages/sdk-typescript/dist
+  - .venv
+  - .pgdata
+  - .data
+  - docs
+  - "**/*.min.js"

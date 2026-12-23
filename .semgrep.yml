@@ -1,0 +1,26 @@
+# Semgrep rules for VeritasLayer (run: semgrep --config .semgrep.yml).
+rules:
+  - id: veritas-no-python-eval
+    languages: [python]
+    message: >-
+      Python eval/exec is banned; the policy path must use the sandboxed CEL engine.
+    severity: ERROR
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+
+  - id: veritas-no-shell-true
+    languages: [python]
+    message: Do not spawn a shell; pass an argument list instead.
+    severity: ERROR
+    patterns:
+      - pattern: subprocess.$FUNC(..., shell=True, ...)
+
+  - id: veritas-no-tls-verify-disabled
+    languages: [python]
+    message: TLS certificate verification must never be disabled.
+    severity: ERROR
+    patterns:
+      - pattern-either:
+          - pattern: httpx.$CLIENT(..., verify=False, ...)
+          - pattern: requests.$FUNC(..., verify=False, ...)

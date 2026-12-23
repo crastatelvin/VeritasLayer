@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 import time
 import uuid
@@ -13,6 +14,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from .errors import problem_response
 from .log import get_logger, request_id_var
 from .metrics import HTTP_REQUEST_DURATION_SECONDS, HTTP_REQUESTS_TOTAL
+from .ratelimit import fixed_window
 from .settings import Settings
 
 access_log = get_logger("access")
@@ -211,3 +213,55 @@ class SecurityHeadersMiddleware:
             await send(message)
 
         await self.app(scope, receive, send_wrapper)
+
+
+class RateLimitMiddleware:
+    """Per-IP and per-credential fixed-window limits for API requests.
+
+    Health, metrics and documentation endpoints are exempt. The credential
+    bucket hashes the bearer token or session cookie, so no raw secret is
+    stored; the IP bucket hashes the client address. Organization-level
+    buckets are applied after authentication (``get_principal``).
+    """
+
+    _EXEMPT_PREFIXES = ("/healthz", "/readyz", "/metrics", "/docs", "/openapi.json")
+
+    def __init__(self, app: ASGIApp, settings: Settings, pool: Any = None) -> None:
+        self.app = app
+        self.settings = settings
+        self.pool = pool
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        path: str = scope.get("path", "")
+        if not path.startswith("/v1") or path.startswith(self._EXEMPT_PREFIXES):
+            await self.app(scope, receive, send)
+            return
+        limit = self.settings.rate_limit_api_per_min
+        client = scope.get("client")
+        ip = client[0] if client else "unknown"
+        token = _header(scope, b"authorization") or _header(scope, b"cookie") or "anonymous"
+        keys = [
+            f"api:ip:{hashlib.sha256(ip.encode()).hexdigest()[:32]}",
+            f"api:cred:{hashlib.sha256(token.encode()).hexdigest()[:32]}",
+        ]
+        from .db import pooled_connection
+
+        allowed, retry_after = True, 0
+        if self.pool is not None:
+            async with pooled_connection(self.pool, self.settings) as conn:
+                allowed, retry_after = await fixed_window(conn, keys, limit)
+                await conn.commit()  # counters must survive the request
+        if not allowed:
+            response = problem_response(
+                status_code=429,
+                code="rate_limited",
+                title="Too Many Requests",
+                detail="Request rate limit exceeded; retry after the window resets",
+                headers={"Retry-After": str(retry_after)},
+            )
+            await response(scope, receive, send)
+            return
+        await self.app(scope, receive, send)

@@ -71,6 +71,8 @@ class Settings(BaseSettings):
     max_batch_items: int = 1000
     rate_limit_ingest_per_min: int = 6000
     rate_limit_login_per_min: int = 10
+    rate_limit_api_per_min: int = 6000
+    rate_limit_org_per_min: int = 60000
 
     # --- Checkpoints and retention ---
     checkpoint_interval_seconds: int = 60

@@ -12,7 +12,8 @@ from typing import Annotated, Literal
 from fastapi import Depends, Request
 
 from ..db import DbConnection, pooled_connection, tenant_connection
-from ..errors import Forbidden, Unauthenticated
+from ..errors import Forbidden, RateLimited, Unauthenticated
+from ..ratelimit import fixed_window
 from ..settings import Settings
 from .service import resolve_api_key, resolve_session
 from .tokens import CSRF_COOKIE, SESSION_COOKIE, sha256_hex
@@ -116,6 +117,14 @@ async def get_principal(request: Request) -> Principal:
                 mfa_required=session.mfa_required,
             )
     _check_csrf(request, principal, settings)
+    async with tenant_connection(settings) as conn:
+        allowed, retry_after = await fixed_window(
+            conn, [f"org:{principal.org_id}"], settings.rate_limit_org_per_min
+        )
+        if not allowed:
+            # Commit the counter before rejecting, or the rollback would undo it.
+            await conn.commit()
+            raise RateLimited("organization request rate limit exceeded", retry_after=retry_after)
     request.state.principal = principal
     return principal
 

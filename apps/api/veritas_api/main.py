@@ -31,6 +31,7 @@ from .log import configure_logging, get_logger
 from .metrics import BUILD_INFO
 from .middleware import (
     BodySizeLimitMiddleware,
+    RateLimitMiddleware,
     RequestContextMiddleware,
     SecurityHeadersMiddleware,
 )
@@ -134,6 +135,7 @@ def create_app(
     # outermost: SecurityHeaders -> RequestContext -> BodySizeLimit -> CORS ->
     # ExceptionMiddleware -> router.
     app.add_middleware(BodySizeLimitMiddleware, settings=resolved)
+    app.add_middleware(RateLimitMiddleware, settings=resolved, pool=app.state.db_pool)
     app.add_middleware(RequestContextMiddleware, settings=resolved)
     app.add_middleware(SecurityHeadersMiddleware, settings=resolved)
     return app
