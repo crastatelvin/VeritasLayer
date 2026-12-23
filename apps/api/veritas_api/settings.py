@@ -73,6 +73,12 @@ class Settings(BaseSettings):
     rate_limit_login_per_min: int = 10
     rate_limit_api_per_min: int = 6000
     rate_limit_org_per_min: int = 60000
+    # Observability (M4.7): all optional. /metrics requires this bearer token when
+    # set and is disabled in production without it (bind it to an internal network
+    # otherwise).
+    metrics_token: str = ""
+    otel_exporter_otlp_endpoint: str = ""
+    sentry_dsn: str = ""
 
     # --- Checkpoints and retention ---
     checkpoint_interval_seconds: int = 60

@@ -42,6 +42,7 @@ from ..ledger.access import append_access_event, append_inline_event, default_pr
 from ..ledger.checkpoints import checkpoint_stream
 from ..ledger.keys import get_or_create_tenant_dek
 from ..log import current_request_id, get_logger
+from ..metrics import VERIFICATION_FAILURES_TOTAL
 from ..settings import Settings
 from ..storage import ObjectStore
 from ..timeutil import isoformat_z, utcnow
@@ -436,6 +437,7 @@ async def _build_bundle(
         VerifyOptions(trust_fingerprints=frozenset(required_fingerprints)),
     )
     if not report.ok:
+        VERIFICATION_FAILURES_TOTAL.labels(scope="export").inc()
         raise ExportBuildError("bundle failed self-verification: " + "; ".join(report.errors[:5]))
     if kind == "audit_packet":
         summary = _packet_summary(

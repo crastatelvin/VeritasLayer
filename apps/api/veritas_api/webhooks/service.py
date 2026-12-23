@@ -29,6 +29,7 @@ from ..jobs.queue import enqueue
 from ..ledger.access import append_access_event, default_project_id
 from ..ledger.keys import get_or_create_tenant_dek
 from ..log import current_request_id, get_logger
+from ..metrics import WEBHOOK_DELIVERIES_TOTAL
 from ..settings import Settings
 from ..timeutil import isoformat_z, utcnow
 from .schemas import (
@@ -422,9 +423,11 @@ async def webhook_deliver_handler(
         error = f"request failed: {exc}"
 
     if error is not None:
+        WEBHOOK_DELIVERIES_TOTAL.labels(result="failed").inc()
         await _record_failure(settings, org_id, delivery_id, error, attempts=attempts)
         raise WebhookDeliveryError(error)
 
+    WEBHOOK_DELIVERIES_TOTAL.labels(result="delivered").inc()
     async with tenant_connection(settings, org_id=org_id) as conn:
         await execute(
             conn,

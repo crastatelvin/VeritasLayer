@@ -17,6 +17,7 @@ import psycopg
 from veritas_verify.canonical import canonicalize
 
 from ..db import DbConnection, DbRow, fetchall, tenant_connection
+from ..metrics import SSE_CONNECTIONS
 from ..settings import Settings
 from ..timeutil import isoformat_z
 
@@ -102,6 +103,7 @@ async def event_stream(
     """Replay events after the cursor, then follow with NOTIFY wake-ups + heartbeats."""
     listen_conn = await psycopg.AsyncConnection.connect(settings.database_url, autocommit=True)
     notifies = listen_conn.notifies()
+    SSE_CONNECTIONS.inc()
     pending: asyncio.Task[Any] | None = None
     cursor = after
     try:
@@ -132,6 +134,7 @@ async def event_stream(
         if pending is not None:
             pending.cancel()
             await asyncio.gather(pending, return_exceptions=True)
+        SSE_CONNECTIONS.dec()
         await listen_conn.close()
 
 

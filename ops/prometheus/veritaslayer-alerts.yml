@@ -1,0 +1,96 @@
+# Prometheus alert rules for VeritasLayer (M4.7).
+#
+# SLO assumptions: 99.9% of API requests succeed over 30 days (burn alert on the
+# short window), p95 API latency under 1 s, checkpoints within 10 minutes, and a
+# bounded job queue. Every referenced metric is exported by /metrics.
+groups:
+  - name: veritaslayer-slo
+    rules:
+      - alert: VeritasApiHighErrorRate
+        expr: >-
+          sum(rate(vl_http_requests_total{status=~"5.."}[5m]))
+          / clamp_min(sum(rate(vl_http_requests_total[5m])), 0.001) > 0.05
+        for: 10m
+        labels:
+          severity: critical
+          slo: api-availability
+        annotations:
+          summary: "API 5xx error ratio above 5%"
+          description: "The API has returned 5xx for more than 5% of requests over 10 minutes (99.9% SLO burn)."
+          runbook: docs/HANDOFF.md
+
+      - alert: VeritasApiLatencyHigh
+        expr: >-
+          histogram_quantile(0.95,
+            sum by (route) (rate(vl_http_request_duration_seconds_bucket[5m]))
+          ) > 1
+        for: 15m
+        labels:
+          severity: warning
+          slo: api-latency
+        annotations:
+          summary: "API p95 latency above 1 s on {{ $labels.route }}"
+          description: "p95 request latency exceeds 1 second for 15 minutes."
+          runbook: docs/HANDOFF.md
+
+  - name: veritaslayer-ledger
+    rules:
+      - alert: VeritasCheckpointLag
+        expr: vl_checkpoint_lag_events > 5000
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Checkpoint lag above 5,000 events"
+          description: "Signed checkpoints trail the ledger head; proofs and exports will be stale."
+          runbook: docs/HANDOFF.md
+
+      - alert: VeritasCheckpointStale
+        expr: vl_checkpoint_age_seconds > 600
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "No checkpoint for a stream in over 10 minutes"
+          description: "Checkpointing appears stalled; investigate the worker and signing key."
+          runbook: docs/HANDOFF.md
+
+      - alert: VeritasVerificationFailure
+        expr: increase(vl_verification_failures_total[10m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "Self-verification failed ({{ $labels.scope }})"
+          description: "A generated export or post-erasure verification failed; treat as an integrity incident."
+          runbook: docs/HANDOFF.md
+
+  - name: veritaslayer-workload
+    rules:
+      - alert: VeritasJobQueueDepth
+        expr: sum(vl_jobs_queue_depth{status="queued"}) > 1000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Background job queue is deep"
+          description: "More than 1,000 queued jobs for 10 minutes; workers may be down or under-provisioned."
+          runbook: docs/HANDOFF.md
+
+      - alert: VeritasLlmFallbackSpike
+        expr: sum(rate(vl_llm_fallback_total[5m])) > 0.2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "LLM provider fallbacks are spiking"
+          description: "More than one fallback every 5 seconds: check the primary provider and keys."
+          runbook: docs/HANDOFF.md
+
+      - alert: VeritasPolicyAuditFailures
+        expr: increase(vl_policy_evaluation_audit_failures_total[10m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Policy evaluations are missing ledger records"
+          description: "Audit writes are timing out; evaluations still return but evidence is incomplete."
+          runbook: docs/HANDOFF.md

@@ -42,6 +42,7 @@ from ..identity.dependencies import Principal, principal_creator_id
 from ..ledger.access import append_access_event, append_inline_event, default_project_id
 from ..ledger.keys import get_or_create_tenant_dek
 from ..log import current_request_id
+from ..metrics import VERIFICATION_FAILURES_TOTAL
 from ..settings import Settings
 from ..storage import ObjectStore, ObjectStoreError
 from ..subjects import subject_ref_hash
@@ -506,6 +507,8 @@ async def _verify_streams(
                 "errors": stream_errors[:10],
             }
         )
+    if errors:
+        VERIFICATION_FAILURES_TOTAL.labels(scope="dsar_erasure").inc()
     return {
         "ok": not errors,
         "checked_at": isoformat_z(utcnow()),
@@ -677,6 +680,8 @@ async def _verify_after_erasure(
         destroyed_keys = int(row["destroyed"])
         if total_keys != destroyed_keys:
             errors.append(f"{total_keys - destroyed_keys} destroyed key(s) remain wrapped")
+    if errors:
+        VERIFICATION_FAILURES_TOTAL.labels(scope="dsar_erasure").inc()
     return {
         "ok": not errors,
         "checked_at": isoformat_z(utcnow()),

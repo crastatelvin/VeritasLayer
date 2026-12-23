@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from ...metrics import LLM_FALLBACK_TOTAL
 from .base import LLMProvider, LLMRequest, LLMResponse, ProviderError
 
 
@@ -19,6 +20,7 @@ async def generate_with_fallback(
             response = await provider.generate(request)
         except (ProviderError, TimeoutError) as exc:
             attempts.append(f"{provider.name}:{type(exc).__name__}")
+            LLM_FALLBACK_TOTAL.labels(provider=provider.name).inc()
             continue
         return replace(response, fallback_chain=tuple(attempts)), tuple(attempts)
     return None, tuple(attempts)

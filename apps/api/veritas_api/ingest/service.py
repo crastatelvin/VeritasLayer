@@ -47,6 +47,7 @@ from ..errors import (
 from ..ids import new_id
 from ..ledger.keys import get_or_create_tenant_dek
 from ..log import get_logger
+from ..metrics import INGEST_BATCHES_TOTAL, INGEST_EVENTS_TOTAL
 from ..settings import Settings
 from ..storage import ObjectHashMismatch, ObjectStore, ObjectStoreError
 from ..subjects import subject_ref_hash
@@ -279,6 +280,7 @@ async def ingest_batch(
             raise IdempotencyKeyReused(
                 "this Idempotency-Key was already used with a different request body"
             )
+        INGEST_BATCHES_TOTAL.labels(result="replayed").inc()
         return IngestResponse.model_validate(existing["response"]), True, None
 
     item_count = len(request.spans) + len(request.decisions) + (1 if request.trace else 0)
@@ -511,6 +513,9 @@ async def ingest_batch(
         """,
         (org_id, idempotency_key, request_hash, Jsonb(response.model_dump(mode="json"))),
     )
+    for receipt in receipts:
+        INGEST_EVENTS_TOTAL.labels(event_type=receipt.event_type).inc()
+    INGEST_BATCHES_TOTAL.labels(result="committed").inc()
     # NOTIFY is transactional: listeners are woken only when this batch commits.
     await fetchone(conn, "SELECT pg_notify('vl_events', %s)", (f"{project_id}:{max_global_seq}",))
     return response, False, usage_warning

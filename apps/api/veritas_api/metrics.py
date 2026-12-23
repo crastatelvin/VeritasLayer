@@ -72,6 +72,61 @@ POLICY_EVALUATION_AUDIT_FAILURES_TOTAL = Counter(
     registry=REGISTRY,
 )
 
+INGEST_EVENTS_TOTAL = Counter(
+    "vl_ingest_events_total",
+    "Ledger events ingested, by event type.",
+    ["event_type"],
+    registry=REGISTRY,
+)
+
+INGEST_BATCHES_TOTAL = Counter(
+    "vl_ingest_batches_total",
+    "Ingest batches by result (committed or replayed).",
+    ["result"],
+    registry=REGISTRY,
+)
+
+QUEUE_DEPTH = Gauge(
+    "vl_jobs_queue_depth",
+    "Background jobs by status.",
+    ["status"],
+    registry=REGISTRY,
+)
+
+WEBHOOK_DELIVERIES_TOTAL = Counter(
+    "vl_webhook_deliveries_total",
+    "Webhook delivery attempts by result.",
+    ["result"],
+    registry=REGISTRY,
+)
+
+VERIFICATION_FAILURES_TOTAL = Counter(
+    "vl_verification_failures_total",
+    "Self-verification failures by scope.",
+    ["scope"],
+    registry=REGISTRY,
+)
+
+LLM_FALLBACK_TOTAL = Counter(
+    "vl_llm_fallback_total",
+    "LLM provider attempts that fell back to another provider.",
+    ["provider"],
+    registry=REGISTRY,
+)
+
+SSE_CONNECTIONS = Gauge(
+    "vl_sse_connections",
+    "Open SSE live-tail connections.",
+    registry=REGISTRY,
+)
+
+POLICY_EVALUATIONS_TOTAL = Counter(
+    "vl_policy_evaluations_total",
+    "Policy evaluations by aggregated action.",
+    ["action"],
+    registry=REGISTRY,
+)
+
 BUILD_INFO = Gauge(
     "vl_build_info",
     "Build information; always 1.",

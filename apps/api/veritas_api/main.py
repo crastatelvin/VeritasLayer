@@ -35,6 +35,7 @@ from .middleware import (
     RequestContextMiddleware,
     SecurityHeadersMiddleware,
 )
+from .observability import configure_observability
 from .policy.cache import PolicyCache, run_policy_listener
 from .policy.routes import router as policies_router
 from .routes.health import ReadinessCheck, default_readiness_check
@@ -80,6 +81,7 @@ def create_app(
     resolved = settings or get_settings()
     configure_logging(resolved.log_level)
     BUILD_INFO.labels(service=resolved.service_name, version=__version__).set(1)
+    configure_observability(resolved)
 
     app = FastAPI(
         title="VeritasLayer API",

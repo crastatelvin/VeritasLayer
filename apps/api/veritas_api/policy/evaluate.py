@@ -38,6 +38,7 @@ from ..log import get_logger
 from ..metrics import (
     POLICY_EVALUATION_AUDIT_FAILURES_TOTAL,
     POLICY_EVALUATION_DURATION_SECONDS,
+    POLICY_EVALUATIONS_TOTAL,
 )
 from ..settings import Settings
 from .cache import PolicyCache
@@ -338,6 +339,7 @@ async def evaluate_context(
 
     elapsed_ms = (time.perf_counter() - started) * 1000.0
     POLICY_EVALUATION_DURATION_SECONDS.observe(elapsed_ms / 1000.0)
+    POLICY_EVALUATIONS_TOTAL.labels(action=evaluation.action).inc()
     return EvaluationOutcome(
         evaluation_id=evaluation_id,
         action=evaluation.action,

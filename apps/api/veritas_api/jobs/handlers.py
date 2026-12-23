@@ -17,7 +17,7 @@ from ..db import fetchall, tenant_connection
 from ..explain.service import EXPLAIN_BUILD, explain_build
 from ..export.service import EXPORT_BUILD, export_handler
 from ..ledger.checkpoints import checkpoint_stream
-from ..metrics import CHECKPOINT_AGE_SECONDS, CHECKPOINT_LAG_EVENTS
+from ..metrics import CHECKPOINT_AGE_SECONDS, CHECKPOINT_LAG_EVENTS, QUEUE_DEPTH
 from ..policy.simulation import POLICY_SIMULATE, policy_simulation_handler
 from ..services import build_key_provider, build_object_store
 from ..settings import Settings
@@ -46,6 +46,13 @@ async def _candidates(
         )
 
 
+async def _refresh_queue_depth(settings: Settings) -> None:
+    async with tenant_connection(settings) as conn:
+        rows = await fetchall(conn, "SELECT status, count(*) AS count FROM jobs GROUP BY status")
+    for row in rows:
+        QUEUE_DEPTH.labels(status=row["status"]).set(int(row["count"]))
+
+
 async def checkpoint_scan(
     payload: dict[str, Any],
     *,
@@ -63,6 +70,7 @@ async def checkpoint_scan(
             settings, candidate["org_id"], candidate["stream_id"], object_store=object_store
         )
 
+    await _refresh_queue_depth(settings)
     pending = await _candidates(settings, max_age_seconds=0, min_events=0, limit=_LAG_SAMPLE_LIMIT)
     CHECKPOINT_LAG_EVENTS.set(sum(row["head_seq"] - row["checkpointed_seq"] for row in pending))
     now = utcnow()

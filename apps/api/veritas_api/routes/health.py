@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 from collections.abc import Awaitable, Callable
 
 import psycopg
@@ -9,6 +10,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 
 from .. import __version__
+from ..errors import Forbidden, Unauthenticated
 from ..metrics import render_metrics
 from ..settings import Settings
 
@@ -56,7 +58,15 @@ async def readyz(request: Request) -> JSONResponse:
 
 
 @router.get("/metrics", tags=["system"])
-async def metrics() -> Response:
+async def metrics(request: Request) -> Response:
+    """Prometheus exposition; bearer-token protected when configured."""
+    settings: Settings = request.app.state.settings
+    if settings.metrics_token:
+        scheme, _, provided = request.headers.get("authorization", "").partition(" ")
+        if scheme.lower() != "bearer" or not hmac.compare_digest(provided, settings.metrics_token):
+            raise Unauthenticated("metrics require a bearer token")
+    elif settings.is_production:
+        raise Forbidden("metrics are disabled without a metrics token in production")
     payload, content_type = render_metrics()
     return Response(content=payload, media_type=content_type)
 
