@@ -2,6 +2,7 @@ import {
   Activity,
   AlertTriangle,
   Bot,
+  Building2,
   CheckCircle2,
   ChevronDown,
   Database,
@@ -45,6 +46,7 @@ type AppPath =
   | "/audit"
   | "/live"
   | "/usage"
+  | "/sso"
   | "/integrity"
   | "/design/tokens";
 
@@ -67,6 +69,7 @@ const PRIMARY_NAV: PrimaryNavItem[] = [
   { label: "Audit log", to: "/audit", icon: History },
   { label: "Live tail", to: "/live", icon: Activity },
   { label: "Usage", to: "/usage", icon: Gauge },
+  { label: "SSO", to: "/sso", icon: Building2 },
   { label: "Integrity", to: "/integrity", icon: Fingerprint },
   { label: "Design tokens", to: "/design/tokens", icon: Palette },
 ];
@@ -117,6 +120,9 @@ function routeTitle(pathname: string): string {
   }
   if (pathname === "/usage") {
     return "Usage";
+  }
+  if (pathname === "/sso") {
+    return "Single sign-on";
   }
   if (pathname === "/integrity") {
     return "Integrity";

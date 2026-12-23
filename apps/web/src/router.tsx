@@ -17,6 +17,7 @@ import { ExportsPage } from "./routes/exports";
 import { AuditLogPage } from "./routes/audit-log";
 import { LiveTailPage } from "./routes/live";
 import { UsagePage } from "./routes/usage";
+import { SsoPage } from "./routes/sso";
 import { SearchPage } from "./routes/search-results";
 import { isUnauthenticated } from "./lib/api";
 import { queryClient } from "./lib/query";
@@ -129,6 +130,12 @@ const usageRoute = createRoute({
   component: UsagePage,
 });
 
+const ssoRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/sso",
+  component: SsoPage,
+});
+
 const integrityRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/integrity",
@@ -190,6 +197,7 @@ const routeTree = rootRoute.addChildren([
   auditRoute,
   liveRoute,
   usageRoute,
+  ssoRoute,
   integrityRoute,
   policiesRoute,
   policyStudioRoute,

@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
+import hmac
 import uuid
 from datetime import UTC, datetime
 
+import httpx
 from fastapi import APIRouter, Query, Request, Response
+from fastapi.responses import RedirectResponse
 
 from ..db import DbConnection, tenant_connection
-from ..errors import Forbidden, NotFound
+from ..errors import Forbidden, NotFound, ValidationFailed
 from ..ledger.access import append_access_event, default_project_id
 from ..log import current_request_id
+from ..services import get_key_provider
 from ..settings import Settings
+from . import oidc
 from .dependencies import (
     ApiKeyManageDep,
     ApiKeyReadDep,
@@ -39,16 +44,29 @@ from .schemas import (
     RevokeAllSessionsRequest,
     SessionList,
     SessionSummary,
+    SsoProviderCreateRequest,
+    SsoProviderList,
+    SsoProviderUpdateRequest,
+    SsoProviderView,
+    SsoStartResponse,
     UserSummary,
 )
 from .service import (
     as_user_context,
     create_api_key,
+    create_sso_provider,
+    decrypt_sso_secret,
+    delete_sso_provider,
     disable_mfa,
     enforce_login_rate_limit,
+    find_org_by_slug,
+    get_sso_provider,
     list_api_keys,
     list_sessions,
+    list_sso_providers,
     login_user,
+    pick_sso_provider,
+    provision_sso_user,
     regenerate_recovery_codes,
     register_user,
     revoke_all_sessions,
@@ -57,6 +75,7 @@ from .service import (
     rotate_session,
     set_mfa_policy,
     start_mfa_enrollment,
+    update_sso_provider,
     verify_mfa_enrollment,
 )
 from .tokens import CSRF_COOKIE, SESSION_COOKIE
@@ -406,3 +425,220 @@ async def sessions_rotate(request: Request, principal: PrincipalDep) -> Response
     response = Response(status_code=204)
     _set_auth_cookies(response, settings, token=token, csrf=csrf, expires_at=expires_at)
     return response
+
+
+# --- OIDC SSO -----------------------------------------------------------------
+
+SSO_STATE_COOKIE = "vl_sso_state"
+
+
+def _web_base(settings: Settings) -> str:
+    origins = settings.cors_origin_list
+    return (origins[0] if origins else settings.public_url).rstrip("/")
+
+
+def _sso_redirect_uri(settings: Settings) -> str:
+    return f"{_web_base(settings)}/v1/auth/sso/callback"
+
+
+def _oidc_client() -> httpx.AsyncClient:
+    return httpx.AsyncClient(timeout=10.0, follow_redirects=False)
+
+
+def _provider_view(row) -> SsoProviderView:  # type: ignore[no-untyped-def]
+    return SsoProviderView(
+        id=row["id"],
+        issuer=row["issuer"],
+        client_id=row["client_id"],
+        scopes=row["scopes"],
+        allowed_domains=list(row["allowed_domains"]),
+        default_role=row["default_role"],
+        group_role_map=row["group_role_map"] or {},
+        enabled=row["enabled"],
+        created_at=row["created_at"],
+        updated_at=row["updated_at"],
+    )
+
+
+@router.get("/v1/auth/sso/providers", response_model=SsoProviderList)
+async def sso_providers_list(request: Request, principal: PrincipalDep) -> SsoProviderList:
+    settings = _settings(request)
+    async with tenant_connection(settings, org_id=principal.org_id) as conn:
+        rows = await list_sso_providers(conn, principal.org_id)
+    return SsoProviderList(items=[_provider_view(row) for row in rows])
+
+
+@router.post("/v1/auth/sso/providers", status_code=201, response_model=SsoProviderView)
+async def sso_provider_create(
+    payload: SsoProviderCreateRequest, request: Request, principal: PrincipalDep
+) -> SsoProviderView:
+    """Configure an OIDC identity provider (Owner/Admin). The secret is never returned."""
+    settings = _settings(request)
+    async with tenant_connection(settings, org_id=principal.org_id) as conn:
+        row = await create_sso_provider(
+            conn, settings, get_key_provider(request), principal, payload
+        )
+        await _log_security_event(
+            conn, principal, "sso.provider_created", f"sso_provider:{row['id']}"
+        )
+    return _provider_view(row)
+
+
+@router.patch("/v1/auth/sso/providers/{provider_id}", response_model=SsoProviderView)
+async def sso_provider_update(
+    provider_id: uuid.UUID,
+    payload: SsoProviderUpdateRequest,
+    request: Request,
+    principal: PrincipalDep,
+) -> SsoProviderView:
+    settings = _settings(request)
+    async with tenant_connection(settings, org_id=principal.org_id) as conn:
+        row = await update_sso_provider(
+            conn, settings, get_key_provider(request), principal, provider_id, payload
+        )
+        await _log_security_event(
+            conn, principal, "sso.provider_updated", f"sso_provider:{provider_id}"
+        )
+    return _provider_view(row)
+
+
+@router.delete("/v1/auth/sso/providers/{provider_id}", status_code=204)
+async def sso_provider_delete(
+    provider_id: uuid.UUID, request: Request, principal: PrincipalDep
+) -> Response:
+    settings = _settings(request)
+    async with tenant_connection(settings, org_id=principal.org_id) as conn:
+        await delete_sso_provider(conn, principal, provider_id)
+        await _log_security_event(
+            conn, principal, "sso.provider_deleted", f"sso_provider:{provider_id}"
+        )
+    return Response(status_code=204)
+
+
+@router.get("/v1/auth/sso/start", response_model=SsoStartResponse)
+async def sso_start(
+    request: Request,
+    response: Response,
+    org_slug: str = Query(min_length=1, max_length=120),
+    domain: str | None = Query(default=None, max_length=255),
+) -> SsoStartResponse:
+    """Begin OIDC login: discover the IdP and return the authorization URL.
+
+    The state, nonce and PKCE verifier are sealed into a short-lived HttpOnly cookie;
+    nothing sensitive is placed in the query string.
+    """
+    settings = _settings(request)
+    async with tenant_connection(settings) as conn:
+        org = await find_org_by_slug(conn, org_slug)
+    if org is None:
+        raise NotFound("organization not found")
+    async with tenant_connection(settings, org_id=org["id"]) as conn:
+        provider = await pick_sso_provider(conn, org["id"], domain)
+
+    async with _oidc_client() as client:
+        config = await oidc.discover(
+            provider["issuer"], client, allow_http_localhost=settings.env != "production"
+        )
+    state, nonce = oidc.new_state_nonce()
+    verifier, challenge = oidc.pkce_pair()
+    redirect_uri = _sso_redirect_uri(settings)
+    sealed = oidc.seal_state(
+        settings.session_secret,
+        oidc.state_payload(
+            state=state,
+            org_id=str(org["id"]),
+            provider_id=str(provider["id"]),
+            nonce=nonce,
+            verifier=verifier,
+            redirect_uri=redirect_uri,
+        ),
+    )
+    response.set_cookie(
+        SSO_STATE_COOKIE,
+        sealed,
+        max_age=600,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="lax",
+        path="/",
+    )
+    url = oidc.authorization_url(
+        config,
+        client_id=provider["client_id"],
+        redirect_uri=redirect_uri,
+        state=state,
+        nonce=nonce,
+        code_challenge=challenge,
+        scopes=provider["scopes"],
+    )
+    return SsoStartResponse(authorization_url=url, issuer=config.issuer)
+
+
+@router.get("/v1/auth/sso/callback")
+async def sso_callback(
+    request: Request,
+    code: str = Query(min_length=1, max_length=4096),
+    state: str = Query(min_length=1, max_length=256),
+) -> Response:
+    """Complete OIDC login: validate state/nonce/PKCE, JIT-provision and open a session."""
+    settings = _settings(request)
+    sealed = request.cookies.get(SSO_STATE_COOKIE)
+    if not sealed:
+        raise ValidationFailed("missing SSO state cookie")
+    payload = oidc.open_state(settings.session_secret, sealed)
+    if not hmac.compare_digest(str(payload.get("id", "")), state):
+        raise ValidationFailed("SSO state mismatch")
+    org_id = uuid.UUID(str(payload["org_id"]))
+    async with tenant_connection(settings, org_id=org_id) as conn:
+        provider = await get_sso_provider(conn, org_id, uuid.UUID(str(payload["provider_id"])))
+        if not provider["enabled"]:
+            raise Forbidden("this SSO provider is disabled")
+        secret = await decrypt_sso_secret(conn, get_key_provider(request), provider)
+        async with _oidc_client() as client:
+            config = await oidc.discover(
+                provider["issuer"], client, allow_http_localhost=settings.env != "production"
+            )
+            tokens = await oidc.exchange_code(
+                config,
+                client,
+                client_id=provider["client_id"],
+                client_secret=secret,
+                code=code,
+                code_verifier=str(payload["verifier"]),
+                redirect_uri=str(payload["redirect_uri"]),
+            )
+            jwks = await oidc.fetch_jwks(config, client)
+        claims = oidc.verify_id_token(
+            tokens["id_token"],
+            jwks,
+            issuer=config.issuer,
+            client_id=provider["client_id"],
+            nonce=str(payload["nonce"]),
+        )
+        result = await provision_sso_user(
+            conn,
+            settings,
+            provider,
+            claims,
+            ip=_client_ip(request),
+            user_agent=_user_agent(request),
+        )
+        await append_access_event(
+            conn,
+            org_id=org_id,
+            project_id=await default_project_id(conn, org_id),
+            actor={"type": "user", "id": str(result.user_id)},
+            action="auth.sso_login",
+            resource=f"sso_provider:{provider['id']}",
+            request_id=current_request_id(),
+        )
+    redirect = RedirectResponse(url=f"{_web_base(settings)}/", status_code=302)
+    _set_auth_cookies(
+        redirect,
+        settings,
+        token=result.session_token,
+        csrf=result.csrf_token,
+        expires_at=result.expires_at,
+    )
+    redirect.delete_cookie(SSO_STATE_COOKIE, path="/")
+    return redirect

@@ -10,6 +10,7 @@ import { Input } from "../components/ui/Input";
 import { ProvenanceChip } from "../components/ui/ProvenanceChip";
 import { ApiError } from "../lib/api";
 import { login, sessionQueryOptions } from "../lib/session";
+import { startSso } from "../lib/sso";
 
 export function LoginPage() {
   const search = useSearch({ from: "/login" });
@@ -19,6 +20,9 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [orgSlug, setOrgSlug] = useState("");
+  const [ssoError, setSsoError] = useState<string | null>(null);
+  const [ssoSubmitting, setSsoSubmitting] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,6 +42,20 @@ export function LoginPage() {
         setError("Unexpected error while signing in.");
       }
       setSubmitting(false);
+    }
+  }
+
+  async function onSso() {
+    setSsoSubmitting(true);
+    setSsoError(null);
+    try {
+      const started = await startSso(orgSlug.trim());
+      window.location.assign(started.authorization_url);
+    } catch (caught) {
+      setSsoError(
+        caught instanceof ApiError ? caught.message : "Unexpected error starting SSO.",
+      );
+      setSsoSubmitting(false);
     }
   }
 
@@ -116,6 +134,34 @@ export function LoginPage() {
                 </div>
               ) : null}
             </form>
+
+            <div className="mt-5 border-t border-hairline pt-4">
+              <p className="text-xs font-medium tracking-wide text-muted uppercase">
+                Single sign-on
+              </p>
+              <div className="mt-2 flex items-end gap-2">
+                <div className="flex-1">
+                  <Input
+                    label="Organization slug"
+                    value={orgSlug}
+                    placeholder="acme-ai"
+                    onChange={(event) => setOrgSlug(event.target.value)}
+                  />
+                </div>
+                <Button
+                  variant="secondary"
+                  onClick={() => void onSso()}
+                  disabled={ssoSubmitting || orgSlug.trim() === ""}
+                >
+                  {ssoSubmitting ? "Redirecting…" : "Continue with SSO"}
+                </Button>
+              </div>
+              {ssoError !== null ? (
+                <p role="alert" className="mt-2 text-xs font-medium text-blocked">
+                  {ssoError}
+                </p>
+              ) : null}
+            </div>
 
             <p className="mt-4 text-xs text-muted">
               No account yet? Registration is available through the API (

@@ -10,14 +10,16 @@ from __future__ import annotations
 
 import hashlib
 import re
+import secrets
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING, Any
 
 import psycopg
 from psycopg.types.json import Jsonb
 
-from ..crypto import decrypt_payload, encrypt_payload
+from ..crypto import LocalKeyProvider, decrypt_payload, encrypt_payload
 from ..db import DbConnection, DbRow, fetchall, fetchone, set_org
 from ..errors import (
     Conflict,
@@ -27,8 +29,9 @@ from ..errors import (
     Unauthenticated,
     ValidationFailed,
 )
+from ..ledger.keys import get_or_create_tenant_dek
 from ..settings import Settings
-from . import mfa
+from . import mfa, oidc
 from .passwords import hash_password, verify_password
 from .schemas import (
     ApiKeyCreateRequest,
@@ -36,9 +39,14 @@ from .schemas import (
     LoginRequest,
     OrgSummary,
     RegisterRequest,
+    SsoProviderCreateRequest,
+    SsoProviderUpdateRequest,
     UserSummary,
 )
 from .tokens import api_key_hash, generate_api_key, new_csrf_token, new_session_token, sha256_hex
+
+if TYPE_CHECKING:
+    from .dependencies import Principal
 
 
 @dataclass(frozen=True)
@@ -712,6 +720,274 @@ async def rotate_session(conn: DbConnection, session_id: uuid.UUID) -> tuple[str
     if row is None:
         raise Unauthenticated("session is no longer valid")
     return token, csrf, row["expires_at"]
+
+
+# --- SSO providers ------------------------------------------------------------
+
+_SSO_ROLE_RANK = (
+    "owner",
+    "admin",
+    "compliance_officer",
+    "approver",
+    "developer",
+    "auditor",
+    "viewer",
+)
+
+
+def _sso_key(settings: Settings) -> bytes:
+    return hashlib.sha256(("sso:" + settings.session_secret).encode()).digest()
+
+
+def _sso_aad(org_id: uuid.UUID, provider_id: uuid.UUID) -> bytes:
+    return f"sso-client-secret:{org_id}:{provider_id}".encode()
+
+
+async def _seal_sso_secret(
+    conn: DbConnection,
+    key_provider: LocalKeyProvider,
+    org_id: uuid.UUID,
+    provider_id: uuid.UUID,
+    secret: str,
+) -> bytes:
+    tenant_dek = await get_or_create_tenant_dek(conn, org_id, key_provider)
+    return encrypt_payload(secret.encode(), tenant_dek, _sso_aad(org_id, provider_id))
+
+
+async def decrypt_sso_secret(
+    conn: DbConnection, key_provider: LocalKeyProvider, provider: DbRow
+) -> str:
+    tenant_dek = await get_or_create_tenant_dek(conn, provider["org_id"], key_provider)
+    raw = decrypt_payload(
+        provider["client_secret_enc"],
+        tenant_dek,
+        _sso_aad(provider["org_id"], provider["id"]),
+    )
+    return raw.decode()
+
+
+async def find_org_by_slug(conn: DbConnection, slug: str) -> DbRow | None:
+    return await fetchone(conn, "SELECT id, name, slug FROM vl_org_by_slug(%s)", (slug,))
+
+
+async def list_sso_providers(conn: DbConnection, org_id: uuid.UUID) -> list[DbRow]:
+    return await fetchall(
+        conn,
+        "SELECT * FROM sso_providers WHERE org_id = %s ORDER BY created_at, id",
+        (org_id,),
+    )
+
+
+async def get_sso_provider(conn: DbConnection, org_id: uuid.UUID, provider_id: uuid.UUID) -> DbRow:
+    row = await fetchone(
+        conn, "SELECT * FROM sso_providers WHERE org_id = %s AND id = %s", (org_id, provider_id)
+    )
+    if row is None:
+        raise NotFound("SSO provider not found")
+    return row
+
+
+async def pick_sso_provider(conn: DbConnection, org_id: uuid.UUID, domain: str | None) -> DbRow:
+    providers = await list_sso_providers(conn, org_id)
+    enabled = [provider for provider in providers if provider["enabled"]]
+    if domain is not None:
+        wanted = domain.strip().lower().lstrip("@")
+        enabled = [p for p in enabled if wanted in {d.lower() for d in p["allowed_domains"]}]
+    if not enabled:
+        raise NotFound("no SSO provider is configured for this organization")
+    return enabled[0]
+
+
+async def create_sso_provider(
+    conn: DbConnection,
+    settings: Settings,
+    key_provider: LocalKeyProvider,
+    principal: Principal,
+    payload: SsoProviderCreateRequest,
+) -> DbRow:
+    issuer = oidc.check_issuer(payload.issuer, allow_http_localhost=settings.env != "production")
+    provider_id = uuid.uuid4()
+    sealed = await _seal_sso_secret(
+        conn, key_provider, principal.org_id, provider_id, payload.client_secret
+    )
+    row = await fetchone(
+        conn,
+        """
+        INSERT INTO sso_providers (
+            id, org_id, issuer, client_id, client_secret_enc, scopes,
+            allowed_domains, default_role, group_role_map, enabled, created_by
+        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        RETURNING *
+        """,
+        (
+            provider_id,
+            principal.org_id,
+            issuer,
+            payload.client_id,
+            sealed,
+            payload.scopes,
+            payload.allowed_domains,
+            payload.default_role,
+            Jsonb(payload.group_role_map),
+            payload.enabled,
+            principal.user_id,
+        ),
+    )
+    assert row is not None
+    return row
+
+
+async def update_sso_provider(
+    conn: DbConnection,
+    settings: Settings,
+    key_provider: LocalKeyProvider,
+    principal: Principal,
+    provider_id: uuid.UUID,
+    payload: SsoProviderUpdateRequest,
+) -> DbRow:
+    existing = await get_sso_provider(conn, principal.org_id, provider_id)
+    issuer = existing["issuer"]
+    if payload.issuer is not None:
+        issuer = oidc.check_issuer(
+            payload.issuer, allow_http_localhost=settings.env != "production"
+        )
+    sealed = existing["client_secret_enc"]
+    if payload.client_secret is not None:
+        sealed = await _seal_sso_secret(
+            conn, key_provider, principal.org_id, provider_id, payload.client_secret
+        )
+    row = await fetchone(
+        conn,
+        """
+        UPDATE sso_providers SET
+            issuer = %s,
+            client_id = COALESCE(%s, client_id),
+            client_secret_enc = %s,
+            scopes = COALESCE(%s, scopes),
+            allowed_domains = COALESCE(%s, allowed_domains),
+            default_role = COALESCE(%s, default_role),
+            group_role_map = COALESCE(%s, group_role_map),
+            enabled = COALESCE(%s, enabled),
+            updated_at = now()
+        WHERE org_id = %s AND id = %s
+        RETURNING *
+        """,
+        (
+            issuer,
+            payload.client_id,
+            sealed,
+            payload.scopes,
+            payload.allowed_domains,
+            payload.default_role,
+            Jsonb(payload.group_role_map) if payload.group_role_map is not None else None,
+            payload.enabled,
+            principal.org_id,
+            provider_id,
+        ),
+    )
+    assert row is not None
+    return row
+
+
+async def delete_sso_provider(
+    conn: DbConnection, principal: Principal, provider_id: uuid.UUID
+) -> None:
+    deleted = await fetchone(
+        conn,
+        "DELETE FROM sso_providers WHERE org_id = %s AND id = %s RETURNING id",
+        (principal.org_id, provider_id),
+    )
+    if deleted is None:
+        raise NotFound("SSO provider not found")
+
+
+def mapped_sso_role(provider: DbRow, claims: dict[str, Any]) -> str:
+    """Pick the highest-privilege mapped role from the IdP groups (never Owner)."""
+    groups = claims.get("groups", [])
+    if isinstance(groups, str):
+        groups = [groups]
+    mapping = provider["group_role_map"] or {}
+    best = str(provider["default_role"])
+    for group in groups if isinstance(groups, list) else []:
+        role = mapping.get(str(group))
+        if (
+            isinstance(role, str)
+            and role in _SSO_ROLE_RANK
+            and role != "owner"
+            and _SSO_ROLE_RANK.index(role) < _SSO_ROLE_RANK.index(best)
+        ):
+            best = role
+    return best
+
+
+async def provision_sso_user(
+    conn: DbConnection,
+    settings: Settings,
+    provider: DbRow,
+    claims: dict[str, Any],
+    *,
+    ip: str | None,
+    user_agent: str | None,
+) -> AuthResult:
+    """JIT-provision the SSO subject and open a session in the provider's org."""
+    email = str(claims.get("email") or "").strip().lower()
+    if not email or "@" not in email:
+        raise Unauthenticated("the identity provider did not return an email")
+    if claims.get("email_verified") is False:
+        raise Forbidden("the identity provider reports the email as unverified")
+    domain = email.rsplit("@", 1)[1]
+    allowed = {str(item).lower().lstrip("@") for item in provider["allowed_domains"]}
+    if domain not in allowed:
+        raise Forbidden("email domain is not allowed for this SSO provider")
+
+    org_id: uuid.UUID = provider["org_id"]
+    role = mapped_sso_role(provider, claims)
+    user = await fetchone(conn, "SELECT id, name, status FROM users WHERE email = %s", (email,))
+    if user is None:
+        user_id = uuid.uuid4()
+        name = str(claims.get("name") or email.split("@")[0])[:120]
+        await _execute(
+            conn,
+            "INSERT INTO users (id, email, password_hash, name) VALUES (%s, %s, %s, %s)",
+            (user_id, email, hash_password(secrets.token_urlsafe(32)), name),
+        )
+    else:
+        if user["status"] != "active":
+            raise Forbidden("this user is disabled")
+        user_id = user["id"]
+        name = str(user["name"])
+    await set_org(conn, org_id)
+    membership = await fetchone(
+        conn,
+        "SELECT role FROM org_memberships WHERE org_id = %s AND user_id = %s",
+        (org_id, user_id),
+    )
+    if membership is None:
+        await _execute(
+            conn,
+            "INSERT INTO org_memberships (org_id, user_id, role) VALUES (%s, %s, %s)",
+            (org_id, user_id, role),
+        )
+        final_role = role
+    else:
+        final_role = str(membership["role"])
+    org = await fetchone(conn, "SELECT name, slug FROM orgs WHERE id = %s", (org_id,))
+    assert org is not None
+    token, csrf, expires_at = await _create_session(
+        conn, settings, user_id=user_id, org_id=org_id, ip=ip, user_agent=user_agent
+    )
+    return AuthResult(
+        user_id=user_id,
+        email=email,
+        name=name,
+        org_id=org_id,
+        org_name=org["name"],
+        org_slug=org["slug"],
+        role=final_role,
+        session_token=token,
+        csrf_token=csrf,
+        expires_at=expires_at,
+    )
 
 
 def as_user_context(result: AuthResult) -> AuthContext:

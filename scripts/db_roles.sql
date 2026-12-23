@@ -116,8 +116,11 @@ GRANT SELECT, INSERT, UPDATE ON webhook_deliveries TO veritas_app;
 GRANT SELECT, INSERT, UPDATE ON usage_meters TO veritas_app;
 -- MFA (0017_mfa_sessions.sql): recovery codes are one-time rows per user.
 GRANT SELECT, INSERT, UPDATE, DELETE ON mfa_recovery_codes TO veritas_app;
+-- SSO (0018_sso.sql): provider configuration is a tenant table.
+GRANT SELECT, INSERT, UPDATE, DELETE ON sso_providers TO veritas_app;
 
 -- Narrow cross-tenant lookups used before a tenant context exists (0003_auth.sql).
 GRANT EXECUTE ON FUNCTION vl_auth_memberships(uuid) TO veritas_app;
 GRANT EXECUTE ON FUNCTION vl_auth_session(text) TO veritas_app;
 GRANT EXECUTE ON FUNCTION vl_auth_api_key(text) TO veritas_app;
+GRANT EXECUTE ON FUNCTION vl_org_by_slug(text) TO veritas_app;

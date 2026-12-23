@@ -11,6 +11,16 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from .tokens import API_KEY_SCOPES
 
+JIT_ROLES = (
+    "admin",
+    "compliance_officer",
+    "approver",
+    "developer",
+    "auditor",
+    "viewer",
+)
+_DOMAIN_RE = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
+
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -197,3 +207,110 @@ class SessionList(BaseModel):
 
 class RevokeAllSessionsRequest(_Strict):
     keep_current: bool = True
+
+
+def _normalise_domains(domains: list[str]) -> list[str]:
+    cleaned = sorted({item.strip().lower().lstrip("@") for item in domains if item.strip()})
+    for domain in cleaned:
+        if not _DOMAIN_RE.match(domain):
+            raise ValueError(f"invalid email domain: {domain!r}")
+    return cleaned
+
+
+def _normalise_group_map(mapping: dict[str, str]) -> dict[str, str]:
+    for group, role in mapping.items():
+        if role not in JIT_ROLES:
+            raise ValueError(f"group {group!r} maps to an invalid role: {role!r}")
+    return dict(mapping)
+
+
+class SsoProviderCreateRequest(_Strict):
+    issuer: str = Field(min_length=8, max_length=2048)
+    client_id: str = Field(min_length=1, max_length=255)
+    client_secret: str = Field(min_length=1, max_length=1024)
+    scopes: str = Field(default="openid email profile", max_length=255)
+    allowed_domains: list[str] = Field(min_length=1, max_length=20)
+    default_role: Literal[
+        "admin", "compliance_officer", "approver", "developer", "auditor", "viewer"
+    ] = "viewer"
+    group_role_map: dict[str, str] = Field(default_factory=dict, max_length=100)
+    enabled: bool = True
+
+    @field_validator("issuer", "client_id", "client_secret", "scopes")
+    @classmethod
+    def _strip(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("must not be blank")
+        return stripped
+
+    @field_validator("allowed_domains")
+    @classmethod
+    def _domains(cls, value: list[str]) -> list[str]:
+        return _normalise_domains(value)
+
+    @field_validator("group_role_map")
+    @classmethod
+    def _groups(cls, value: dict[str, str]) -> dict[str, str]:
+        return _normalise_group_map(value)
+
+
+class SsoProviderUpdateRequest(_Strict):
+    issuer: str | None = Field(default=None, min_length=8, max_length=2048)
+    client_id: str | None = Field(default=None, min_length=1, max_length=255)
+    client_secret: str | None = Field(default=None, min_length=1, max_length=1024)
+    scopes: str | None = Field(default=None, max_length=255)
+    allowed_domains: list[str] | None = Field(default=None, max_length=20)
+    default_role: (
+        Literal["admin", "compliance_officer", "approver", "developer", "auditor", "viewer"] | None
+    ) = None
+    group_role_map: dict[str, str] | None = Field(default=None, max_length=100)
+    enabled: bool | None = None
+
+    @field_validator("allowed_domains")
+    @classmethod
+    def _domains(cls, value: list[str] | None) -> list[str] | None:
+        return None if value is None else _normalise_domains(value)
+
+    @field_validator("group_role_map")
+    @classmethod
+    def _groups(cls, value: dict[str, str] | None) -> dict[str, str] | None:
+        return None if value is None else _normalise_group_map(value)
+
+    @field_validator("issuer", "client_id", "client_secret", "scopes")
+    @classmethod
+    def _strip(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("must not be blank")
+        return stripped
+
+    @model_validator(mode="after")
+    def _something(self) -> SsoProviderUpdateRequest:
+        if not self.model_fields_set:
+            raise ValueError("nothing to update")
+        return self
+
+
+class SsoProviderView(BaseModel):
+    id: uuid.UUID
+    issuer: str
+    client_id: str
+    scopes: str
+    allowed_domains: list[str]
+    default_role: str
+    group_role_map: dict[str, str]
+    enabled: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class SsoProviderList(BaseModel):
+    items: list[SsoProviderView]
+
+
+class SsoStartResponse(BaseModel):
+    authorization_url: str
+    issuer: str
