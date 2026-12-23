@@ -68,7 +68,14 @@ def _check_csrf(request: Request, principal: Principal, settings: Settings) -> N
 
 
 async def get_principal(request: Request) -> Principal:
-    """Resolve the session cookie or API key and enforce CSRF for cookie mutations."""
+    """Resolve the session cookie or API key and enforce CSRF for cookie mutations.
+
+    The result is cached on the request so the central permission dependency and
+    per-route dependencies share one authentication lookup.
+    """
+    cached = getattr(request.state, "principal", None)
+    if isinstance(cached, Principal):
+        return cached
     settings: Settings = request.app.state.settings
     bearer = _bearer_token(request)
     async with tenant_connection(settings) as conn:
@@ -107,6 +114,7 @@ async def get_principal(request: Request) -> Principal:
                 session_expires_at=session.expires_at,
             )
     _check_csrf(request, principal, settings)
+    request.state.principal = principal
     return principal
 
 

@@ -4,7 +4,7 @@
 
 **Legend:** `[ ]` not started · `[~]` in progress · `[x]` done & verified
 **Current milestone:** M3 — Governance workflows (M0–M2 complete)
-**Next task:** M4.1
+**Next task:** M4.2
 **Design:** [`DESIGN.md`](./DESIGN.md) · **Plan:** [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) · **Rules:** [`CONVENTIONS.md`](./CONVENTIONS.md) · **Resume here:** [`HANDOFF.md`](./HANDOFF.md)
 
 > **Protocol for any provider/agent:** read `HANDOFF.md` → this file → `CONVENTIONS.md` → task's DESIGN section. Claim the first `[~]`/`[ ]` task in the current milestone by changing it to `[~]`, do the work, run the acceptance command, tick `[x]`, update `HANDOFF.md`, commit (`type(scope): summary`), push. Never tick without evidence. Parallel work uses a branch and one workstream per branch.
@@ -144,8 +144,8 @@
 
 **Exit gate:** authz matrix 100%; OIDC SSO + MFA tested; OTLP fixtures ingest; load/soak targets met or documented; fault tests pass; deployment artifacts build/render; restore drill passes; zero high/critical findings; docs complete.
 
-- [ ] **M4.1 RBAC matrix** — full role/permission registry, project roles, central FastAPI dependency, every route declares permission, generated route × role × tenant tests, cross-tenant 404 tests, RLS raw-SQL tests
-  - *Verify:* matrix covers 100% routes; CI fails on undeclared route; zero cross-tenant leaks.
+- [x] **M4.1 RBAC matrix** — full role/permission registry, project roles, central FastAPI dependency, every route declares permission, generated route × role × tenant tests, cross-tenant 404 tests, RLS raw-SQL tests
+  - *Verify:* matrix covers 100% routes; CI fails on undeclared route; zero cross-tenant leaks. — Verified 2026-12-23: `test_rbac_matrix.py` (every route declared or public with no stale entries, registry invariants, 7 roles × all routes, cross-tenant 404 on decision/policy/incident/approval/export/DSAR/webhook resources, forced-RLS structural check for every table with `org_id`, raw-SQL runtime-role isolation); `make check` green (684 passed, 1 live skip, 91.93% coverage); all ten Playwright specs pass with axe.
 - [ ] **M4.2 MFA TOTP + session hardening** — enroll/verify/recovery codes, admin MFA policy, session rotation/idle+absolute expiry/revoke all, login throttling/backoff
   - *Verify:* TOTP flow tests; policy blocks un-MFA'd admin; revocation immediate.
 - [ ] **M4.3 OIDC SSO** — discovery, auth code + PKCE, state/nonce, domain verification, JIT provisioning default role, basic group→role mapping, IdP config UI

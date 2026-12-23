@@ -212,7 +212,7 @@ async def test_approval_separation_of_duties_roles_and_double_decide(
         headers=csrf_headers(viewer_client),
     )
     assert wrong_role.status_code == 403
-    assert "approver" in wrong_role.json()["detail"]
+    assert "approval:decide" in wrong_role.json()["detail"]
 
     # An API key is never a human approver.
     write_key = await create_api_key(api_client, ["write"], name="approval key")
@@ -223,7 +223,7 @@ async def test_approval_separation_of_duties_roles_and_double_decide(
         json={"decision": "approve", "reason": REASON},
     )
     assert key_decide.status_code == 403
-    assert "signed-in user" in key_decide.json()["detail"]
+    assert "approval:decide" in key_decide.json()["detail"]
 
     first_client = client_factory()
     await _second_member(first_client, db_conn, org_id)

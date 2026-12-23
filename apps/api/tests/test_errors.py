@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict
 
 from veritas_api.errors import Conflict, RateLimited, VeritasError
+from veritas_api.identity import permissions
 from veritas_api.main import create_app
 
 from .helpers import make_client, make_settings
@@ -14,6 +15,19 @@ from .helpers import make_client, make_settings
 class _Payload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str
+
+
+_TEST_ROUTES = frozenset(
+    {
+        ("GET", "/_test/conflict"),
+        ("GET", "/_test/rate-limited"),
+        ("GET", "/_test/custom"),
+        ("POST", "/_test/echo"),
+        ("GET", "/_test/boom"),
+    }
+)
+# Test-only routes bypass the production RBAC registry; they exist to exercise errors.
+permissions.PUBLIC_ROUTES = permissions.PUBLIC_ROUTES | _TEST_ROUTES
 
 
 def _app_with_test_routes() -> FastAPI:

@@ -7,7 +7,7 @@ import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import __version__
@@ -22,6 +22,7 @@ from .decisions.routes import router as decisions_router
 from .errors import register_error_handlers
 from .explain.routes import router as explain_router
 from .export.routes import router as exports_router
+from .identity.permissions import enforce_route_permission
 from .identity.routes import router as identity_router
 from .incidents.routes import router as incidents_router
 from .ingest.routes import router as ingest_router
@@ -87,6 +88,7 @@ def create_app(
         docs_url="/docs",
         redoc_url=None,
         lifespan=_lifespan,
+        dependencies=[Depends(enforce_route_permission)],
     )
     app.state.settings = resolved
     app.state.readiness_check = readiness_check or default_readiness_check
