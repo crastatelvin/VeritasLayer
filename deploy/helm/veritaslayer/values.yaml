@@ -1,0 +1,80 @@
+# VeritasLayer Helm values. Production deployments should supply the secrets
+# through an existing Secret (secrets.existingSecret) rather than values.yaml.
+
+image:
+  repository: veritaslayer/api
+  tag: "2.0.0"
+  pullPolicy: IfNotPresent
+
+webImage:
+  repository: veritaslayer/web
+  tag: "2.0.0"
+
+api:
+  replicaCount: 2
+  port: 8000
+  resources:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {cpu: "2", memory: 2Gi}
+
+worker:
+  replicaCount: 1
+  resources:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {cpu: "2", memory: 2Gi}
+
+web:
+  replicaCount: 2
+  port: 8080
+
+config:
+  env: production
+  dbRole: veritas_app
+  corsOrigins: https://app.example.com
+  publicUrl: https://app.example.com
+  dataDir: /data
+  allowLocalKeys: false
+  metricsToken: ""
+
+secrets:
+  # Existing Secret keys: database-url, session-secret, api-key-pepper
+  existingSecret: ""
+  databaseUrl: ""
+  sessionSecret: ""
+  apiKeyPepper: ""
+
+persistence:
+  enabled: true
+  size: 20Gi
+  storageClass: ""
+
+migrations:
+  enabled: true
+  backoffLimit: 3
+
+service:
+  type: ClusterIP
+
+ingress:
+  enabled: false
+  className: nginx
+  host: app.example.com
+  tlsSecret: ""
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

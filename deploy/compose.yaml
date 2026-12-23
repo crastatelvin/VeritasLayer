@@ -1,0 +1,88 @@
+# VeritasLayer Community Edition, single node.
+#
+#   cd deploy && cp .env.example .env   # set the secrets
+#   docker compose -f compose.yaml up --build
+#
+# Terminate TLS in front of the web service (or set VERITAS_COOKIE_SECURE=false
+# for localhost evaluation only). Keys default to the local file provider in the
+# data volume; use a KMS provider for anything beyond evaluation.
+name: veritaslayer
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: veritas
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_DB: veritas
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U veritas -d veritas"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment: &database
+      VERITAS_DATABASE_URL: postgresql://veritas:${POSTGRES_PASSWORD}@postgres:5432/veritas
+    command:
+      - sh
+      - -c
+      - >-
+        python db/migrate.py &&
+        psql "$$VERITAS_DATABASE_URL" -v ON_ERROR_STOP=1 -q -f scripts/db_roles.sql
+    restart: "no"
+
+  api: &api
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *database
+      VERITAS_ENV: production
+      VERITAS_DB_ROLE: veritas_app
+      VERITAS_COOKIE_SECURE: ${VERITAS_COOKIE_SECURE:-true}
+      VERITAS_CORS_ORIGINS: ${VERITAS_CORS_ORIGINS:-http://localhost:8080}
+      VERITAS_PUBLIC_URL: ${VERITAS_PUBLIC_URL:-http://localhost:8080}
+      VERITAS_SESSION_SECRET: ${VERITAS_SESSION_SECRET:?set VERITAS_SESSION_SECRET in deploy/.env}
+      VERITAS_API_KEY_PEPPER: ${VERITAS_API_KEY_PEPPER:?set VERITAS_API_KEY_PEPPER in deploy/.env}
+      VERITAS_ALLOW_LOCAL_KEYS: "true"
+      VERITAS_DATA_DIR: /data
+    volumes:
+      - appdata:/data
+    ports:
+      - "8000:8000"
+
+  worker:
+    <<: *api
+    command: ["vl-worker"]
+    ports: []
+    depends_on:
+      api:
+        condition: service_started
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:
+  appdata:

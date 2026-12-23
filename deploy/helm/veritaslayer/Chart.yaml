@@ -1,0 +1,9 @@
+apiVersion: v2
+name: veritaslayer
+description: VeritasLayer - verifiable evidence layer for AI decisions
+type: application
+version: 2.0.0
+appVersion: "2.0.0"
+keywords: [ai-governance, audit, ledger, compliance]
+home: https://veritaslayer.dev
+license: Apache-2.0

@@ -1,0 +1,10 @@
+VeritasLayer {{ .Chart.AppVersion }} is deployed as {{ include "veritaslayer.fullname" . }}.
+
+API:  {{ include "veritaslayer.fullname" . }}-api
+Web:  {{ include "veritaslayer.fullname" . }}-web
+{{- if .Values.ingress.enabled }}
+Ingress: https://{{ .Values.ingress.host }}
+{{- end }}
+
+Run migrations (pre-install/pre-upgrade hook) automatically; check:
+  kubectl get jobs -l app.kubernetes.io/instance={{ .Release.Name }}

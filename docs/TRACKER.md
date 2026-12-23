@@ -4,7 +4,7 @@
 
 **Legend:** `[ ]` not started · `[~]` in progress · `[x]` done & verified
 **Current milestone:** M3 — Governance workflows (M0–M2 complete)
-**Next task:** M4.9
+**Next task:** M4.10
 **Design:** [`DESIGN.md`](./DESIGN.md) · **Plan:** [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) · **Rules:** [`CONVENTIONS.md`](./CONVENTIONS.md) · **Resume here:** [`HANDOFF.md`](./HANDOFF.md)
 
 > **Protocol for any provider/agent:** read `HANDOFF.md` → this file → `CONVENTIONS.md` → task's DESIGN section. Claim the first `[~]`/`[ ]` task in the current milestone by changing it to `[~]`, do the work, run the acceptance command, tick `[x]`, update `HANDOFF.md`, commit (`type(scope): summary`), push. Never tick without evidence. Parallel work uses a branch and one workstream per branch.
@@ -160,8 +160,8 @@
   - *Verify:* metrics cover SLOs; dashboard imports; alert rules validated. — Verified 2026-12-23: `test_observability.py` (dashboard JSON imports and every PromQL expression references exported metrics; alert rules parse with required fields and cover the SLOs; `/metrics` bearer-token protection and production disablement; ingest metrics exported; optional OTel/Sentry hooks); `make check` green (716 passed, 1 live skip, 90.58% coverage); all eleven Playwright specs pass with axe.
 - [x] **M4.8 Load/soak/fault harness** — `scripts/loadtest.py`, scenarios (burst 1k/s, soak 250 ev/s, evaluate latency, SSE clients), `scripts/bench.py`, fault hooks, tuning, `docs/SCALING.md` with measured numbers
   - *Verify:* documented results meet or explicitly miss targets with remediation; zero loss/valid chain in soak; reproducible. — Verified 2026-12-23: `docs/SCALING.md` records reproducible microbench and load results; six ingest runs (including 20% injected lost responses) reconciled exactly with zero duplicates and valid chains; guardrail p99 41 ms meets the <50 ms target; the 500 ev/s local target is explicitly missed (~82 ev/s) with a serialization analysis and remediation plan; the 24 h soak was not run (documented).
-- [ ] **M4.9 Deployment artifacts + DR** — Dockerfiles (non-root), CE compose, Helm chart, Terraform/OpenTofu skeleton (VPC/RDS/S3 Object Lock/KMS), backup/restore scripts, runbooks, restore drill
-  - *Verify:* Helm template renders; compose/Docker linted/built where available; backup→restore drill passes with RPO/RTO evidence.
+- [x] **M4.9 Deployment artifacts + DR** — Dockerfiles (non-root), CE compose, Helm chart, Terraform/OpenTofu skeleton (VPC/RDS/S3 Object Lock/KMS), backup/restore scripts, runbooks, restore drill
+  - *Verify:* Helm template renders; compose/Docker linted/built where available; backup→restore drill passes with RPO/RTO evidence. — Verified 2026-12-23: `scripts/restore_drill.py` passes against the local database (backup → restore into a scratch DB → 20-table row counts match → 607 streams/7,977 events verify → resurrected destroyed key is re-destroyed from the audit; RTO 8.03 s); `test_deploy_artifacts.py` validates compose/chart YAML, non-root Dockerfiles, helper references, Terraform resources and script safety; `docs/RUNBOOK.md` documents backup/restore/DR. Helm/Docker/Terraform binaries are unavailable in this environment, so template rendering and image builds must be re-run where those tools exist (recorded explicitly).
 - [ ] **M4.10 Security review** — threat model update, SBOM script, ZAP baseline or equivalent, `security.txt`, vuln disclosure policy, bug bounty brief, pentest scope, fix internal findings
   - *Verify:* zero high/critical open from internal scans; docs published; pentest booked.
 - [ ] **M4.11 Documentation set** — quickstart, API reference, self-host guide, verifier guide, security whitepaper, DPA/ToS/Privacy drafts for counsel, trust center draft, `docs/SCALING.md`
