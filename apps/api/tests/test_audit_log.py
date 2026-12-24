@@ -23,6 +23,7 @@ PRIVILEGED_ROUTES = {
     ("POST", "/v1/auth/register"),
     ("POST", "/v1/auth/login"),
     ("POST", "/v1/auth/logout"),
+    ("POST", "/v1/onboarding/complete"),
     ("POST", "/v1/api-keys"),
     ("DELETE", "/v1/api-keys/{key_id}"),
     ("POST", "/v1/exports"),
@@ -221,6 +222,9 @@ async def test_privileged_actions_are_audited(api_client: httpx.AsyncClient, db_
     )
     assert revoked.status_code == 204, revoked.text
 
+    onboarded = await api_client.post("/v1/onboarding/complete", headers=csrf_headers(api_client))
+    assert onboarded.status_code == 200, onboarded.text
+
     logout = await api_client.post("/v1/auth/logout", headers=csrf_headers(api_client))
     assert logout.status_code == 204
 
@@ -244,6 +248,7 @@ async def test_privileged_actions_are_audited(api_client: httpx.AsyncClient, db_
         "webhook.deleted",
         "member.invited",
         "member.invitation_revoked",
+        "onboarding.completed",
         "mfa.policy_changed",
         "session.rotated",
         "session.revoked_all",

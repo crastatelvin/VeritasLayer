@@ -3,8 +3,8 @@
 **Living checklist and single source of truth for status.** A box is ticked only when its acceptance check passes — not when the code exists. Evidence (test name, command, commit) goes in the commit message; the session state goes in [`HANDOFF.md`](./HANDOFF.md).
 
 **Legend:** `[ ]` not started · `[~]` in progress · `[x]` done & verified
-**Current milestone:** M3 — Governance workflows (M0–M2 complete)
-**Next task:** M4.10 (claimed)
+**Current milestone:** M5 — GTM & scale (M5.3/M5.4 done; M4.10 external pentest pending; M5.1/M5.2 need external accounts)
+**Next task:** M5.5
 **Design:** [`DESIGN.md`](./DESIGN.md) · **Plan:** [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) · **Rules:** [`CONVENTIONS.md`](./CONVENTIONS.md) · **Resume here:** [`HANDOFF.md`](./HANDOFF.md)
 
 > **Protocol for any provider/agent:** read `HANDOFF.md` → this file → `CONVENTIONS.md` → task's DESIGN section. Claim the first `[~]`/`[ ]` task in the current milestone by changing it to `[~]`, do the work, run the acceptance command, tick `[x]`, update `HANDOFF.md`, commit (`type(scope): summary`), push. Never tick without evidence. Parallel work uses a branch and one workstream per branch.
@@ -181,8 +181,8 @@
   - *Verify:* Stripe test-mode subscribe→limits→cancel; webhook replay safe; no billing secrets in repo.
 - [x] **M5.3 Transactional email** — adapter (SMTP/Postmark/console dev), invites, password reset, approval notifications, headers; templates tested
   - *Verify:* dev logs links; invite/reset E2E; no email enumeration; rate limited. — Verified 2026-12-23: `notifications/mailer.py` with console/SMTP/Postmark backends and header-injection guards; migrations 0020 (invitations, reset tokens) and 0021 (cross-org session revoke); `test_email_api.py` covers invite→accept for new and existing users, RBAC/tenant isolation/duplicate/revoke, forgot-password non-enumeration, single-use reset with session revocation, 429 + Retry-After, input validation and approval-request notifications; `make check` green (729 passed, 1 live skip, 90.42% coverage); all eleven Playwright specs pass with axe. Console accept-invite/reset pages land with M5.4.
-- [ ] **M5.4 Onboarding wizard + first event** — wizard, SDK snippet, first-event live indicator, verify step, invite team, sample selector, empty states
-  - *Verify:* Playwright register → onboarding → first event → verify → invite; < 15 min manual run.
+- [x] **M5.4 Onboarding wizard + first event** — wizard, SDK snippet, first-event live indicator, verify step, invite team, sample selector, empty states
+  - *Verify:* Playwright register → onboarding → first event → verify → invite; < 15 min manual run. — Verified 2026-12-24: backend `veritas_api/onboarding/` + `test_onboarding_api.py` (`GET /v1/onboarding` ORG_READ, `POST /v1/onboarding/complete` ORG_MANAGE, org-scoped, idempotent, first completion audited once as `onboarding.completed`; first `decision.recorded` event + covering checkpoint); web public auth pages `/register`, `/forgot-password`, `/reset-password`, `/accept-invite` plus four-step bare `/onboarding` wizard (sample selector, one-time key, Python sync/async + raw HTTP snippets generated from the real SDK/ingest schemas, live 4 s poll for the first event, browser JCS event-hash recompute + RFC 9162 inclusion-proof verification, signed checkpoint request via `proof_bundle` export when no worker is running, team invite and finish; overview reminder banner); `e2e/onboarding.spec.ts` passes register → onboarding → first event → verify (two-leaf proof) → invite → finish in 13.9 s and auth-page axe coverage; `make check` green (731 passed, 1 live skip, 90.42% coverage, initial JS 211.15 kB gzip ≤ 250 kB); OpenAPI snapshot current; full Playwright suite passes with axe.
 - [ ] **M5.5 Performance pass** — query plans/indexes, bundle analysis, Lighthouse, job tuning, cache headers
   - *Verify:* DESIGN §12.3 p99 targets on reference data; initial JS ≤ 250 KB gz; Lighthouse ≥ 90 perf/a11y core pages.
 - [ ] **M5.6 Security + compliance launch gate** — external pentest + fixes + retest, SOC 2 Type I readiness pack, DPIA template, vendor reviews, access reviews

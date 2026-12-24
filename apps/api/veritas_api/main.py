@@ -37,6 +37,7 @@ from .middleware import (
 )
 from .notifications.mailer import build_email_sender
 from .observability import configure_observability
+from .onboarding.routes import router as onboarding_router
 from .policy.cache import PolicyCache, run_policy_listener
 from .policy.routes import router as policies_router
 from .routes.health import ReadinessCheck, default_readiness_check
@@ -103,6 +104,7 @@ def create_app(
     register_error_handlers(app)
     app.include_router(health_router)
     app.include_router(identity_router)
+    app.include_router(onboarding_router)
     app.include_router(ingest_router)
     app.include_router(ledger_router)
     app.include_router(decisions_router)

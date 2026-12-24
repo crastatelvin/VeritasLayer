@@ -10,6 +10,7 @@ import { ApiError } from "../lib/api";
 import { fetchDecisions } from "../lib/decisions";
 import { fetchLedgerStreams } from "../lib/ledger";
 import { formatRelative } from "../lib/format";
+import { fetchOnboarding, ONBOARDING_QUERY_KEY } from "../lib/onboarding";
 import { fetchVersion } from "../lib/version";
 
 export function OverviewPage() {
@@ -26,6 +27,12 @@ export function OverviewPage() {
   const decisionsQuery = useQuery({
     queryKey: ["decisions", "recent"],
     queryFn: ({ signal }) => fetchDecisions({}, null, signal),
+  });
+  const onboardingQuery = useQuery({
+    queryKey: ONBOARDING_QUERY_KEY,
+    queryFn: ({ signal }) => fetchOnboarding(signal),
+    retry: false,
+    staleTime: 30_000,
   });
 
   const requestId =
@@ -45,6 +52,26 @@ export function OverviewPage() {
         title="Overview"
         description="Verifiable evidence for AI decisions. This console is the read and governance surface for the ledger."
       />
+
+      {onboardingQuery.data !== undefined && !onboardingQuery.data.completed ? (
+        <section
+          aria-label="Setup reminder"
+          className="flex flex-col gap-2 rounded-lg border border-verdict/30 bg-verdict-bg px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div>
+            <p className="text-sm font-medium text-ink">Finish workspace onboarding</p>
+            <p className="text-[13px] text-muted">
+              Connect an agent, record the first verifiable decision and invite your team.
+            </p>
+          </div>
+          <Link
+            to="/onboarding"
+            className={buttonClassName({ size: "sm", className: "shrink-0" })}
+          >
+            Continue onboarding
+          </Link>
+        </section>
+      ) : null}
 
       <section
         aria-label="Ledger status"

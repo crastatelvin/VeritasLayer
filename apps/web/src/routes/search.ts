@@ -9,6 +9,13 @@ export const loginSearchSchema = (search: Record<string, unknown>) =>
     })
     .parse(search);
 
+export const tokenSearchSchema = (search: Record<string, unknown>) =>
+  z
+    .object({
+      token: z.string().optional(),
+    })
+    .parse(search);
+
 export const decisionSearchSchema = (search: Record<string, unknown>) =>
   z
     .object({

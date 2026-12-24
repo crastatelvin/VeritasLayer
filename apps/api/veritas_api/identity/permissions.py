@@ -200,6 +200,8 @@ ROUTE_PERMISSIONS: dict[tuple[str, str], Permission] = {
     # Identity and keys
     ("POST", "/v1/auth/logout"): Permission.SELF_READ,
     ("GET", "/v1/auth/me"): Permission.SELF_READ,
+    ("GET", "/v1/onboarding"): Permission.ORG_READ,
+    ("POST", "/v1/onboarding/complete"): Permission.ORG_MANAGE,
     ("POST", "/v1/auth/mfa/enroll"): Permission.SELF_READ,
     ("POST", "/v1/auth/mfa/verify"): Permission.SELF_READ,
     ("POST", "/v1/auth/mfa/disable"): Permission.SELF_READ,

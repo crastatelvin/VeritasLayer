@@ -4733,6 +4733,260 @@
         "title": "MfaVerifyResponse",
         "type": "object"
       },
+      "OnboardingCheckpoint": {
+        "properties": {
+          "algorithm": {
+            "title": "Algorithm",
+            "type": "string"
+          },
+          "checkpoint_hash": {
+            "title": "Checkpoint Hash",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "event_count": {
+            "title": "Event Count",
+            "type": "integer"
+          },
+          "from_seq": {
+            "title": "From Seq",
+            "type": "integer"
+          },
+          "merkle_root": {
+            "title": "Merkle Root",
+            "type": "string"
+          },
+          "signing_key_id": {
+            "format": "uuid",
+            "title": "Signing Key Id",
+            "type": "string"
+          },
+          "stream_id": {
+            "title": "Stream Id",
+            "type": "string"
+          },
+          "to_seq": {
+            "title": "To Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stream_id",
+          "from_seq",
+          "to_seq",
+          "event_count",
+          "merkle_root",
+          "checkpoint_hash",
+          "algorithm",
+          "signing_key_id",
+          "created_at"
+        ],
+        "title": "OnboardingCheckpoint",
+        "type": "object"
+      },
+      "OnboardingEvent": {
+        "properties": {
+          "agent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Name"
+          },
+          "decision_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Id"
+          },
+          "decision_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Type"
+          },
+          "event_hash": {
+            "title": "Event Hash",
+            "type": "string"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "string"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "prev_hash": {
+            "title": "Prev Hash",
+            "type": "string"
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "stream_id": {
+            "title": "Stream Id",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          }
+        },
+        "required": [
+          "event_id",
+          "event_type",
+          "stream_id",
+          "seq",
+          "event_hash",
+          "prev_hash",
+          "occurred_at"
+        ],
+        "title": "OnboardingEvent",
+        "type": "object"
+      },
+      "OnboardingState": {
+        "properties": {
+          "checkpoint": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OnboardingCheckpoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "first_event": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OnboardingEvent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "org_name": {
+            "title": "Org Name",
+            "type": "string"
+          },
+          "org_slug": {
+            "title": "Org Slug",
+            "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "project_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Name"
+          },
+          "project_slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Slug"
+          }
+        },
+        "required": [
+          "completed",
+          "org_name",
+          "org_slug"
+        ],
+        "title": "OnboardingState",
+        "type": "object"
+      },
       "OrgSummary": {
         "properties": {
           "id": {
@@ -11156,6 +11410,50 @@
         "summary": "Invitation Revoke",
         "tags": [
           "identity"
+        ]
+      }
+    },
+    "/v1/onboarding": {
+      "get": {
+        "description": "Current onboarding state: first decision event, covering checkpoint and completion.",
+        "operationId": "onboarding_state_v1_onboarding_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Onboarding State",
+        "tags": [
+          "onboarding"
+        ]
+      }
+    },
+    "/v1/onboarding/complete": {
+      "post": {
+        "description": "Mark workspace setup complete (idempotent); the first completion is audited.",
+        "operationId": "onboarding_complete_v1_onboarding_complete_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Onboarding Complete",
+        "tags": [
+          "onboarding"
         ]
       }
     },

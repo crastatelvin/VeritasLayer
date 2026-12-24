@@ -29,26 +29,46 @@ import { IncidentsPage } from "./routes/incidents";
 import { IntegrityPage } from "./routes/integrity";
 import { LoginPage } from "./routes/login";
 import { NotFoundPage } from "./routes/not-found";
+import { OnboardingPage } from "./routes/onboarding";
 import { OverviewPage } from "./routes/overview";
 import { PoliciesPage } from "./routes/policies";
 import { PolicyStudioPage } from "./routes/policy-studio";
-import { decisionSearchSchema, detailSearchSchema, loginSearchSchema } from "./routes/search";
+import { AcceptInvitePage } from "./routes/accept-invite";
+import { ForgotPasswordPage } from "./routes/forgot-password";
+import { RegisterPage } from "./routes/register";
+import { ResetPasswordPage } from "./routes/reset-password";
+import {
+  decisionSearchSchema,
+  detailSearchSchema,
+  loginSearchSchema,
+  tokenSearchSchema,
+} from "./routes/search";
 import { TokenSheetPage } from "./routes/tokens";
 
 export interface RouterContext {
   queryClient: QueryClient;
 }
 
+const PUBLIC_AUTH_PATHS = new Set([
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+  "/accept-invite",
+]);
+
+const BARE_PATHS = new Set([...PUBLIC_AUTH_PATHS, "/onboarding"]);
+
 function RootLayout() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  return pathname === "/login" ? <Outlet /> : <AppShell />;
+  return BARE_PATHS.has(pathname) ? <Outlet /> : <AppShell />;
 }
 
 const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: RootLayout,
   notFoundComponent: NotFoundPage,
   beforeLoad: async ({ context, location }) => {
-    if (location.pathname === "/login") {
+    if (PUBLIC_AUTH_PATHS.has(location.pathname)) {
       return;
     }
     try {
@@ -185,6 +205,38 @@ const loginRoute = createRoute({
   component: LoginPage,
 });
 
+const registerRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/register",
+  component: RegisterPage,
+});
+
+const forgotPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/forgot-password",
+  component: ForgotPasswordPage,
+});
+
+const resetPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/reset-password",
+  validateSearch: tokenSearchSchema,
+  component: ResetPasswordPage,
+});
+
+const acceptInviteRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/accept-invite",
+  validateSearch: tokenSearchSchema,
+  component: AcceptInvitePage,
+});
+
+const onboardingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/onboarding",
+  component: OnboardingPage,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   tokensRoute,
@@ -206,6 +258,11 @@ const routeTree = rootRoute.addChildren([
   incidentsRoute,
   incidentDetailRoute,
   loginRoute,
+  registerRoute,
+  forgotPasswordRoute,
+  resetPasswordRoute,
+  acceptInviteRoute,
+  onboardingRoute,
 ]);
 
 export const router = createRouter({

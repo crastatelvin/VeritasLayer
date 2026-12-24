@@ -163,14 +163,19 @@ export function LoginPage() {
               ) : null}
             </div>
 
-            <p className="mt-4 text-xs text-muted">
-              No account yet? Registration is available through the API (
-              <code className="font-mono">POST /v1/auth/register</code>) until the onboarding
-              wizard ships in M5.4.{" "}
-              <Link to="/" className="text-verdict hover:underline">
-                Back to overview
-              </Link>
-            </p>
+            <div className="mt-4 flex flex-col gap-1.5 border-t border-hairline pt-4 text-xs text-muted">
+              <p>
+                New to VeritasLayer?{" "}
+                <Link to="/register" className="text-verdict underline underline-offset-2">
+                  Create a workspace
+                </Link>
+              </p>
+              <p>
+                <Link to="/forgot-password" className="text-verdict underline underline-offset-2">
+                  Forgot password?
+                </Link>
+              </p>
+            </div>
           </section>
         </div>
       </main>
