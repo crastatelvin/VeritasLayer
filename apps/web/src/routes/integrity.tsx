@@ -6,6 +6,7 @@ import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
 import { HashCopy } from "../components/ui/HashCopy";
 import { PageHeader } from "../components/ui/PageHeader";
+import { SkeletonList, SkeletonTable } from "../components/ui/Skeleton";
 import { ApiError } from "../lib/api";
 import { formatDateTime, formatRelative } from "../lib/format";
 import { fetchCheckpoints, fetchLedgerStreams, fetchSigningKeys } from "../lib/ledger";
@@ -122,15 +123,13 @@ export function IntegrityPage() {
       <section className="rounded-lg border border-hairline bg-surface p-4 shadow-elev-1">
         <h2 className="text-sm font-semibold text-ink">Streams</h2>
         {streams.isPending ? (
-          <p role="status" className="mt-2 text-[13px] text-muted">
-            Loading streams…
-          </p>
+          <SkeletonTable label="Loading streams…" rows={3} />
         ) : streamItems.length === 0 ? (
           <p className="mt-2 text-[13px] text-muted">
             No ledger streams yet. Ingest events to start a chain.
           </p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
+          <div role="region" aria-label="Ledger streams" tabIndex={0} className="vl-scrollbar mt-3 overflow-x-auto">
             <table className="w-full text-left text-[13px]">
               <thead className="text-xs text-muted">
                 <tr className="border-b border-hairline">
@@ -174,9 +173,9 @@ export function IntegrityPage() {
         <section className="rounded-lg border border-hairline bg-surface p-4 shadow-elev-1">
           <h2 className="text-sm font-semibold text-ink">Checkpoints</h2>
           {checkpoints.isPending ? (
-            <p role="status" className="mt-2 text-[13px] text-muted">
-              Loading checkpoints…
-            </p>
+            <div className="mt-3">
+              <SkeletonList label="Loading checkpoints…" rows={2} />
+            </div>
           ) : checkpoints.isError ? (
             <QueryError
               title="Could not load checkpoints"
@@ -216,9 +215,9 @@ export function IntegrityPage() {
         <section className="rounded-lg border border-hairline bg-surface p-4 shadow-elev-1">
           <h2 className="text-sm font-semibold text-ink">Trust anchors</h2>
           {keys.isPending ? (
-            <p role="status" className="mt-2 text-[13px] text-muted">
-              Loading keys…
-            </p>
+            <div className="mt-3">
+              <SkeletonList label="Loading keys…" rows={2} />
+            </div>
           ) : keys.isError ? (
             <QueryError
               title="Could not load signing keys"

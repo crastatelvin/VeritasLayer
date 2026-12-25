@@ -26,6 +26,14 @@ export const decisionSearchSchema = (search: Record<string, unknown>) =>
     })
     .parse(search);
 
+export const searchPageSchema = (search: Record<string, unknown>) =>
+  z
+    .object({
+      q: z.string().optional(),
+      focus: z.union([z.boolean(), z.string()]).optional(),
+    })
+    .parse(search);
+
 export const detailSearchSchema = (search: Record<string, unknown>) =>
   z
     .object({

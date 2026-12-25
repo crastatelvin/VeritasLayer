@@ -11,27 +11,43 @@ import {
   Gauge,
   GitBranch,
   History,
+  Keyboard,
   Landmark,
   LayoutDashboard,
+  LogOut,
   Menu,
+  Moon,
   Palette,
   Plug,
+  Rows2,
+  Rows3,
   ScrollText,
-  LogOut,
   Search,
   Settings,
   ShieldCheck,
+  Sun,
   X,
   type LucideIcon,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { cn } from "../lib/cn";
+import { useDensity } from "../lib/density";
 import { logout, sessionQueryOptions } from "../lib/session";
+import {
+  GO_SHORTCUTS,
+  hasOpenDialog,
+  isEditableTarget,
+} from "../lib/shortcuts";
+import { useTheme } from "../lib/theme";
 import { BrandMark } from "./BrandMark";
+import { CommandPalette, type PaletteCommand } from "./CommandPalette";
+import { DensityToggle } from "./DensityToggle";
+import { ShortcutMapDialog } from "./ShortcutMapDialog";
 import { ThemeToggle } from "./ThemeToggle";
+import { Kbd } from "./ui/Kbd";
 
 type AppPath =
   | "/"
@@ -157,9 +173,13 @@ function initials(name: string): string {
 
 export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const navigate = useNavigate();
   const session = useQuery(sessionQueryOptions());
+  const { theme, toggleTheme } = useTheme();
+  const { density, toggleDensity } = useDensity();
   const org = session.data?.org;
   const user = session.data?.user;
 
@@ -185,8 +205,131 @@ export function AppShell() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [mobileOpen]);
 
+  useEffect(() => {
+    let goArmedAt: number | null = null;
+
+    function onKeyDown(event: KeyboardEvent) {
+      const key = event.key.toLowerCase();
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && key === "k") {
+        event.preventDefault();
+        if (shortcutsOpen) {
+          setShortcutsOpen(false);
+          setPaletteOpen(true);
+          return;
+        }
+        setPaletteOpen((open) => !open);
+        return;
+      }
+      if (hasOpenDialog() || isEditableTarget(event.target)) {
+        goArmedAt = null;
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      if (event.key === "?") {
+        event.preventDefault();
+        setShortcutsOpen(true);
+        return;
+      }
+      if (event.key === "/") {
+        event.preventDefault();
+        if (pathname === "/search") {
+          const input = document.getElementById("ledger-search-input");
+          if (input instanceof HTMLElement) {
+            input.focus();
+          }
+        } else {
+          void navigate({ to: "/search", search: { focus: true } });
+        }
+        return;
+      }
+      if (key === "g") {
+        goArmedAt = Date.now();
+        return;
+      }
+      if (goArmedAt !== null && Date.now() - goArmedAt <= 1500) {
+        const target = GO_SHORTCUTS[key];
+        goArmedAt = null;
+        if (target !== undefined) {
+          event.preventDefault();
+          void navigate({ to: target.to });
+        }
+        return;
+      }
+      goArmedAt = null;
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [navigate, pathname, shortcutsOpen]);
+
+  const commands = useMemo<PaletteCommand[]>(() => {
+    const goHints: Record<string, string> = {};
+    for (const [key, target] of Object.entries(GO_SHORTCUTS)) {
+      goHints[target.to] = `g ${key}`;
+    }
+    const navCommands: PaletteCommand[] = PRIMARY_NAV.map((item) => {
+      const hint = goHints[item.to];
+      return {
+        id: `nav:${item.to}`,
+        label: item.label,
+        group: "Navigate",
+        icon: <item.icon className="size-4" aria-hidden="true" />,
+        keywords: ["go", "page", routeTitle(item.to)],
+        ...(hint !== undefined ? { hint } : {}),
+        run: () => void navigate({ to: item.to }),
+      };
+    });
+    return [
+      ...navCommands,
+      {
+        id: "action:theme",
+        label: `Switch to ${theme === "light" ? "dark" : "light"} theme`,
+        group: "Actions",
+        icon:
+          theme === "light" ? (
+            <Moon className="size-4" aria-hidden="true" />
+          ) : (
+            <Sun className="size-4" aria-hidden="true" />
+          ),
+        keywords: ["theme", "dark", "light", "appearance"],
+        run: toggleTheme,
+      },
+      {
+        id: "action:density",
+        label: `Switch to ${density === "compact" ? "comfortable" : "compact"} density`,
+        group: "Actions",
+        icon:
+          density === "compact" ? (
+            <Rows2 className="size-4" aria-hidden="true" />
+          ) : (
+            <Rows3 className="size-4" aria-hidden="true" />
+          ),
+        keywords: ["density", "compact", "comfortable", "rows", "layout"],
+        run: toggleDensity,
+      },
+      {
+        id: "action:shortcuts",
+        label: "Show keyboard shortcuts",
+        group: "Actions",
+        icon: <Keyboard className="size-4" aria-hidden="true" />,
+        hint: "?",
+        keywords: ["help", "keys", "map", "shortcuts"],
+        run: () => setShortcutsOpen(true),
+      },
+    ];
+  }, [density, navigate, theme, toggleDensity, toggleTheme]);
+
+  const handlePaletteSearch = useCallback(
+    (query: string) => {
+      void navigate({ to: "/search", search: { q: query } });
+    },
+    [navigate],
+  );
+
   return (
-    <div className="min-h-screen bg-paper lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
+    <div className="min-h-screen bg-paper xl:grid xl:grid-cols-[264px_minmax(0,1fr)]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:text-ink focus:shadow-elev-2"
@@ -196,7 +339,7 @@ export function AppShell() {
 
       {mobileOpen ? (
         <div
-          className="fixed inset-0 z-30 bg-overlay lg:hidden"
+          className="fixed inset-0 z-30 bg-overlay xl:hidden"
           aria-hidden="true"
           onClick={() => setMobileOpen(false)}
         />
@@ -206,8 +349,8 @@ export function AppShell() {
         id="app-sidebar"
         aria-label="Sidebar"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 w-[264px] flex-col border-r border-hairline bg-surface lg:sticky lg:top-0 lg:z-auto lg:flex lg:h-screen lg:self-start",
-          mobileOpen ? "flex" : "hidden lg:flex",
+          "fixed inset-y-0 left-0 z-40 w-[264px] flex-col border-r border-hairline bg-surface xl:sticky xl:top-0 xl:z-auto xl:flex xl:h-screen xl:self-start",
+          mobileOpen ? "flex" : "hidden xl:flex",
         )}
       >
         <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-hairline px-4">
@@ -222,7 +365,7 @@ export function AppShell() {
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
-            className="vl-transition inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-raised hover:text-ink lg:hidden"
+            className="vl-transition inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-raised hover:text-ink xl:hidden"
             aria-label="Close navigation"
           >
             <X className="size-4" aria-hidden="true" />
@@ -298,11 +441,11 @@ export function AppShell() {
       </aside>
 
       <div className="flex min-h-screen min-w-0 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b border-hairline bg-paper px-4 sm:px-6">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b border-hairline bg-paper px-4 sm:gap-3 sm:px-6">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
-            className="vl-transition inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-raised hover:text-ink lg:hidden"
+            className="vl-transition inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-raised hover:text-ink xl:hidden"
             aria-label="Open navigation"
             aria-controls="app-sidebar"
             aria-expanded={mobileOpen}
@@ -310,12 +453,14 @@ export function AppShell() {
             <Menu className="size-4" aria-hidden="true" />
           </button>
 
-          <Link to="/" className="flex items-center gap-2 rounded-md lg:hidden">
+          <Link to="/" className="flex shrink-0 items-center gap-2 rounded-md xl:hidden">
             <BrandMark className="size-6" />
-            <span className="text-sm font-semibold tracking-tight text-ink">VeritasLayer</span>
+            <span className="hidden text-sm font-semibold tracking-tight text-ink sm:inline">
+              VeritasLayer
+            </span>
           </Link>
 
-          <div className="hidden min-w-0 items-center gap-2 text-sm lg:flex">
+          <div className="hidden min-w-0 items-center gap-2 text-sm xl:flex">
             <span className="text-muted">Console</span>
             <span className="text-muted" aria-hidden="true">
               /
@@ -323,24 +468,35 @@ export function AppShell() {
             <span className="truncate font-medium text-ink">{routeTitle(pathname)}</span>
           </div>
 
-          <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-            <Link
-              to="/search"
-              className="vl-transition hidden h-8 items-center gap-2 rounded-md border border-hairline bg-surface px-2.5 text-[13px] text-muted hover:border-hairline-strong hover:text-ink sm:inline-flex"
+          <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-1.5">
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              aria-keyshortcuts="Control+K Meta+K"
+              className="vl-transition inline-flex h-8 items-center gap-2 rounded-md border border-hairline bg-surface px-2.5 text-[13px] text-muted hover:border-hairline-strong hover:text-ink"
             >
-              <Search className="size-3.5" aria-hidden="true" />
-              <span>Search</span>
-            </Link>
-            <span
-              className="hidden items-center gap-1.5 rounded-md border border-hairline bg-surface px-2 py-1 text-xs text-muted md:inline-flex"
-              title="Live tail is not connected yet (M1.7, M3.11)"
-            >
-              <span className="size-1.5 rounded-full bg-muted" aria-hidden="true" />
-              Idle
+              <Search className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Search…</span>
+              <span className="hidden items-center md:inline-flex" aria-hidden="true">
+                <Kbd>⌘K</Kbd>
+              </span>
+              <span className="sr-only">Open command palette</span>
+            </button>
+            <span className="hidden items-center sm:inline-flex">
+              <DensityToggle />
             </span>
+            <button
+              type="button"
+              onClick={() => setShortcutsOpen(true)}
+              aria-label="Keyboard shortcuts"
+              title="Keyboard shortcuts (?)"
+              className="vl-transition hidden size-8 items-center justify-center rounded-md text-muted hover:bg-raised hover:text-ink sm:inline-flex"
+            >
+              <Keyboard className="size-4" aria-hidden="true" />
+            </button>
             <ThemeToggle />
             <span
-              className="ml-1 inline-flex size-8 items-center justify-center rounded-full border border-hairline bg-surface font-mono text-xs font-medium text-ink"
+              className="ml-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-hairline bg-surface font-mono text-xs font-medium text-ink sm:ml-1"
               title={user ? `${user.name} <${user.email}>` : "Session"}
             >
               <span aria-hidden="true">{user ? initials(user.name) : "VL"}</span>
@@ -350,7 +506,7 @@ export function AppShell() {
         </header>
 
         <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          <div className="mx-auto w-full max-w-6xl">
+          <div className="mx-auto w-full min-w-0 max-w-6xl">
             <Outlet />
           </div>
         </main>
@@ -361,6 +517,14 @@ export function AppShell() {
           </div>
         </footer>
       </div>
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        commands={commands}
+        onSearch={handlePaletteSearch}
+      />
+      <ShortcutMapDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </div>
   );
 }

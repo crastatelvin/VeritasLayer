@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import {
-  AlertTriangle,
   ArrowLeftRight,
   FlaskConical,
   Play,
@@ -14,7 +13,9 @@ import { useMemo, useState } from "react";
 import { Badge, type BadgeTone } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
+import { ErrorState } from "../components/ui/ErrorState";
 import { Input } from "../components/ui/Input";
+import { SkeletonList } from "../components/ui/Skeleton";
 import { cn } from "../lib/cn";
 import { ApiError } from "../lib/api";
 import { diffLines } from "../lib/diff";
@@ -399,21 +400,15 @@ export function PolicyStudioPage() {
   );
 
   if (detail.isPending) {
-    return (
-      <p role="status" className="text-sm text-muted">
-        Loading policy…
-      </p>
-    );
+    return <SkeletonList label="Loading policy…" rows={3} />;
   }
   if (detail.isError || data === undefined) {
     return (
-      <div className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning-bg px-4 py-3 text-sm">
-        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-        <div>
-          <p className="font-medium text-ink">Could not load the policy</p>
-          <p className="text-[13px] text-muted">{errorMessage(detail.error) ?? "Unknown error."}</p>
-        </div>
-      </div>
+      <ErrorState
+        title="Could not load the policy"
+        error={detail.error}
+        onRetry={() => void detail.refetch()}
+      />
     );
   }
 

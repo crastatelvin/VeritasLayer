@@ -12,6 +12,8 @@ import { Fragment, useState } from "react";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { SkeletonList } from "../../components/ui/Skeleton";
 import { cn } from "../../lib/cn";
 import { formatDateTime } from "../../lib/format";
 import {
@@ -159,28 +161,15 @@ export function ReasoningTab({ decisionId }: { decisionId: string }) {
   });
 
   if (versions.isPending) {
-    return (
-      <p role="status" className="text-sm text-muted">
-        Loading explanations…
-      </p>
-    );
+    return <SkeletonList label="Loading explanations…" rows={2} />;
   }
   if (versions.isError) {
     return (
-      <div className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning-bg px-4 py-3 text-sm">
-        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-        <div>
-          <p className="font-medium text-ink">Could not load explanations</p>
-          <p className="text-[13px] text-muted">
-            {versions.error instanceof Error ? versions.error.message : "Unexpected error."}
-          </p>
-          <div className="mt-2">
-            <Button variant="secondary" size="sm" onClick={() => void versions.refetch()}>
-              Retry
-            </Button>
-          </div>
-        </div>
-      </div>
+      <ErrorState
+        title="Could not load explanations"
+        error={versions.error}
+        onRetry={() => void versions.refetch()}
+      />
     );
   }
 
@@ -227,10 +216,12 @@ export function ReasoningTab({ decisionId }: { decisionId: string }) {
       </div>
 
       {generate.isError ? (
-        <p role="alert" className="text-[13px] text-blocked">
-          Could not generate an explanation:{" "}
-          {generate.error instanceof Error ? generate.error.message : "unexpected error"}
-        </p>
+        <ErrorState
+          compact
+          title="Could not generate an explanation"
+          error={generate.error}
+          onRetry={() => generate.mutate(false)}
+        />
       ) : null}
 
       {(versions.data?.length ?? 0) === 0 ? (
@@ -245,14 +236,13 @@ export function ReasoningTab({ decisionId }: { decisionId: string }) {
           }
         />
       ) : detail.isPending ? (
-        <p role="status" className="text-sm text-muted">
-          Loading explanation…
-        </p>
+        <SkeletonList label="Loading explanation…" rows={2} />
       ) : detail.isError ? (
-        <p role="alert" className="text-[13px] text-blocked">
-          Could not load the explanation:{" "}
-          {detail.error instanceof Error ? detail.error.message : "unexpected error"}
-        </p>
+        <ErrorState
+          title="Could not load the explanation"
+          error={detail.error}
+          onRetry={() => void detail.refetch()}
+        />
       ) : explanation !== undefined ? (
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
           <div className="flex flex-col gap-4">

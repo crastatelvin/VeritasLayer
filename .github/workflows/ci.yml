@@ -83,6 +83,8 @@ jobs:
         run: npm ci
       - name: Typecheck
         run: npm run typecheck
+      - name: Component tests
+        run: npm test
       - name: Build
         run: npm run build
       - name: Dependency audit (npm audit)

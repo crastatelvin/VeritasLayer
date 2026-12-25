@@ -70,3 +70,30 @@
     scrollbar-color: var(--vl-hairline-strong) transparent;
   }
 }
+
+@keyframes vl-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.vl-skeleton {
+  animation: vl-skeleton-pulse 1.6s var(--vl-ease) infinite;
+}
+
+/* Density preference (DESIGN §10.1): compact reduces vertical rhythm but never
+ * text size, so readability and contrast are unchanged. */
+[data-density="compact"] table th,
+[data-density="compact"] table td {
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+}
+
+[data-density="compact"] .vl-row {
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
+}

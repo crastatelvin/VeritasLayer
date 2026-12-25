@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="light" data-density="comfortable">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -17,8 +17,12 @@
           var theme = stored === "dark" || stored === "light" ? stored : "light";
           document.documentElement.classList.toggle("dark", theme === "dark");
           document.documentElement.dataset.theme = theme;
+          var storedDensity = window.localStorage.getItem("vl-density");
+          document.documentElement.dataset.density =
+            storedDensity === "compact" ? "compact" : "comfortable";
         } catch (_error) {
           document.documentElement.dataset.theme = "light";
+          document.documentElement.dataset.density = "comfortable";
         }
       })();
     </script>

@@ -1,13 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { AlertTriangle, ArrowLeft, CheckCircle2, FileCheck2, ShieldCheck, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, FileCheck2, ShieldCheck, XCircle } from "lucide-react";
 import { useState } from "react";
 
 import { SlaCountdown } from "../components/SlaCountdown";
 import { Badge, type BadgeTone } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
+import { ErrorState } from "../components/ui/ErrorState";
 import { PageHeader } from "../components/ui/PageHeader";
+import { SkeletonList } from "../components/ui/Skeleton";
 import { cancelApproval, decideApproval, fetchApproval } from "../lib/approvals";
 import { ApiError } from "../lib/api";
 import { fetchDecision } from "../lib/decisions";
@@ -103,11 +105,7 @@ export function ApprovalDetailPage() {
   }
 
   if (detail.isPending) {
-    return (
-      <p role="status" className="text-sm text-muted">
-        Loading approval…
-      </p>
-    );
+    return <SkeletonList label="Loading approval…" rows={3} />;
   }
   if (detail.isError || approval === undefined) {
     const notFound = detail.error instanceof ApiError && detail.error.status === 404;
@@ -123,13 +121,11 @@ export function ApprovalDetailPage() {
         }
       />
     ) : (
-      <div className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning-bg px-4 py-3 text-sm">
-        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-        <div>
-          <p className="font-medium text-ink">Could not load the approval</p>
-          <p className="text-[13px] text-muted">{errorMessage(detail.error) ?? "Unknown error."}</p>
-        </div>
-      </div>
+      <ErrorState
+        title="Could not load the approval"
+        error={detail.error}
+        onRetry={() => void detail.refetch()}
+      />
     );
   }
 
@@ -232,13 +228,15 @@ export function ApprovalDetailPage() {
         {decisionId === null ? (
           <p className="mt-2 text-[13px] text-muted">This approval has no linked decision.</p>
         ) : decision.isPending ? (
-          <p role="status" className="mt-2 text-[13px] text-muted">
-            Loading decision…
-          </p>
+          <SkeletonList label="Loading decision…" rows={1} className="mt-2" />
         ) : decision.isError || decision.data === undefined ? (
-          <p className="mt-2 text-[13px] text-muted">
-            The decision could not be loaded: {errorMessage(decision.error) ?? "unknown error."}
-          </p>
+          <ErrorState
+            compact
+            className="mt-2"
+            title="Could not load the linked decision"
+            error={decision.error}
+            onRetry={() => void decision.refetch()}
+          />
         ) : (
           <div className="mt-3 flex flex-col gap-3 text-[13px]">
             <div className="flex flex-wrap items-center gap-2">

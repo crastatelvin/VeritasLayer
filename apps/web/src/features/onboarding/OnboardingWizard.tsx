@@ -27,9 +27,11 @@ import { Alert } from "../../components/ui/Alert";
 import { Badge, type BadgeTone } from "../../components/ui/Badge";
 import { Button, buttonClassName } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { ErrorState } from "../../components/ui/ErrorState";
 import { HashCopy } from "../../components/ui/HashCopy";
 import { Input } from "../../components/ui/Input";
 import { PageHeader } from "../../components/ui/PageHeader";
+import { SkeletonList } from "../../components/ui/Skeleton";
 import { cn } from "../../lib/cn";
 import { describeApiError, formatApiError, type DescribedError } from "../../lib/errors";
 import { createExport } from "../../lib/exports";
@@ -496,23 +498,16 @@ export function OnboardingWizard() {
   }
 
   if (onboarding.isPending) {
-    return (
-      <p role="status" className="text-sm text-muted">
-        Loading onboarding…
-      </p>
-    );
+    return <SkeletonList label="Loading onboarding…" rows={3} />;
   }
 
   if (onboarding.isError) {
     return (
-      <div className="flex flex-col items-start gap-3">
-        <Alert tone="error" title="Could not load onboarding state">
-          <p>{formatApiError(onboarding.error)}</p>
-        </Alert>
-        <Button variant="secondary" onClick={() => void onboarding.refetch()}>
-          Retry
-        </Button>
-      </div>
+      <ErrorState
+        title="Could not load onboarding state"
+        error={onboarding.error}
+        onRetry={() => void onboarding.refetch()}
+      />
     );
   }
 
@@ -1234,13 +1229,14 @@ export function OnboardingWizard() {
 
               <Card title="Invitations in this workspace">
                 {invitations.isPending ? (
-                  <p role="status" className="text-[13px] text-muted">
-                    Loading invitations…
-                  </p>
+                  <SkeletonList label="Loading invitations…" rows={2} />
                 ) : invitations.isError ? (
-                  <p className="text-xs text-muted">
-                    Could not load invitations: {formatApiError(invitations.error)}
-                  </p>
+                  <ErrorState
+                    compact
+                    title="Could not load invitations"
+                    error={invitations.error}
+                    onRetry={() => void invitations.refetch()}
+                  />
                 ) : pendingInvitations.length === 0 ? (
                   <p className="flex items-start gap-2 text-[13px] text-muted">
                     <Users className="mt-0.5 size-4 shrink-0" aria-hidden="true" />

@@ -14,8 +14,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
+import { ErrorState } from "../components/ui/ErrorState";
 import { Input } from "../components/ui/Input";
 import { PageHeader } from "../components/ui/PageHeader";
+import { SkeletonList, SkeletonTable } from "../components/ui/Skeleton";
 import { ApiError } from "../lib/api";
 import {
   attestControl,
@@ -567,7 +569,6 @@ export function CompliancePage() {
     setPeriod({ start: draftStart, end: draftEnd });
   }
 
-  const queryError = errorMessage(controls.error);
   const reportError = errorMessage(reportMutation.error);
 
   return (
@@ -590,16 +591,15 @@ export function CompliancePage() {
       />
 
       {frameworks.isError ? (
-        <div className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning-bg px-4 py-3 text-sm">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-          <p className="font-medium text-ink">Could not load compliance frameworks</p>
-        </div>
+        <ErrorState
+          title="Could not load compliance frameworks"
+          error={frameworks.error}
+          onRetry={() => void frameworks.refetch()}
+        />
       ) : null}
 
-      {frameworks.isPending ? (
-        <p role="status" className="text-sm text-muted">
-          Loading frameworks…
-        </p>
+      {frameworks.isError ? null : frameworks.isPending ? (
+        <SkeletonList label="Loading frameworks…" rows={3} />
       ) : (
         <div className="flex flex-col gap-3">
           <div
@@ -747,19 +747,13 @@ export function CompliancePage() {
         className="flex flex-col gap-5"
       >
         {controls.isError ? (
-          <div className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning-bg px-4 py-3 text-sm">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-            <div>
-              <p className="font-medium text-ink">Could not load controls</p>
-              <p className="text-[13px] text-muted">{queryError ?? "Unknown error."}</p>
-            </div>
-          </div>
-        ) : null}
-
-        {controls.isPending ? (
-          <p role="status" className="text-sm text-muted">
-            Assessing controls for the period…
-          </p>
+          <ErrorState
+            title="Could not load controls"
+            error={controls.error}
+            onRetry={() => void controls.refetch()}
+          />
+        ) : controls.isPending ? (
+          <SkeletonTable label="Assessing controls for the period…" rows={5} />
         ) : controls.data !== undefined ? (
           <>
             <SummaryCards summary={controls.data.summary} />
@@ -768,7 +762,7 @@ export function CompliancePage() {
               <h2 id="controls-table-heading" className="sr-only">
                 Compliance controls
               </h2>
-              <div className="overflow-x-auto rounded-lg border border-hairline bg-surface shadow-elev-1">
+              <div role="region" aria-label="Compliance controls table" tabIndex={0} className="vl-scrollbar overflow-x-auto rounded-lg border border-hairline bg-surface shadow-elev-1">
                 <table className="w-full border-collapse text-left text-sm">
                   <caption className="sr-only">
                     Controls with evidence status, evidence count, freshness, owner and

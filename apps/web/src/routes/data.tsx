@@ -16,8 +16,10 @@ import { useState } from "react";
 import { Badge, type BadgeTone } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
+import { ErrorState } from "../components/ui/ErrorState";
 import { Input } from "../components/ui/Input";
 import { PageHeader } from "../components/ui/PageHeader";
+import { SkeletonList, SkeletonTable } from "../components/ui/Skeleton";
 import { ApiError } from "../lib/api";
 import {
   approveDsar,
@@ -417,19 +419,16 @@ export function DataPage() {
         </p>
 
         {retention.isError ? (
-          <div className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning-bg px-4 py-3 text-sm">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-            <p className="font-medium text-ink">Could not load retention policies</p>
-          </div>
-        ) : null}
-
-        {retention.isPending ? (
-          <p role="status" className="text-sm text-muted">
-            Loading retention policies…
-          </p>
+          <ErrorState
+            title="Could not load retention policies"
+            error={retention.error}
+            onRetry={() => void retention.refetch()}
+          />
+        ) : retention.isPending ? (
+          <SkeletonTable label="Loading retention policies…" rows={4} />
         ) : (
           <>
-            <div className="overflow-x-auto rounded-lg border border-hairline bg-surface shadow-elev-1">
+            <div role="region" aria-label="Retention configuration by project" tabIndex={0} className="vl-scrollbar overflow-x-auto rounded-lg border border-hairline bg-surface shadow-elev-1">
               <table className="w-full text-left text-[13px]">
                 <caption className="sr-only">Projects and their retention configuration</caption>
                 <thead className="border-b border-hairline text-xs text-muted">
@@ -480,7 +479,7 @@ export function DataPage() {
               </table>
             </div>
 
-            <div className="overflow-x-auto rounded-lg border border-hairline bg-surface shadow-elev-1">
+            <div role="region" aria-label="Configured retention policies" tabIndex={0} className="vl-scrollbar overflow-x-auto rounded-lg border border-hairline bg-surface shadow-elev-1">
               <table className="w-full text-left text-[13px]">
                 <caption className="sr-only">Configured retention policies</caption>
                 <thead className="border-b border-hairline text-xs text-muted">
@@ -667,10 +666,14 @@ export function DataPage() {
           </label>
         </div>
 
-        {holds.isPending ? (
-          <p role="status" className="text-sm text-muted">
-            Loading legal holds…
-          </p>
+        {holds.isError ? (
+          <ErrorState
+            title="Could not load legal holds"
+            error={holds.error}
+            onRetry={() => void holds.refetch()}
+          />
+        ) : holds.isPending ? (
+          <SkeletonList label="Loading legal holds…" rows={3} />
         ) : (holds.data?.items ?? []).length === 0 ? (
           <EmptyState
             icon={<Lock className="size-5" />}
@@ -893,10 +896,14 @@ export function DataPage() {
           </section>
         ) : null}
 
-        {dsars.isPending ? (
-          <p role="status" className="text-sm text-muted">
-            Loading requests…
-          </p>
+        {dsars.isError ? (
+          <ErrorState
+            title="Could not load data subject requests"
+            error={dsars.error}
+            onRetry={() => void dsars.refetch()}
+          />
+        ) : dsars.isPending ? (
+          <SkeletonList label="Loading requests…" rows={3} />
         ) : dsarItems.length === 0 ? (
           <EmptyState
             icon={<FileSearch className="size-5" />}

@@ -1,13 +1,15 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Bot, GitBranch, Search, ScrollText } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
+import { ErrorState } from "../components/ui/ErrorState";
 import { Input } from "../components/ui/Input";
 import { PageHeader } from "../components/ui/PageHeader";
+import { SkeletonList } from "../components/ui/Skeleton";
 import { formatDateTime } from "../lib/format";
 import { fetchSearch, type SearchKind, type SearchResult } from "../lib/search";
 
@@ -52,9 +54,25 @@ function ResultTitle({ item }: { item: SearchResult }) {
 }
 
 export function SearchPage() {
-  const [draft, setDraft] = useState("");
-  const [query, setQuery] = useState("");
+  const search = useSearch({ from: "/search" });
+  const navigate = useNavigate();
+  const query = (search.q ?? "").trim();
+  const [draft, setDraft] = useState(query);
   const [kind, setKind] = useState<SearchKind | "">("");
+
+  useEffect(() => {
+    setDraft(search.q ?? "");
+  }, [search.q]);
+
+  useEffect(() => {
+    const shouldFocus = search.focus === true || search.focus === "true";
+    if (shouldFocus) {
+      const input = document.getElementById("ledger-search-input");
+      if (input instanceof HTMLInputElement) {
+        input.focus();
+      }
+    }
+  }, [search.focus]);
 
   const results = useInfiniteQuery({
     queryKey: ["search", query, kind],
@@ -71,7 +89,15 @@ export function SearchPage() {
   const items = results.data?.pages.flatMap((page) => page.items) ?? [];
 
   function submit() {
-    setQuery(draft.trim());
+    const trimmed = draft.trim();
+    if (trimmed === "") {
+      return;
+    }
+    if (trimmed === query) {
+      void results.refetch();
+      return;
+    }
+    void navigate({ to: "/search", search: { q: trimmed }, replace: true });
   }
 
   return (
@@ -92,6 +118,7 @@ export function SearchPage() {
       >
         <div className="min-w-64 flex-1">
           <Input
+            id="ledger-search-input"
             label="Search the ledger"
             type="search"
             value={draft}
@@ -119,22 +146,20 @@ export function SearchPage() {
         </Button>
       </form>
 
-      {results.isError ? (
-        <p role="alert" className="text-[13px] font-medium text-blocked">
-          Search failed. Try a shorter query.
-        </p>
-      ) : null}
-
       {query === "" ? (
         <EmptyState
           icon={<Search className="size-5" />}
           title="Search the ledger"
           description="Enter a term to search the redacted projections. Results link to the matching decision."
         />
+      ) : results.isError ? (
+        <ErrorState
+          title="Search failed"
+          error={results.error}
+          onRetry={() => void results.refetch()}
+        />
       ) : results.isPending ? (
-        <p role="status" className="text-sm text-muted">
-          Searching…
-        </p>
+        <SkeletonList label="Searching the ledger…" rows={3} />
       ) : items.length === 0 ? (
         <EmptyState
           icon={<Search className="size-5" />}

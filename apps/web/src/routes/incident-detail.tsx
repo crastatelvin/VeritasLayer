@@ -6,8 +6,10 @@ import { useEffect, useState } from "react";
 import { Badge, type BadgeTone } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
+import { ErrorState } from "../components/ui/ErrorState";
 import { Input } from "../components/ui/Input";
 import { PageHeader } from "../components/ui/PageHeader";
+import { SkeletonList } from "../components/ui/Skeleton";
 import { ApiError } from "../lib/api";
 import { formatDateTime } from "../lib/format";
 import {
@@ -181,11 +183,7 @@ export function IncidentDetailPage() {
   });
 
   if (detail.isPending) {
-    return (
-      <p role="status" className="text-sm text-muted">
-        Loading incident…
-      </p>
-    );
+    return <SkeletonList label="Loading incident…" rows={3} />;
   }
   if (detail.isError || incident === undefined) {
     const notFound = detail.error instanceof ApiError && detail.error.status === 404;
@@ -201,13 +199,11 @@ export function IncidentDetailPage() {
         }
       />
     ) : (
-      <div className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning-bg px-4 py-3 text-sm">
-        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-        <div>
-          <p className="font-medium text-ink">Could not load the incident</p>
-          <p className="text-[13px] text-muted">{errorMessage(detail.error) ?? "Unknown error."}</p>
-        </div>
-      </div>
+      <ErrorState
+        title="Could not load the incident"
+        error={detail.error}
+        onRetry={() => void detail.refetch()}
+      />
     );
   }
 

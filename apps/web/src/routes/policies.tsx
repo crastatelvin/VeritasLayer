@@ -6,7 +6,9 @@ import { useState } from "react";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
+import { ErrorState } from "../components/ui/ErrorState";
 import { PageHeader } from "../components/ui/PageHeader";
+import { SkeletonList } from "../components/ui/Skeleton";
 import { ApiError } from "../lib/api";
 import { formatRelative } from "../lib/format";
 import { createPolicy, fetchPolicies, type PolicySummary } from "../lib/policies";
@@ -137,16 +139,16 @@ export function PoliciesPage() {
       ) : null}
 
       {policies.isError ? (
-        <div className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning-bg px-4 py-3 text-sm">
-          <p className="font-medium text-ink">Could not load policies</p>
-        </div>
+        <ErrorState
+          title="Could not load policies"
+          error={policies.error}
+          onRetry={() => void policies.refetch()}
+        />
       ) : null}
 
       {policies.isPending ? (
-        <p role="status" className="text-sm text-muted">
-          Loading policies…
-        </p>
-      ) : items.length === 0 ? (
+        <SkeletonList label="Loading policies…" rows={4} />
+      ) : policies.isError ? null : items.length === 0 ? (
         <EmptyState
           icon={<ShieldCheck className="size-5" />}
           title="No policies yet"

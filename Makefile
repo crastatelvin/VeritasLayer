@@ -31,7 +31,7 @@ web-install: ## install web dependencies (once apps/web exists)
 	@if [ -f apps/web/package.json ]; then cd apps/web && npm install; else echo "apps/web not created yet (M0.5)"; fi
 
 web-check: ## typecheck and build web (once apps/web exists)
-	@if [ -f apps/web/package.json ]; then cd apps/web && npm run typecheck && npm run build; else echo "apps/web not created yet (M0.5)"; fi
+	@if [ -f apps/web/package.json ]; then cd apps/web && npm run typecheck && npm test && npm run build; else echo "apps/web not created yet (M0.5)"; fi
 
 db: ## initialize (if needed) and start local PostgreSQL on 127.0.0.1:55432
 	@if [ -x scripts/pg.sh ]; then ./scripts/pg.sh start; else echo "scripts/pg.sh not created yet (M0.2)"; fi

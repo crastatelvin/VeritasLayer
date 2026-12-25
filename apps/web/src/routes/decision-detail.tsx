@@ -16,6 +16,7 @@ import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
 import { HashCopy } from "../components/ui/HashCopy";
 import { PageHeader } from "../components/ui/PageHeader";
+import { SkeletonList } from "../components/ui/Skeleton";
 import { fetchApprovals } from "../lib/approvals";
 import { ApiError } from "../lib/api";
 import { fetchDecision, fetchDecisionTrace } from "../lib/decisions";
@@ -95,6 +96,7 @@ function QueryError({ title, error, onRetry }: { title: string; error: unknown; 
         <p className="font-medium text-ink">{title}</p>
         <p className="text-[13px] text-muted">
           {error instanceof ApiError || error instanceof Error ? error.message : "Unexpected error."}
+          {error instanceof ApiError && error.requestId ? ` (request ${error.requestId})` : ""}
         </p>
         <div className="mt-1.5">
           <Button variant="secondary" size="sm" onClick={onRetry}>
@@ -115,11 +117,13 @@ function HumanReviewTab({ decisionId }: { decisionId: string }) {
   return (
     <Section title="Human review" icon={<ShieldCheck className="size-4" aria-hidden="true" />}>
       {approvals.isPending ? (
-        <p role="status" className="text-[13px] text-muted">
-          Loading approvals…
-        </p>
+        <SkeletonList label="Loading approvals…" rows={2} />
       ) : approvals.isError ? (
-        <p className="text-[13px] text-muted">Could not load approvals for this decision.</p>
+        <QueryError
+          title="Could not load approvals for this decision"
+          error={approvals.error}
+          onRetry={() => void approvals.refetch()}
+        />
       ) : items.length === 0 ? (
         <p className="text-[13px] text-muted">
           No approval requests are linked to this decision yet.
@@ -201,11 +205,7 @@ export function DecisionDetailPage() {
   }
 
   if (detail.isPending) {
-    return (
-      <p role="status" className="text-sm text-muted">
-        Loading decision…
-      </p>
-    );
+    return <SkeletonList label="Loading decision…" rows={3} />;
   }
   if (detail.error !== null && detail.error !== undefined) {
     const notFound = detail.error instanceof ApiError && detail.error.status === 404;
@@ -372,9 +372,7 @@ export function DecisionDetailPage() {
             {!decision.trace_id ? (
               <p className="text-[13px] text-muted">This decision has no trace.</p>
             ) : trace.isPending ? (
-              <p role="status" className="text-[13px] text-muted">
-                Loading trace…
-              </p>
+              <SkeletonList label="Loading trace…" rows={1} />
             ) : trace.error !== null && trace.error !== undefined ? (
               trace.error instanceof ApiError && trace.error.status === 404 ? (
                 <p className="text-[13px] text-muted">Trace not found.</p>
@@ -402,7 +400,7 @@ export function DecisionDetailPage() {
       ) : null}
 
       {tab === "reasoning" ? (
-        <Suspense fallback={<p role="status" className="text-sm text-muted">Loading reasoning view…</p>}>
+        <Suspense fallback={<SkeletonList label="Loading reasoning view…" rows={2} />}>
           <ReasoningTab decisionId={decisionId} />
         </Suspense>
       ) : null}
@@ -418,9 +416,7 @@ export function DecisionDetailPage() {
               This decision has no ledger event reference, so no proof can be shown.
             </p>
           ) : event.isPending ? (
-            <p role="status" className="text-sm text-muted">
-              Loading ledger event…
-            </p>
+            <SkeletonList label="Loading ledger event…" rows={2} />
           ) : event.error !== null && event.error !== undefined ? (
             <QueryError
               title="Could not load the ledger event"
@@ -462,9 +458,7 @@ export function DecisionDetailPage() {
 
               <Section title="Checkpoint">
                 {checkpoints.isPending ? (
-                  <p role="status" className="text-[13px] text-muted">
-                    Loading checkpoints…
-                  </p>
+                  <SkeletonList label="Loading checkpoints…" rows={1} />
                 ) : checkpoints.error !== null && checkpoints.error !== undefined ? (
                   <QueryError
                     title="Could not load checkpoints"
@@ -515,9 +509,7 @@ export function DecisionDetailPage() {
                 }
               >
                 {proof.isPending ? (
-                  <p role="status" className="text-[13px] text-muted">
-                    Requesting proof…
-                  </p>
+                  <SkeletonList label="Requesting proof…" rows={1} />
                 ) : proof.error !== null && proof.error !== undefined ? (
                   proof.error instanceof ApiError && proof.error.status === 404 ? (
                     <p className="text-[13px] text-muted">
@@ -554,7 +546,7 @@ export function DecisionDetailPage() {
                       The browser checks that the proof root and tree size match the signed
                       checkpoint. Full cryptographic verification runs offline:
                     </p>
-                    <pre className="overflow-x-auto rounded-md border border-hairline bg-paper px-3 py-2 font-mono text-xs text-ink">
+                    <pre tabIndex={0} className="vl-scrollbar overflow-x-auto rounded-md border border-hairline bg-paper px-3 py-2 font-mono text-xs text-ink">
 {`veritas-verify bundle.zip --trust ${
   trustedFingerprints[0] ?? "<fingerprint>"
 }`}
@@ -565,9 +557,7 @@ export function DecisionDetailPage() {
 
               <Section title="Trust anchors">
                 {keys.isPending ? (
-                  <p role="status" className="text-[13px] text-muted">
-                    Loading signing keys…
-                  </p>
+                  <SkeletonList label="Loading signing keys…" rows={1} />
                 ) : keys.data && keys.data.items.length > 0 ? (
                   <ul className="flex flex-col gap-1.5">
                     {keys.data.items.map((key) => (
@@ -591,7 +581,7 @@ export function DecisionDetailPage() {
       {tab === "raw" ? (
         <Section title="Raw ledger event envelope">
           {event.data ? (
-            <pre className="vl-scrollbar overflow-x-auto rounded-md border border-hairline bg-paper p-3 font-mono text-xs text-ink">
+            <pre tabIndex={0} aria-label="Raw ledger event envelope" className="vl-scrollbar overflow-x-auto rounded-md border border-hairline bg-paper p-3 font-mono text-xs text-ink">
               {prettyJson(event.data.envelope)}
             </pre>
           ) : (

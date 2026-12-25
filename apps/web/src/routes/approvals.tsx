@@ -6,7 +6,9 @@ import { SlaCountdown } from "../components/SlaCountdown";
 import { Badge, type BadgeTone } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
+import { ErrorState } from "../components/ui/ErrorState";
 import { PageHeader } from "../components/ui/PageHeader";
+import { SkeletonList } from "../components/ui/Skeleton";
 import { fetchApprovals, type Approval } from "../lib/approvals";
 import { formatRelative } from "../lib/format";
 import { useState } from "react";
@@ -98,16 +100,16 @@ export function ApprovalsPage() {
       </label>
 
       {approvals.isError ? (
-        <div className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning-bg px-4 py-3 text-sm">
-          <p className="font-medium text-ink">Could not load approvals</p>
-        </div>
+        <ErrorState
+          title="Could not load approvals"
+          error={approvals.error}
+          onRetry={() => void approvals.refetch()}
+        />
       ) : null}
 
       {approvals.isPending ? (
-        <p role="status" className="text-sm text-muted">
-          Loading approvals…
-        </p>
-      ) : items.length === 0 ? (
+        <SkeletonList label="Loading approvals…" rows={4} />
+      ) : approvals.isError ? null : items.length === 0 ? (
         <EmptyState
           icon={status === "pending" ? <Inbox className="size-5" /> : <CheckCircle2 className="size-5" />}
           title={status === "pending" ? "Nothing waiting for review" : "No approvals in this state"}

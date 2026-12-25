@@ -3,6 +3,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { DensityProvider } from "./lib/density";
 import { ThemeProvider } from "./lib/theme";
 import { queryClient } from "./lib/query";
 import { router } from "./router";
@@ -16,9 +17,11 @@ if (rootElement === null) {
 createRoot(rootElement).render(
   <StrictMode>
     <ThemeProvider>
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
+      <DensityProvider>
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </DensityProvider>
     </ThemeProvider>
   </StrictMode>,
 );

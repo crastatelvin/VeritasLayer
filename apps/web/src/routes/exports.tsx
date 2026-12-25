@@ -12,8 +12,10 @@ import { useState } from "react";
 import { Badge, type BadgeTone } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
+import { ErrorState } from "../components/ui/ErrorState";
 import { Input } from "../components/ui/Input";
 import { PageHeader } from "../components/ui/PageHeader";
+import { SkeletonTable } from "../components/ui/Skeleton";
 import { ApiError } from "../lib/api";
 import {
   createExport,
@@ -203,7 +205,6 @@ export function ExportsPage() {
   }
 
   const createError = errorMessage(create.error);
-  const listError = errorMessage(exports.error);
 
   return (
     <div className="flex flex-col gap-5">
@@ -295,10 +296,12 @@ export function ExportsPage() {
         <h2 id="export-list-heading" className="text-lg font-semibold text-ink">
           Export history
         </h2>
-        {listError !== null ? (
-          <p role="alert" className="text-[13px] font-medium text-blocked">
-            {listError}
-          </p>
+        {exports.isError ? (
+          <ErrorState
+            title="Could not load exports"
+            error={exports.error}
+            onRetry={() => void exports.refetch()}
+          />
         ) : null}
         {downloadError !== null ? (
           <p role="alert" className="text-[13px] font-medium text-blocked">
@@ -306,17 +309,15 @@ export function ExportsPage() {
           </p>
         ) : null}
         {exports.isPending ? (
-          <p role="status" className="text-sm text-muted">
-            Loading exports…
-          </p>
-        ) : items.length === 0 ? (
+          <SkeletonTable label="Loading exports…" rows={5} />
+        ) : exports.isError ? null : items.length === 0 ? (
           <EmptyState
             icon={<FileArchive className="size-5" />}
             title="No exports yet"
             description="Create a proof bundle for selected decisions, an evidence bundle for whole streams, or an audit packet for an auditor."
           />
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-hairline bg-surface shadow-elev-1">
+          <div role="region" aria-label="Exports" tabIndex={0} className="vl-scrollbar overflow-x-auto rounded-lg border border-hairline bg-surface shadow-elev-1">
             <table className="w-full text-left text-[13px]">
               <caption className="sr-only">Exports for this organization</caption>
               <thead className="border-b border-hairline text-xs text-muted">
@@ -378,7 +379,7 @@ export function ExportsPage() {
           the standalone verifier. Copy the fingerprint from <code>manifest.json</code> (or{" "}
           <code>keys.json</code>) inside the bundle:
         </p>
-        <pre className="mt-2 overflow-x-auto rounded-md border border-hairline bg-raised px-3 py-2 font-mono text-xs text-ink">
+        <pre tabIndex={0} className="mt-2 overflow-x-auto rounded-md border border-hairline bg-raised px-3 py-2 font-mono text-xs text-ink">
           {`veritas-verify veritas-export-<id>.zip --trust <fingerprint>`}
         </pre>
         <p className="mt-2 flex items-start gap-1.5 text-xs text-muted">

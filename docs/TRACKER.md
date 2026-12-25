@@ -3,7 +3,7 @@
 **Living checklist and single source of truth for status.** A box is ticked only when its acceptance check passes — not when the code exists. Evidence (test name, command, commit) goes in the commit message; the session state goes in [`HANDOFF.md`](./HANDOFF.md).
 
 **Legend:** `[ ]` not started · `[~]` in progress · `[x]` done & verified
-**Current milestone:** M5 — GTM & scale (M5.3/M5.4 done; M4.10 external pentest pending; M5.1/M5.2 need external accounts)
+**Current milestone:** M5 — GTM & scale (M4.12/M5.3/M5.4 complete; M4.10 external pentest pending; M5.1/M5.2 need external accounts)
 **Next task:** M5.5
 **Design:** [`DESIGN.md`](./DESIGN.md) · **Plan:** [`IMPLEMENTATION_PLAN.md`](./IMPLEMENTATION_PLAN.md) · **Rules:** [`CONVENTIONS.md`](./CONVENTIONS.md) · **Resume here:** [`HANDOFF.md`](./HANDOFF.md)
 
@@ -166,8 +166,8 @@
   - *Verify:* zero high/critical open from internal scans; docs published; pentest booked. — Deliverables complete 2026-12-23: threat model reviewed for M4.10; `scripts/sbom.py` (CycloneDX, 248 components); `scripts/security_scan.py` HTTP baseline (no high/medium findings; ZAP needs Java, unavailable here); `SECURITY.md`, `security.txt`, `docs/security/BUG_BOUNTY.md`, `docs/security/PENTEST_SCOPE.md` published; gitleaks/pip-audit/npm audit green in CI. **Remaining: external pentest booking** (not possible from this workspace), so the task stays open.
 - [x] **M4.11 Documentation set** — quickstart, API reference, self-host guide, verifier guide, security whitepaper, DPA/ToS/Privacy drafts for counsel, trust center draft, `docs/SCALING.md`
   - *Verify:* link check green; commands tested from clean checkout. — Verified 2026-12-23: `docs/API.md`, `docs/VERIFIER.md`, `docs/SELF_HOST.md`, `docs/SECURITY_WHITEPAPER.md`, `docs/TRUST_CENTER.md`, `docs/legal/{TERMS_OF_SERVICE,PRIVACY_POLICY,DPA}.md` (all legal drafts marked for counsel) alongside the existing quickstart, RUNBOOK and SCALING docs; docs link check green (123 links in 27 files); from a clean clone `make help` and `scripts/check_docs_links.py` run and every documented Makefile target exists (dependency installation needs network, so `make bootstrap`/`make check` are not run in the clone).
-- [ ] **M4.12 Web polish** — ⌘K command palette, keyboard shortcuts + map, density/theme toggle, responsive/tablet pass, loading/empty/error audit, accessibility fixes, component tests
-  - *Verify:* Playwright keyboard + a11y suite green; no axe contrast violations; bundle within budget.
+- [x] **M4.12 Web polish** — ⌘K command palette, keyboard shortcuts + map, density/theme toggle, responsive/tablet pass, loading/empty/error audit, accessibility fixes, component tests
+  - *Verify:* Playwright keyboard + a11y suite green; no axe contrast violations; bundle within budget. — Verified 2026-12-25: Vitest component suite (5 files, 17 tests) covers density/theme persistence, shortcut guards, command palette keyboard navigation/search, dialog focus trap/restore and error/skeleton states; `e2e/polish.spec.ts` covers the command palette, `?` shortcut map, `g d`, `j/k` + `Enter`, `/` focus search, density/theme persistence across reload, tablet 820 px sidebar collapse, no page-level overflow, scrollable keyboard-focusable table regions and axe on 13 routes plus dark/light core pages; full Playwright suite 16 passed with axe; `make check` green (731 backend tests, 1 live skip, 90.42% branch coverage; web typecheck + 17 tests + build initial JS 216.06 kB gzip ≤ 250 kB); OpenAPI snapshot current; docs link check green (123 links in 27 files).
 
 ---
 

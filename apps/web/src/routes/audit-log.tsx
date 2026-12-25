@@ -5,8 +5,10 @@ import { useState } from "react";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
+import { ErrorState } from "../components/ui/ErrorState";
 import { Input } from "../components/ui/Input";
 import { PageHeader } from "../components/ui/PageHeader";
+import { SkeletonList, SkeletonTable } from "../components/ui/Skeleton";
 import { fetchAuditEvent, fetchAuditLog } from "../lib/audit";
 import { formatDateTime, prettyJson } from "../lib/format";
 
@@ -86,13 +88,13 @@ export function AuditLogPage() {
       </form>
 
       {events.isError ? (
-        <p role="alert" className="text-[13px] font-medium text-blocked">
-          Could not load the audit log.
-        </p>
+        <ErrorState
+          title="Could not load the audit log"
+          error={events.error}
+          onRetry={() => void events.refetch()}
+        />
       ) : events.isPending ? (
-        <p role="status" className="text-sm text-muted">
-          Loading audit events…
-        </p>
+        <SkeletonTable label="Loading audit events…" rows={5} />
       ) : items.length === 0 ? (
         <EmptyState
           icon={<FileClock className="size-5" />}
@@ -100,7 +102,7 @@ export function AuditLogPage() {
           description="Privileged actions such as logins, exports, key operations and policy activation appear here."
         />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-hairline bg-surface shadow-elev-1">
+        <div role="region" aria-label="Audit events" tabIndex={0} className="vl-scrollbar overflow-x-auto rounded-lg border border-hairline bg-surface shadow-elev-1">
           <table className="w-full text-left text-[13px]">
             <caption className="sr-only">Access and governance events</caption>
             <thead className="border-b border-hairline text-xs text-muted">
@@ -180,13 +182,17 @@ export function AuditLogPage() {
             </Button>
           </div>
           {detail.isPending ? (
-            <p role="status" className="mt-2 text-sm text-muted">
-              Loading event…
-            </p>
+            <div className="mt-3">
+              <SkeletonList label="Loading event…" rows={2} />
+            </div>
           ) : detail.isError ? (
-            <p role="alert" className="mt-2 text-[13px] font-medium text-blocked">
-              Could not load this event.
-            </p>
+            <ErrorState
+              className="mt-3"
+              compact
+              title="Could not load this event"
+              error={detail.error}
+              onRetry={() => void detail.refetch()}
+            />
           ) : detail.data !== undefined ? (
             <div className="mt-3 flex flex-col gap-3">
               <dl className="grid gap-x-6 gap-y-1 text-[13px] sm:grid-cols-2">

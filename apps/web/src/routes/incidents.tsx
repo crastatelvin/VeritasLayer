@@ -6,8 +6,10 @@ import { useState } from "react";
 import { Badge, type BadgeTone } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
+import { ErrorState } from "../components/ui/ErrorState";
 import { Input } from "../components/ui/Input";
 import { PageHeader } from "../components/ui/PageHeader";
+import { SkeletonList } from "../components/ui/Skeleton";
 import { ApiError } from "../lib/api";
 import { formatRelative } from "../lib/format";
 import { createIncident, fetchIncidents, type Incident } from "../lib/incidents";
@@ -197,17 +199,16 @@ export function IncidentsPage() {
       </label>
 
       {incidents.isError ? (
-        <div className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning-bg px-4 py-3 text-sm">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-          <p className="font-medium text-ink">Could not load incidents</p>
-        </div>
+        <ErrorState
+          title="Could not load incidents"
+          error={incidents.error}
+          onRetry={() => void incidents.refetch()}
+        />
       ) : null}
 
       {incidents.isPending ? (
-        <p role="status" className="text-sm text-muted">
-          Loading incidents…
-        </p>
-      ) : items.length === 0 ? (
+        <SkeletonList label="Loading incidents…" rows={4} />
+      ) : incidents.isError ? null : items.length === 0 ? (
         <EmptyState
           icon={<AlertTriangle className="size-5" />}
           title="No incidents registered"

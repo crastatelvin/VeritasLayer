@@ -5,8 +5,10 @@ import { useState } from "react";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
+import { ErrorState } from "../components/ui/ErrorState";
 import { Input } from "../components/ui/Input";
 import { PageHeader } from "../components/ui/PageHeader";
+import { SkeletonList } from "../components/ui/Skeleton";
 import { ApiError } from "../lib/api";
 import { formatDateTime } from "../lib/format";
 import { sessionQueryOptions } from "../lib/session";
@@ -204,10 +206,14 @@ export function SsoPage() {
           Redirect URI to register at the IdP:{" "}
           <code className="font-mono text-ink">{ssoCallbackUrl()}</code>
         </p>
-        {providers.isPending ? (
-          <p role="status" className="text-sm text-muted">
-            Loading providers…
-          </p>
+        {providers.isError ? (
+          <ErrorState
+            title="Could not load SSO providers"
+            error={providers.error}
+            onRetry={() => void providers.refetch()}
+          />
+        ) : providers.isPending ? (
+          <SkeletonList label="Loading providers…" rows={2} />
         ) : items.length === 0 ? (
           <EmptyState
             icon={<Building2 className="size-5" />}

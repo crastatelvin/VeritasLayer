@@ -5,7 +5,9 @@ import { AlertTriangle, CheckCircle2, ScrollText } from "lucide-react";
 import { Badge } from "../components/ui/Badge";
 import { Button, buttonClassName } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
+import { ErrorState } from "../components/ui/ErrorState";
 import { PageHeader } from "../components/ui/PageHeader";
+import { Skeleton } from "../components/ui/Skeleton";
 import { ApiError } from "../lib/api";
 import { fetchDecisions } from "../lib/decisions";
 import { fetchLedgerStreams } from "../lib/ledger";
@@ -218,16 +220,19 @@ export function OverviewPage() {
           </Link>
         </div>
         {decisionsQuery.isPending ? (
-          <p role="status" className="mt-2 text-[13px] text-muted">
-            Loading decisions…
-          </p>
+          <div role="status" aria-live="polite" className="mt-3 flex flex-col gap-2">
+            <span className="sr-only">Loading decisions…</span>
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </div>
         ) : decisionsQuery.isError ? (
-          <p className="mt-2 text-[13px] text-warning-strong">
-            Could not load decisions:{" "}
-            {decisionsQuery.error instanceof Error
-              ? decisionsQuery.error.message
-              : "unexpected error"}
-          </p>
+          <ErrorState
+            className="mt-3"
+            compact
+            title="Could not load decisions"
+            error={decisionsQuery.error}
+            onRetry={() => void decisionsQuery.refetch()}
+          />
         ) : recent.length === 0 ? (
           <p className="mt-2 text-[13px] text-muted">
             No decisions recorded yet. Ingest a trace or decision via{" "}
@@ -261,7 +266,7 @@ export function OverviewPage() {
         )}
       </section>
 
-      {recent.length === 0 && !decisionsQuery.isPending ? (
+      {recent.length === 0 && !decisionsQuery.isPending && !decisionsQuery.isError ? (
         <EmptyState
           icon={<ScrollText className="size-5" />}
           title="No decisions yet"

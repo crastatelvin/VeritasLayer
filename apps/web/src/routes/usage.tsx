@@ -2,7 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Gauge } from "lucide-react";
 
 import { Badge, type BadgeTone } from "../components/ui/Badge";
+import { ErrorState } from "../components/ui/ErrorState";
 import { PageHeader } from "../components/ui/PageHeader";
+import { SkeletonTable } from "../components/ui/Skeleton";
 import { formatDateTime } from "../lib/format";
 import { fetchPlan, fetchUsage, type UsageMetric } from "../lib/usage";
 
@@ -110,13 +112,16 @@ export function UsagePage() {
       />
 
       {usage.isError || plan.isError ? (
-        <p role="alert" className="text-[13px] font-medium text-blocked">
-          Could not load usage.
-        </p>
+        <ErrorState
+          title="Could not load usage"
+          error={usage.error ?? plan.error}
+          onRetry={() => {
+            void usage.refetch();
+            void plan.refetch();
+          }}
+        />
       ) : usage.isPending || plan.isPending ? (
-        <p role="status" className="text-sm text-muted">
-          Loading usage…
-        </p>
+        <SkeletonTable label="Loading usage…" rows={5} />
       ) : (
         <>
           <section
@@ -173,7 +178,7 @@ export function UsagePage() {
             <h2 id="plans-heading" className="text-lg font-semibold text-ink">
               Plan catalog
             </h2>
-            <div className="overflow-x-auto rounded-lg border border-hairline bg-surface shadow-elev-1">
+            <div role="region" aria-label="Plan catalog table" tabIndex={0} className="vl-scrollbar overflow-x-auto rounded-lg border border-hairline bg-surface shadow-elev-1">
               <table className="w-full text-left text-[13px]">
                 <caption className="sr-only">Available plans and their limits</caption>
                 <thead className="border-b border-hairline text-xs text-muted">

@@ -41,6 +41,7 @@ import {
   decisionSearchSchema,
   detailSearchSchema,
   loginSearchSchema,
+  searchPageSchema,
   tokenSearchSchema,
 } from "./routes/search";
 import { TokenSheetPage } from "./routes/tokens";
@@ -129,6 +130,7 @@ const exportsRoute = createRoute({
 const searchRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/search",
+  validateSearch: searchPageSchema,
   component: SearchPage,
 });
 

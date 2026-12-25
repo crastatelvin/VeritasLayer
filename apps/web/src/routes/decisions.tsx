@@ -1,17 +1,22 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { AlertTriangle, ChevronRight, ScrollText, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ChevronRight, ScrollText, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Badge, type BadgeTone } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
+import { ErrorState } from "../components/ui/ErrorState";
 import { Input } from "../components/ui/Input";
+import { Kbd } from "../components/ui/Kbd";
 import { PageHeader } from "../components/ui/PageHeader";
-import { ApiError } from "../lib/api";
+import { SkeletonList } from "../components/ui/Skeleton";
+import { cn } from "../lib/cn";
+import { useDensity } from "../lib/density";
 import { fetchDecisions, type DecisionSummary } from "../lib/decisions";
 import { formatRelative } from "../lib/format";
+import { hasOpenDialog, isEditableTarget } from "../lib/shortcuts";
 
 const RISK_TONE: Record<string, BadgeTone> = {
   low: "verified",
@@ -30,15 +35,19 @@ const STATUS_TONE: Record<string, BadgeTone> = {
   not_executed: "neutral",
 };
 
-const ROW_HEIGHT = 96;
-
-function DecisionRow({ decision }: { decision: DecisionSummary }) {
+function DecisionRow({ decision, active }: { decision: DecisionSummary; active: boolean }) {
   return (
     <Link
       to="/decisions/$decisionId"
       params={{ decisionId: decision.decision_id }}
       search={{ tab: "overview" }}
-      className="vl-transition block rounded-md border border-hairline bg-surface px-4 py-3 hover:border-hairline-strong hover:bg-raised"
+      aria-current={active ? "true" : undefined}
+      className={cn(
+        "vl-transition vl-row block rounded-md border bg-surface px-4 py-3",
+        active
+          ? "border-verdict ring-2 ring-verdict"
+          : "border-hairline hover:border-hairline-strong hover:bg-raised",
+      )}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -67,12 +76,19 @@ function DecisionRow({ decision }: { decision: DecisionSummary }) {
 export function DecisionsPage() {
   const search = useSearch({ from: "/decisions" });
   const navigate = useNavigate();
+  const { density } = useDensity();
   const [typeInput, setTypeInput] = useState(search.type ?? "");
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const parentRef = useRef<HTMLDivElement>(null);
+  const keyboardNavRef = useRef(false);
 
   useEffect(() => {
     setTypeInput(search.type ?? "");
   }, [search.type]);
+
+  useEffect(() => {
+    setActiveIndex(null);
+  }, [search.risk, search.status, search.type, search.trace]);
 
   const query = useInfiniteQuery({
     queryKey: ["decisions", search.risk, search.status, search.type, search.trace],
@@ -91,11 +107,15 @@ export function DecisionsPage() {
     getNextPageParam: (lastPage) => lastPage.next_cursor,
   });
 
-  const items = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const items = useMemo(
+    () => query.data?.pages.flatMap((page) => page.items) ?? [],
+    [query.data],
+  );
+  const rowHeight = density === "compact" ? 76 : 96;
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => ROW_HEIGHT,
+    estimateSize: () => rowHeight,
     overscan: 6,
   });
   const virtualItems = virtualizer.getVirtualItems();
@@ -111,6 +131,72 @@ export function DecisionsPage() {
       void query.fetchNextPage();
     }
   }, [lastVirtual, items.length, query]);
+
+  useEffect(() => {
+    virtualizer.measure();
+    // Re-measure when the user switches density so row heights stay exact.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [density]);
+
+  useEffect(() => {
+    if (activeIndex !== null && activeIndex >= items.length) {
+      setActiveIndex(items.length === 0 ? null : items.length - 1);
+    }
+  }, [activeIndex, items.length]);
+
+  useEffect(() => {
+    if (activeIndex !== null) {
+      virtualizer.scrollToIndex(activeIndex, { align: "auto" });
+    }
+    if (keyboardNavRef.current && parentRef.current !== null) {
+      keyboardNavRef.current = false;
+      parentRef.current.focus({ preventScroll: true });
+    }
+  }, [activeIndex, virtualizer]);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      if (hasOpenDialog() || isEditableTarget(event.target) || items.length === 0) {
+        return;
+      }
+      if (event.key === "j" || event.key === "k") {
+        event.preventDefault();
+        keyboardNavRef.current = true;
+        setActiveIndex((current) => {
+          if (current === null) {
+            return event.key === "j" ? 0 : items.length - 1;
+          }
+          const delta = event.key === "j" ? 1 : -1;
+          return Math.min(items.length - 1, Math.max(0, current + delta));
+        });
+        return;
+      }
+      if (event.key === "Enter" && activeIndex !== null) {
+        const target = event.target;
+        if (
+          target instanceof HTMLElement &&
+          target.closest("a, button, input, select, textarea, [role='combobox'], [role='option']") !==
+            null
+        ) {
+          return;
+        }
+        const decision = items[activeIndex];
+        if (decision !== undefined) {
+          event.preventDefault();
+          void navigate({
+            to: "/decisions/$decisionId",
+            params: { decisionId: decision.decision_id },
+            search: { tab: "overview" },
+          });
+        }
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeIndex, items, navigate]);
 
   function setFilter(key: "risk" | "status" | "type" | "trace", value: string) {
     const next = { ...search };
@@ -196,29 +282,14 @@ export function DecisionsPage() {
         ) : null}
       </form>
 
-      {query.isPending ? (
-        <p role="status" className="text-sm text-muted">
-          Loading decisions…
-        </p>
-      ) : null}
+      {query.isPending ? <SkeletonList label="Loading decisions…" rows={4} /> : null}
 
       {error !== null && error !== undefined ? (
-        <div className="flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning-bg px-4 py-3 text-sm">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-          <div>
-            <p className="font-medium text-ink">Could not load decisions</p>
-            <p className="text-[13px] text-muted">
-              {error instanceof ApiError || error instanceof Error
-                ? error.message
-                : "Unexpected error."}
-            </p>
-            <div className="mt-2">
-              <Button variant="secondary" size="sm" onClick={() => void query.refetch()}>
-                Retry
-              </Button>
-            </div>
-          </div>
-        </div>
+        <ErrorState
+          title="Could not load decisions"
+          error={error}
+          onRetry={() => void query.refetch()}
+        />
       ) : null}
 
       {!query.isPending && error === null && items.length === 0 ? (
@@ -234,9 +305,24 @@ export function DecisionsPage() {
       ) : null}
 
       {items.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+          <p>
+            {items.length} loaded{query.hasNextPage ? " · more available" : ""}
+          </p>
+          <p className="hidden items-center gap-1 sm:flex">
+            <Kbd>j</Kbd>
+            <Kbd>k</Kbd> move
+            <Kbd>Enter</Kbd> open
+            <Kbd>?</Kbd> shortcuts
+          </p>
+        </div>
+      ) : null}
+
+      {items.length > 0 ? (
         <div
           ref={parentRef}
-          className="vl-scrollbar h-[calc(100vh-22rem)] min-h-64 overflow-auto"
+          tabIndex={-1}
+          className="vl-scrollbar h-[calc(100vh-22rem)] min-h-64 overflow-auto outline-none"
           role="list"
           aria-label="Decision feed"
         >
@@ -261,7 +347,7 @@ export function DecisionsPage() {
                     paddingBottom: 8,
                   }}
                 >
-                  <DecisionRow decision={decision} />
+                  <DecisionRow decision={decision} active={virtualRow.index === activeIndex} />
                 </div>
               );
             })}
