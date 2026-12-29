@@ -18,6 +18,10 @@ not claim. Certifications and audit reports are added only when obtained.
 | Scaling and performance results | [`docs/SCALING.md`](./SCALING.md) |
 | Operations runbook | [`docs/RUNBOOK.md`](./RUNBOOK.md) |
 | Design and architecture | [`docs/DESIGN.md`](./DESIGN.md) |
+| SOC 2 Type I readiness pack (draft, not a certification) | [`docs/compliance/`](./compliance/README.md), [readiness checklist](./compliance/SOC2_READINESS_CHECKLIST.md), [control narratives](./compliance/CONTROL_NARRATIVES.md), [evidence collection SOP](./compliance/EVIDENCE_COLLECTION.md) |
+| Vendor register (draft) | [`docs/compliance/VENDOR_REGISTER.md`](./compliance/VENDOR_REGISTER.md) |
+| Security and privacy policies (drafts pending management approval) | [`docs/policies/`](./policies/README.md) |
+| Privacy/legal drafts (pending counsel review) | [`Privacy Policy`](./legal/PRIVACY_POLICY.md), [`Terms of Service`](./legal/TERMS_OF_SERVICE.md), [`DPA`](./legal/DPA.md), [`DPIA template`](./legal/DPIA_TEMPLATE.md) |
 
 ## What we do not claim
 
@@ -25,9 +29,17 @@ not claim. Certifications and audit reports are added only when obtained.
   assessment have not been obtained. The compliance center maps evidence to
   frameworks; that is not a certification.
 - **No external penetration test has been completed yet.** The scope is drafted
-  and booking is an open item.
+  and booking is an open item; see the [pentest tracker](./compliance/PENTEST_FINDINGS.md).
 - **No legal documents are final.** The Terms, Privacy Policy and DPA are drafts
-  pending counsel review.
+  pending counsel review; the [DPIA template](./legal/DPIA_TEMPLATE.md) is an
+  empty template, not a completed assessment.
+- **Policies are not yet approved.** The policy set in [`docs/policies/`](./policies/README.md)
+  is marked draft pending management approval; the readiness checklist is not
+  signed off and evidence collection is preparation for a future audit, not an
+  audit result.
+- **Vendor due diligence is not complete.** The [vendor register](./compliance/VENDOR_REGISTER.md)
+  records development tools, optional integrations (disabled by default) and
+  planned hosted providers; contracts/DPAs for hosted providers are pending.
 
 ## Data practices
 
@@ -42,7 +54,11 @@ not claim. Certifications and audit reports are added only when obtained.
 ## Subprocessors
 
 None are bundled in Community Edition - you run it in your own infrastructure.
-A hosted offering would publish its subprocessor list here before GA.
+A hosted offering would publish its subprocessor list here before GA. The
+draft [vendor register](./compliance/VENDOR_REGISTER.md) lists the optional
+runtime integrations (disabled by default) and planned hosted-provider
+candidates; customer-controlled infrastructure and identity providers are not
+VeritasLayer subprocessors.
 
 ## Contact
 

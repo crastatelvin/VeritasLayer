@@ -126,6 +126,10 @@ docs/
 - [`docs/HANDOFF.md`](docs/HANDOFF.md) — current snapshot, session log and resume protocol for any human or coding agent
 - [`docs/security/THREAT_MODEL.md`](docs/security/THREAT_MODEL.md) — trust boundaries, STRIDE + supply chain review, ledger abuse cases, OWASP LLM Top 10 mapping, residual risks
 - [`docs/security/DATA_MAP.md`](docs/security/DATA_MAP.md) — data inventory, flows, storage, encryption, retention, legal hold, DSAR, sub-processors and residency
+- [`docs/compliance/README.md`](docs/compliance/README.md) — SOC 2 Type I readiness pack (draft; not a certification), control narratives, evidence collection SOP, vendor register and pentest findings tracker
+- [`docs/policies/README.md`](docs/policies/README.md) — security, access, change, incident, data protection, vendor, continuity and acceptable-use policies (drafts pending management approval)
+- [`docs/legal/DPIA_TEMPLATE.md`](docs/legal/DPIA_TEMPLATE.md) — GDPR Art. 35 DPIA template (draft, pending counsel review) alongside the legal drafts
+- [`docs/TRUST_CENTER.md`](docs/TRUST_CENTER.md) — published artefacts, explicit non-claims, data practices and contacts
 - [`docs/adr/README.md`](docs/adr/README.md) — accepted architecture decisions and ADR policy
 - [`AGENTS.md`](AGENTS.md) — universal instructions for any coding agent or provider
 - [`apps/web/README.md`](apps/web/README.md) — web console commands, structure and design tokens

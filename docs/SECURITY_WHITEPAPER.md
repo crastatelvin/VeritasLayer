@@ -65,6 +65,14 @@ Lockfiles for Python and npm; GitHub Actions pinned by commit SHA; gitleaks over
 | NIST AI RMF / ISO 42001 / SOC 2 | Control catalog mapped to automated evidence and signed attestations |
 
 Status is always "evidence observed", never a legal compliance determination.
+The [SOC 2 readiness pack](./compliance/README.md) contains the
+[control narratives](./compliance/CONTROL_NARRATIVES.md),
+[evidence collection SOP](./compliance/EVIDENCE_COLLECTION.md),
+[readiness checklist](./compliance/SOC2_READINESS_CHECKLIST.md) and
+[vendor register](./compliance/VENDOR_REGISTER.md); the
+[policy set](./policies/README.md) and [legal drafts](./legal/DPIA_TEMPLATE.md)
+remain pending management/counsel approval. VeritasLayer does not hold SOC 2 or
+any other certification and has not completed an external penetration test.
 
 ## 8. Known limits and residual risk
 
