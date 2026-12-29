@@ -24,6 +24,7 @@ import hmac
 import ipaddress
 import re
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Any
 
 REDACTED_TEMPLATE = "[REDACTED:{kind}]"
@@ -65,6 +66,7 @@ def normalize_key(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
+@lru_cache(maxsize=4096)
 def is_sensitive_key(name: str) -> bool:
     """True for credential-bearing field names, including prefixed variants.
 
@@ -184,6 +186,8 @@ _API_KEY_PATTERNS = (
     re.compile(r"(?<![A-Za-z0-9])pypi-[A-Za-z0-9_\-]{50,}"),
     re.compile(r"(?<![A-Za-z0-9])hf_[A-Za-z0-9]{30,}"),
 )
+_API_KEY_COMBINED = re.compile("|".join(pattern.pattern for pattern in _API_KEY_PATTERNS))
+_HAS_DIGIT = re.compile(r"\d")
 
 _SSN_CONTEXT_HINTS = ("ssn", "social security", "social_security", "tax id", "tin")
 
@@ -220,36 +224,50 @@ def _raw_matches(text: str, context: str, custom_rules: tuple[CustomRule, ...]) 
     def add(pattern: re.Pattern[str], kind: str) -> None:
         matches.extend(_Match(m.start(), m.end(), kind) for m in pattern.finditer(text))
 
-    add(_EMAIL, "email")
-    add(_IPV4, "ipv4")
-    add(_PHONE_E164, "phone")
-    add(_PHONE_NANP, "phone")
-    add(_JWT, "jwt")
-    add(_PEM_PRIVATE_KEY, "private_key")
-    add(_BEARER, "bearer_token")
-    add(_BASIC_AUTH, "basic_auth")
-    for pattern in _API_KEY_PATTERNS:
-        add(pattern, "api_key")
+    # Cheap C-level substring probes skip the recognizer suite for ordinary
+    # identifiers/words before running any of the individual regexes.
+    if "@" in text:
+        add(_EMAIL, "email")
+    has_digit = _HAS_DIGIT.search(text) is not None
+    if has_digit:
+        if "." in text:
+            add(_IPV4, "ipv4")
+        add(_PHONE_E164, "phone")
+        add(_PHONE_NANP, "phone")
+        add(_SSN, "ssn")
+    if "eyJ" in text:
+        add(_JWT, "jwt")
+    if "PRIVATE KEY" in text:
+        add(_PEM_PRIVATE_KEY, "private_key")
+    if " " in text or "\t" in text:
+        lowered = text.lower()
+        if "bearer" in lowered:
+            add(_BEARER, "bearer_token")
+        if "basic" in lowered:
+            add(_BASIC_AUTH, "basic_auth")
+    matches.extend(_Match(m.start(), m.end(), "api_key") for m in _API_KEY_COMBINED.finditer(text))
 
-    for match in _IPV6_CANDIDATE.finditer(text):
-        candidate = match.group(0)
-        if ":" not in candidate:
-            continue
-        try:
-            ipaddress.IPv6Address(candidate)
-        except ValueError:
-            continue
-        matches.append(_Match(match.start(), match.end(), "ipv6"))
-    for match in _CARD_CANDIDATE.finditer(text):
-        digits = re.sub(r"\D", "", match.group(0))
-        if 13 <= len(digits) <= 19 and _luhn(digits):
-            matches.append(_Match(match.start(), match.end(), "credit_card"))
-    for match in _IBAN_CANDIDATE.finditer(text):
-        if _iban_valid(match.group(0)):
-            matches.append(_Match(match.start(), match.end(), "iban"))
-    for match in _SSN.finditer(text):
-        if _ssn_context_ok(context, text, match.start(), match.end()):
-            matches.append(_Match(match.start(), match.end(), "ssn"))
+    if ":" in text:
+        for match in _IPV6_CANDIDATE.finditer(text):
+            candidate = match.group(0)
+            if ":" not in candidate:
+                continue
+            try:
+                ipaddress.IPv6Address(candidate)
+            except ValueError:
+                continue
+            matches.append(_Match(match.start(), match.end(), "ipv6"))
+    if has_digit:
+        for match in _CARD_CANDIDATE.finditer(text):
+            digits = re.sub(r"\D", "", match.group(0))
+            if 13 <= len(digits) <= 19 and _luhn(digits):
+                matches.append(_Match(match.start(), match.end(), "credit_card"))
+        for match in _IBAN_CANDIDATE.finditer(text):
+            if _iban_valid(match.group(0)):
+                matches.append(_Match(match.start(), match.end(), "iban"))
+        for match in _SSN.finditer(text):
+            if _ssn_context_ok(context, text, match.start(), match.end()):
+                matches.append(_Match(match.start(), match.end(), "ssn"))
     for rule in custom_rules:
         for match in rule.pattern.finditer(text):
             if match.end() > match.start():

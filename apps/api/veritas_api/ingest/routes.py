@@ -8,7 +8,7 @@ from fastapi import APIRouter, Header, Request, Response
 
 from veritas_verify.canonical import canonicalize, sha256_bytes
 
-from ..db import tenant_connection
+from ..db import pooled_tenant
 from ..errors import Forbidden, PayloadTooLarge, ValidationFailed
 from ..identity.dependencies import Principal, PrincipalDep, has_scope
 from ..services import get_key_provider, get_object_store
@@ -62,7 +62,7 @@ async def ingest(
     # Hash the canonical (validated) body, not raw bytes, so equivalent requests replay.
     request_hash = sha256_bytes(canonicalize(payload.model_dump(mode="json")))
 
-    async with tenant_connection(settings, org_id=principal.org_id) as conn:
+    async with pooled_tenant(settings, request.app.state.db_pool, org_id=principal.org_id) as conn:
         result, replayed, usage_warning = await ingest_batch(
             conn,
             settings,
@@ -127,7 +127,7 @@ async def otlp_traces(request: Request, principal: PrincipalDep) -> dict[str, An
     object_store = get_object_store(request)
     key_provider = get_key_provider(request)
 
-    async with tenant_connection(settings, org_id=principal.org_id) as conn:
+    async with pooled_tenant(settings, request.app.state.db_pool, org_id=principal.org_id) as conn:
         for trace_id, spans in by_trace.items():
             try:
                 mapped = to_ingest_request(resources.get(trace_id, {}), spans)

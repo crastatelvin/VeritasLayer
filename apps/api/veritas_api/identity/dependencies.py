@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 
 from fastapi import Depends, Request
 
-from ..db import DbConnection, pooled_connection, tenant_connection
+from ..db import DbConnection, pooled_connection, pooled_tenant, tenant_connection
 from ..errors import Forbidden, RateLimited, Unauthenticated
 from ..ratelimit import fixed_window
 from ..settings import Settings
@@ -79,8 +79,9 @@ async def get_principal(request: Request) -> Principal:
     if isinstance(cached, Principal):
         return cached
     settings: Settings = request.app.state.settings
+    pool = request.app.state.db_pool
     bearer = _bearer_token(request)
-    async with tenant_connection(settings) as conn:
+    async with pooled_tenant(settings, pool) as conn:
         if bearer is not None:
             key_auth = await resolve_api_key(conn, settings, bearer)
             if key_auth is None:
@@ -116,10 +117,12 @@ async def get_principal(request: Request) -> Principal:
                 session_expires_at=session.expires_at,
                 mfa_required=session.mfa_required,
             )
-    _check_csrf(request, principal, settings)
-    async with tenant_connection(settings) as conn:
+        _check_csrf(request, principal, settings)
         allowed, retry_after = await fixed_window(
-            conn, [f"org:{principal.org_id}"], settings.rate_limit_org_per_min
+            conn,
+            [f"org:{principal.org_id}"],
+            settings.rate_limit_org_per_min,
+            durable=False,
         )
         if not allowed:
             # Commit the counter before rejecting, or the rollback would undo it.

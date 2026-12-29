@@ -131,6 +131,26 @@ async def pooled_connection(
 
 
 @asynccontextmanager
+async def pooled_tenant(
+    settings: Settings,
+    pool: AsyncConnectionPool[DbConnection],
+    *,
+    org_id: uuid.UUID | None = None,
+) -> AsyncIterator[DbConnection]:
+    """Use a pooled connection scoped to one tenant, committing on success.
+
+    Equivalent to tenant_connection without opening a fresh TCP/Postgres
+    session per request; pooled connections are reset by the pool callback.
+    """
+    async with pooled_connection(pool, settings) as conn:
+        if org_id is not None:
+            await set_org(conn, org_id)
+        yield conn
+        if not conn.closed and conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+            await conn.commit()
+
+
+@asynccontextmanager
 async def tenant_connection(
     settings: Settings, *, org_id: uuid.UUID | None = None
 ) -> AsyncIterator[DbConnection]:

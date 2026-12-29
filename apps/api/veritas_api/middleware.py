@@ -255,7 +255,7 @@ class RateLimitMiddleware:
             # serving (the limit is best-effort) instead of failing every request.
             try:
                 async with pooled_connection(self.pool, self.settings) as conn:
-                    allowed, retry_after = await fixed_window(conn, keys, limit)
+                    allowed, retry_after = await fixed_window(conn, keys, limit, durable=False)
                     await conn.commit()  # counters must survive the request
             except Exception:
                 access_log.warning(

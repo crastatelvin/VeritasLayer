@@ -293,39 +293,43 @@ async def resolve_session(conn: DbConnection, settings: Settings, token: str) ->
         return None
 
     await set_org(conn, row["org_id"])
-    user = await fetchone(
+    # One round-trip resolves the user, org and membership. last_used_at is
+    # refreshed at most once a minute (like API keys): writing it on every
+    # request caused a WAL fsync and a row-lock hotspot on the same session
+    # under load, while idle expiry only needs minute-level precision.
+    context = await fetchone(
         conn,
-        "SELECT email, name, status, mfa_enabled FROM users WHERE id = %s",
-        (row["user_id"],),
+        """
+        WITH touched AS (
+            UPDATE sessions SET last_used_at = now()
+            WHERE id = %s
+              AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute')
+            RETURNING id
+        )
+        SELECT u.email, u.name, u.status, u.mfa_enabled,
+               o.name AS org_name, o.slug AS org_slug, o.settings, m.role
+        FROM users u
+        JOIN orgs o ON o.id = %s
+        JOIN org_memberships m ON m.org_id = o.id AND m.user_id = u.id
+        WHERE u.id = %s
+        """,
+        (row["session_id"], row["org_id"], row["user_id"]),
     )
-    if user is None or user["status"] != "active":
+    if context is None or context["status"] != "active":
         return None
-    org = await fetchone(
-        conn, "SELECT name, slug, settings FROM orgs WHERE id = %s", (row["org_id"],)
-    )
-    membership = await fetchone(
-        conn,
-        "SELECT role FROM org_memberships WHERE org_id = %s AND user_id = %s",
-        (row["org_id"], row["user_id"]),
-    )
-    if org is None or membership is None:  # pragma: no cover - RLS-guaranteed consistency
-        return None
-    await _execute(
-        conn, "UPDATE sessions SET last_used_at = now() WHERE id = %s", (row["session_id"],)
-    )
-    required_roles = (org["settings"] or {}).get("mfa_required_roles") or []
+    required_roles = (context["settings"] or {}).get("mfa_required_roles") or []
     return SessionAuth(
         session_id=row["session_id"],
         user_id=row["user_id"],
-        email=user["email"],
-        name=user["name"],
+        email=context["email"],
+        name=context["name"],
         org_id=row["org_id"],
-        org_name=org["name"],
-        org_slug=org["slug"],
-        role=membership["role"],
+        org_name=context["org_name"],
+        org_slug=context["org_slug"],
+        role=context["role"],
         csrf_hash=row["csrf_hash"],
         expires_at=row["expires_at"],
-        mfa_required=bool(membership["role"] in required_roles and not user["mfa_enabled"]),
+        mfa_required=bool(context["role"] in required_roles and not context["mfa_enabled"]),
     )
 
 
@@ -348,14 +352,12 @@ async def resolve_api_key(
     if row["expires_at"] is not None and row["expires_at"] <= now:
         return None
     await set_org(conn, row["org_id"])
-    org = await fetchone(conn, "SELECT name, slug FROM orgs WHERE id = %s", (row["org_id"],))
-    if org is None:  # pragma: no cover - FK guarantees the org exists
-        return None
     # Touch last_used_at at most once a minute per key: the hot path authenticates
-    # on every evaluation, and a write (plus its WAL fsync) per request is pure
-    # overhead that also churns the table for autovacuum. The creator is always
-    # resolved so the two-person policy rule keeps its accountable identity.
-    key_meta = await fetchone(
+    # on every request, and a write (plus its WAL fsync) per request is pure
+    # overhead that also churns the table for autovacuum. The org display fields
+    # and accountable creator are resolved in the same round trip so evaluation
+    # authentication stays at two statements after the key lookup.
+    meta = await fetchone(
         conn,
         """
         WITH touched AS (
@@ -364,22 +366,26 @@ async def resolve_api_key(
               AND (last_used_at IS NULL OR last_used_at < now() - interval '1 minute')
             RETURNING created_by
         )
-        SELECT created_by FROM touched
-        UNION ALL
-        SELECT created_by FROM api_keys
-        WHERE id = %s AND NOT EXISTS (SELECT 1 FROM touched)
-        LIMIT 1
+        SELECT o.name AS org_name, o.slug AS org_slug,
+               COALESCE(
+                   (SELECT created_by FROM touched),
+                   (SELECT created_by FROM api_keys WHERE id = %s)
+               ) AS created_by
+        FROM orgs o
+        WHERE o.id = %s
         """,
-        (row["key_id"], row["key_id"]),
+        (row["key_id"], row["key_id"], row["org_id"]),
     )
+    if meta is None:  # pragma: no cover - FK guarantees the org exists
+        return None
     return ApiKeyAuth(
         key_id=row["key_id"],
         org_id=row["org_id"],
-        org_name=org["name"],
-        org_slug=org["slug"],
+        org_name=meta["org_name"],
+        org_slug=meta["org_slug"],
         project_id=row["project_id"],
         scopes=frozenset(row["scopes"]),
-        created_by=key_meta["created_by"] if key_meta is not None else None,
+        created_by=meta["created_by"],
     )
 
 

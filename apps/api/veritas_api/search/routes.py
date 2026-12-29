@@ -8,7 +8,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Query, Request
 
-from ..db import tenant_connection
+from ..db import pooled_tenant
 from ..errors import ValidationFailed
 from ..identity.dependencies import ReadDep, scoped_project_id
 from ..pagination import decode_cursor, encode_cursor
@@ -42,7 +42,7 @@ async def search_ledger(
         else None
     )
     settings: Settings = request.app.state.settings
-    async with tenant_connection(settings, org_id=principal.org_id) as conn:
+    async with pooled_tenant(settings, request.app.state.db_pool, org_id=principal.org_id) as conn:
         rows = await search(
             conn,
             principal.org_id,

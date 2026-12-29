@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from ..db import DbConnection, DbRow, fetchall, fetchone
 
@@ -22,46 +23,42 @@ async def list_decisions(
     decision_type: str | None,
     trace_id: str | None,
 ) -> list[DbRow]:
-    cursor_ts, cursor_id = after if after is not None else (None, None)
+    # Build only the predicates that were actually supplied. A generic
+    # prepared plan for "(%s IS NULL OR col = %s)" cannot turn the filter into
+    # an index condition, so it scans the whole tenant hot window before
+    # ordering (measured ~250 ms on 100k rows). Static column names plus bound
+    # parameters keep this parameterized and let the composite indexes serve
+    # the keyset order directly.
+    clauses = ["org_id = %s"]
+    params: list[Any] = [org_id]
+    for column, value in (
+        ("project_id", project_id),
+        ("agent_id", agent_id),
+        ("status", status),
+        ("risk", risk),
+        ("outcome", outcome),
+        ("decision_type", decision_type),
+        ("trace_id", trace_id),
+    ):
+        if value is not None:
+            clauses.append(f"{column} = %s")
+            params.append(value)
+    if after is not None:
+        clauses.append("(occurred_at, id) < (%s, %s)")
+        params.extend(after)
+    params.append(limit)
+    where = " AND ".join(clauses)
     return await fetchall(
         conn,
-        """
+        f"""
         SELECT id, decision_id, decision_type, outcome, risk, status, summary, project_id,
                agent_id, trace_id, ledger_event_id, occurred_at, created_at
         FROM decisions
-        WHERE org_id = %s
-          AND (%s::uuid IS NULL OR project_id = %s)
-          AND (%s::uuid IS NULL OR agent_id = %s)
-          AND (%s::text IS NULL OR status = %s)
-          AND (%s::text IS NULL OR risk = %s)
-          AND (%s::text IS NULL OR outcome = %s)
-          AND (%s::text IS NULL OR decision_type = %s)
-          AND (%s::text IS NULL OR trace_id = %s)
-          AND (%s::timestamptz IS NULL OR (occurred_at, id) < (%s, %s))
+        WHERE {where}
         ORDER BY occurred_at DESC, id DESC
         LIMIT %s
-        """,
-        (
-            org_id,
-            project_id,
-            project_id,
-            agent_id,
-            agent_id,
-            status,
-            status,
-            risk,
-            risk,
-            outcome,
-            outcome,
-            decision_type,
-            decision_type,
-            trace_id,
-            trace_id,
-            cursor_ts,
-            cursor_ts,
-            cursor_id,
-            limit,
-        ),
+        """,  # noqa: S608 - clauses use static column names and %s parameters
+        tuple(params),
     )
 
 

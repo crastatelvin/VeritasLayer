@@ -1,120 +1,215 @@
 # Scaling and performance measurements
 
-Measured results for the M4.8 load/soak/fault harness (`scripts/loadtest.py`) and
-microbenchmarks (`scripts/bench.py`), compared with the targets in
-[DESIGN §12](./DESIGN.md#12-performance-reliability-and-scale). Numbers are from a
-single developer machine and are **not** the GA reference deployment; they are
-recorded here so regressions are visible and misses are explicit.
+Measured results for the M5.5 performance pass (`scripts/perf_reference.py`,
+job benchmarks, Lighthouse) and the M4.8 harnesses (`scripts/loadtest.py`,
+`scripts/bench.py`), compared with the targets in
+[DESIGN §12.3](./DESIGN.md#123-service-level-objectives) and §12.2. Numbers are
+from a single developer machine and are **not** the GA reference deployment;
+they are recorded here so regressions are visible and misses are explicit.
 
 ## Reference environment
 
 | Field | Value |
 |---|---|
-| Date | 2026-12-23 |
+| Date | 2026-12-28 |
 | Machine | Linux dev workstation, 6 logical cores (`nproc`) |
+| CPU governor | `performance` (2.5–3.6 GHz). The default `powersave` governor runs at 0.8–0.9 GHz and makes latency runs ~3× slower |
 | Python | 3.14.10 (`.venv`) |
-| API | uvicorn, single process (one run also used `--workers 4`) |
+| API | uvicorn, single process on `127.0.0.1:8000` |
 | Database | local PostgreSQL 18 on `127.0.0.1:55432`, `veritas_dev` |
 | Object store / keys | local filesystem (`.data`), local file key provider |
-| Web / rate limits | defaults (`rate_limit_api_per_min=6000`) |
+| Web | Vite production build served by `npm run preview` on `127.0.0.1:4173` |
 
 Reproduce:
 
 ```bash
 make db && make migrate && make db-roles
-make dev-api                                  # or: uvicorn ... --workers 4
-uv run python scripts/bench.py
-uv run python scripts/loadtest.py --scenario ingest --rate 400 --duration 8 --workers 8 --decisions 4
-uv run python scripts/loadtest.py --scenario soak --rate 100 --duration 15 --workers 4 --decisions 10
-uv run python scripts/loadtest.py --scenario ingest --rate 100 --duration 8 --fault-rate 0.2
+make dev-api
+(echo performance | sudo -n tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor)
+
+# Reference-data query/search targets (seeds 100k rows/project, cleans up its org)
+uv run python scripts/perf_reference.py --assert --json
+
+# Latency scenarios
+uv run python scripts/loadtest.py --scenario ingest --rate 100 --duration 12 --workers 1 --decisions 100
 uv run python scripts/loadtest.py --scenario evaluate --rate 50 --duration 5 --workers 2
-uv run python scripts/loadtest.py --scenario sse --clients 3 --duration 5
+
+# Microbenchmarks
+uv run python scripts/bench.py
+
+# Web bundle and Lighthouse (Chrome from the Playwright cache)
+cd apps/web && npm run build && npm run preview
 ```
 
-`--json` prints machine-readable results. Each ingest run creates a fresh org,
-reconciles acknowledged events against the ledger, and verifies every agent
-stream's hash chain.
+Checkpoint and export timings below were measured against a synthetic
+100,000-event stream with valid chained envelopes (seeded directly in SQL in
+15–17 s, excluded from the timings): `checkpoint_stream` was called for the full
+stream, and a 100k-event `evidence_bundle` export was requested through
+`POST /v1/exports` and executed once by `Worker.run_once` with the
+`export.build` handler. The export job verifies its own bundle before marking
+the row `ready`.
 
-## Microbenchmarks (200 iterations)
+## Microbenchmarks (500 iterations)
+
+`uv run python scripts/bench.py`:
 
 | Benchmark | ops/s | p50 ms | p99 ms |
 |---|---:|---:|---:|
-| JCS canonicalize | 30,712 | 0.032 | 0.038 |
-| event hash (SHA-256) | 17,857 | 0.055 | 0.063 |
-| AES-256-GCM encrypt | 303,891 | 0.003 | 0.006 |
-| AES-256-GCM decrypt | 349,520 | 0.003 | 0.004 |
-| Ed25519 sign | 21,265 | 0.044 | 0.055 |
-| Ed25519 verify | 7,618 | 0.131 | 0.173 |
-| Merkle root (10k hashes) | 32 | 30.834 | 33.280 |
-| Merkle inclusion proof | 60 | 16.848 | 18.283 |
-| Merkle verify inclusion | 39,860 | 0.025 | 0.032 |
-| HMAC webhook sign | 272,591 | 0.004 | 0.006 |
-| HMAC webhook verify | 187,090 | 0.004 | 0.023 |
-| TOTP generate / verify | 112,037 / 96,845 | 0.008 / 0.010 | 0.034 / 0.024 |
+| JCS canonicalize | 45,680 | 0.021 | 0.046 |
+| event hash (SHA-256) | 25,741 | 0.035 | 0.090 |
+| AES-256-GCM encrypt | 509,320 | 0.002 | 0.002 |
+| AES-256-GCM decrypt | 545,329 | 0.002 | 0.002 |
+| Ed25519 sign | 30,276 | 0.032 | 0.062 |
+| Ed25519 verify | 9,258 | 0.102 | 0.238 |
+| Merkle root (10k hashes) | 37 | 26.789 | 38.329 |
+| Merkle inclusion proof | 67 | 14.710 | 20.299 |
+| Merkle verify inclusion | 47,262 | 0.021 | 0.024 |
+| HMAC webhook sign | 324,042 | 0.003 | 0.005 |
+| HMAC webhook verify | 225,747 | 0.004 | 0.020 |
+| TOTP generate / verify | 148,871 / 117,503 | 0.007 / 0.008 | 0.009 / 0.011 |
 
 The primitives are not the bottleneck: crypto work is microseconds per event.
 
-## Ingest scenarios
+## Reference-data queries (100k rows/project)
 
-Each batch is a trace event plus N decision events.
+`uv run python scripts/perf_reference.py --assert --json` seeds 100,000 decision
+rows in one project and issues 200 requests per endpoint at concurrency 8. Result:
+`all_ok: true`, zero errors, seeded in 6.07 s.
 
-| Scenario | Batch | Workers | Concurrency | p50 | p95 | p99 | Events acked | Achieved ev/s | Reconciliation |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| Burst, no faults | 5 | 8 | 8 | 731 ms | 1.52 s | 2.09 s | 425 | 48.7 | 425/425, 0 dup, chain OK |
-| Burst, 41-event batches | 41 | 4 | 4 | 1.96 s | 3.42 s | 3.42 s | 779 | 82.2 | 779/779, 0 dup, chain OK |
-| Burst, 41-event batches | 41 | 16 | 16 | 5.91 s | 11.9 s | 13.5 s | 1,271 | 82.0 | 1271/1271, 0 dup, chain OK |
-| Same, API `--workers 4` | 41 | 4 | 4 | 1.94 s | 3.01 s | 3.01 s | 779 | 82.3 | 779/779, 0 dup, chain OK |
-| Soak, 15 s | 11 | 4 | 4 | 671 ms | 858 ms | 1.35 s | 1,012 | 64.8 | 1012/1012, 0 dup, chain OK |
-| Fault injection (20% lost responses) | 5 | 2 | 2 | 198 ms | 444 ms | 1.74 s | 315 | 38.4 | 315/315, 252/252 decisions, 0 dup, chain OK |
+| Query | p50 ms | p95 ms | p99 ms | Target p99 | Status |
+|---|---:|---:|---:|---:|---|
+| Decisions list (default) | 44.87 | 50.28 | 52.25 | < 500 ms | **Met** |
+| Decisions list (project filter) | 48.71 | 54.85 | 57.53 | < 500 ms | **Met** |
+| Decisions list (agent filter) | 45.80 | 55.42 | 58.05 | < 500 ms | **Met** |
+| Decisions list (status filter) | 46.98 | 55.82 | 62.42 | < 500 ms | **Met** |
+| Decision detail | 44.53 | 49.13 | 50.41 | < 500 ms | **Met** |
+| Search (broad token) | 45.76 | 54.22 | 56.52 | < 500 ms | **Met** |
+| Search (selective token) | 43.51 | 50.25 | 51.69 | < 500 ms | **Met** |
 
-The fault run is the exactly-once check: 17 injected lost responses were retried
-with the same `Idempotency-Key`, and the ledger contains exactly the acknowledged
-events and decisions, with a valid chain.
+What changed in M5.5:
 
-## Evaluate and SSE
+- `GET /v1/decisions` builds static filter clauses and is backed by composite
+  indexes from `db/migrations/0022_perf_indexes.sql` (SQL time is sub-millisecond).
+- `GET /v1/search` calls the org-scoped `SECURITY DEFINER` function `vl_search`
+  (`0023_search_function.sql`): a bounded recent-window probe walks the ordered
+  indexes first and falls back to the GIN index only when the probe does not fill
+  the page; ranking and `ts_headline` run only for the final page.
+- Read routes use pooled tenant connections (`pooled_tenant`). Session and API-key
+  auth resolve user/org/membership (and key metadata) in one round trip after
+  `set_org`, and `last_used_at` writes are throttled to at most once a minute per
+  session/key.
+- All measured p99s include authentication, JSON serialization and HTTP overhead,
+  not just SQL time.
 
-| Scenario | Requests | p50 | p95 | p99 | Errors |
+## Ingest latency
+
+`scripts/loadtest.py --scenario ingest --rate 100 --duration 12 --workers 1 --decisions 100`:
+12 batches of 1 trace event + 100 decision events, reconciled against the ledger
+after each run.
+
+| Run | p50 ms | p99 ms | Events acked | Decisions | Duplicates | Chain | Target p99 |
+|---|---:|---:|---|---|---:|---|---:|
+| 1 | 111.58 | 158.16 | 1212/1212 | 1200/1200 | 0 | OK | < 300 ms **Met** |
+| 2 | 96.14 | 138.39 | 1212/1212 | 1200/1200 | 0 | OK | < 300 ms **Met** |
+| 3 | 96.14 | 128.88 | 1212/1212 | 1200/1200 | 0 | OK | < 300 ms **Met** |
+
+What changed in M5.5:
+
+- Ingest runs on a pooled tenant connection.
+- Payload objects are written in one batch (`LocalFSStore.put_many_or_verify`):
+  files are written concurrently with per-file fsync, verified for write-once
+  reuse, and each parent directory is fsynced once. The batch write runs in a
+  worker thread concurrently with the ledger/projection inserts on the database
+  connection; either failing rolls back and acknowledges nothing.
+- Ledger events, decision projections and encryption keys are inserted with
+  batched `unnest`/`jsonb_to_recordset` statements instead of row-by-row
+  round trips; metrics increment only after commit.
+- SDK redaction adds `lru_cache` for sensitive-key checks, combines API-key
+  regexes and cheap substring/digit probes before expensive recognizers.
+
+M4.8's sustained multi-worker burst and 24 h soak were not rerun in M5.5; the
+local 500 ev/s target remains unproven and the 24 h soak remains a follow-up.
+
+## Guardrail evaluation
+
+`POST /v1/policies/evaluate` on a restarted clean server:
+
+| Scenario | Requests | p50 ms | p95 ms | p99 ms | Errors | Status |
+|---|---:|---:|---:|---:|---:|---|
+| 50 req/s × 2 workers, 5 s (run 1) | 461 | 7.82 | 11.85 | 14.71 | 0 | **Met** (< 50 ms p99) |
+| 50 req/s × 2 workers, 5 s (run 2) | 482 | 11.59 | 16.27 | 19.32 | 0 | **Met** |
+| 50 req/s × 2 workers, 5 s (run 3) | 475 | 12.19 | 19.71 | 30.65 | 0 | **Met** |
+| Stress 4 workers × 50 req/s (run 1) | 934 | 10.09 | 25.58 | 27.97 | 0 | **Met** |
+| Stress 4 workers × 50 req/s (run 2) | 905 | 12.44 | 27.38 | 30.89 | 0 | **Met** |
+
+What changed in M5.5:
+
+- API-key auth resolves the key, org display fields, creator and throttled
+  `last_used_at` touch in a single query after `set_org`, on one pooled
+  connection shared by evaluation and its audit write.
+- Rate-limit counters are upserted in one statement for all buckets in
+  deterministic key order; hot-path counters use `durable=False`
+  (`SET LOCAL synchronous_commit = off`) because they are best-effort. Login
+  limits remain durable.
+
+The stress runs reached ~185 req/s on one process; governance-audit recording
+under the advisory lock emitted 15 audit-timeout warnings across all evaluate
+runs at that saturation. The response action and latency budget are unchanged
+when audit recording times out (failures increment the audit-failure counter and
+return, consistent with the bounded hot-path design).
+
+## Checkpoint and export jobs
+
+| Operation (100,000 events) | Run 1 | Run 2 | Run 3 | Target | Status |
+|---|---:|---:|---:|---:|---|
+| `checkpoint_stream` (0 → 100,000) | 0.54 s | 0.53 s | 0.52 s | Checkpoint lag p95 < 5 min, p99 < 15 min | **Met** |
+| `export.build` (`evidence_bundle`) | 17.37 s | 17.02 s | 16.48 s | Export p95 < 5 min | **Met** |
+| Bundle ZIP size | 6.76 MB | 6.76 MB | 6.75 MB | — | — |
+
+Checkpoint lag is bounded by the scheduler cadence (10 s), the checkpoint
+eligibility interval (`checkpoint_interval_seconds = 60`) plus the stream work
+above: a single 100k-event stream costs ~0.5 s to checkpoint, leaving wide
+margin against the 5 min / 15 min lag objectives. Export p95 across the three
+runs is ~17.0 s against the 5 min target; the worker job self-verifies the bundle
+before marking it ready.
+
+## Web bundle, cache headers and Lighthouse
+
+- Initial JS: **216.25 kB gzip** (`dist/assets/index-*.js`, 772.62 kB raw),
+  within the ≤ 250 kB gzip budget. The lazy `ReasoningTab` route chunk is
+  88.84 kB gzip and is not part of the initial load; initial CSS is 7.49 kB gzip.
+- `deploy/nginx.conf` now enables gzip for text/CSS/JS/JSON/XML/SVG, serves
+  content-hashed `/assets/` with `Cache-Control: public, max-age=31536000, immutable`,
+  makes `index.html` `no-cache, no-store, must-revalidate`, and caches
+  `/favicon.svg` for 1 day.
+- Lighthouse 13.9.1 (headless Playwright Chromium, mobile defaults, production
+  build via `vite preview`, demo Acme AI org authenticated where required):
+
+| Page | Performance | Accessibility | LCP | TBT | CLS |
 |---|---:|---:|---:|---:|---:|
-| `POST /v1/policies/evaluate` (50 req/s × 2 workers, 5 s) | 440 | 21.3 ms | 26.5 ms | 41.0 ms | 0 |
-| SSE, 3 clients, 5 s | 9 frames received | — | — | — | 0 |
+| `/login` | 100 | 100 | 0.8 s | 10 ms | 0 |
+| `/` (overview) | 94 | 100 | 3.0 s | 100 ms | 0.032 |
+| `/decisions` | 100 | 100 | 0.8 s | 90 ms | 0.007 |
+| `/policies` | 100 | 100 | 0.8 s | 40 ms | 0 |
+| `/integrity` | 100 | 100 | 0.8 s | 70 ms | 0.019 |
 
-## Against the DESIGN targets
+All core pages meet the M5.5 Lighthouse ≥ 90 performance/accessibility target.
+The overview's simulated-mobile LCP (3.0 s) is dominated by initial-bundle
+parse/eval under Lighthouse's 4× CPU + slow-4G simulation; the §12.3 < 2.0 s
+LCP/INP reference-dataset target is still tracked for RUM verification and
+further route-level code splitting. The setup-status card now reserves its
+loading height (CLS reduced from 0.297 to 0.032) and the mobile brand link has an
+accessible name (accessibility 95–97 → 100 across pages).
 
-| Target (DESIGN §12) | Result | Status |
-|---|---|---|
-| Guardrail evaluation p99 < 50 ms | 41.0 ms | **Met** locally |
-| Zero acknowledged-event loss, zero duplicates, valid chain | 6/6 ingest runs reconciled exactly, chains valid | **Met** |
-| Local benchmark: 500 ev/s sustained on 6 cores | best 82 ev/s | **Missed** (see below) |
-| Ingest ack p99 < 300 ms (batch of 100) | p50 ≥ 670 ms, p99 1.3–13.5 s under concurrency | **Missed** on this setup |
-| 24 h soak at 250 ev/s + 1 h burst at 1,000 ev/s | only a 15 s soak / short bursts run | **Not run** |
+## Remaining SLO gaps
 
-## Analysis and remediation
+These are not regressions and are intentionally tracked rather than claimed:
 
-**Throughput is flat as concurrency rises.** Going from 4 to 16 concurrent
-41-event batches, and from one to four uvicorn workers, leaves throughput at
-~82 ev/s while p50 latency grows from 2 s to 5.9 s. That is serialization, not CPU
-saturation (crypto is microseconds per event). The only organization-wide lock in
-the ingest transaction is the `usage_meters` row updated by
-`record_ingest_usage` (M3.12): every ingest for an org contends on that one row.
-
-Remediation, in priority order:
-
-1. **Decouple metering from ingest.** Write a usage delta to a queue/outbox (or an
-   append-only sharded counter) and roll it up in the worker, or shard the meter
-   by hash of event id. Keep the hard cap check cheap (approximate counter with a
-   periodic exact reconciliation) so it still returns 402 without dropping data.
-2. **Batch the per-event writes.** Payload objects are fsynced one event at a
-   time and projections are inserted row by row. Batch object writes and use
-   `executemany`/`COPY` for projections.
-3. **Measure the reference deployment.** These numbers are a 6-core laptop with a
-   local Postgres and filesystem object store. The GA target is documented for
-   the reference deployment; re-run the same harness there before publishing
-   capacity numbers.
-4. **Run a real 24 h soak.** The harness supports it
-   (`--scenario soak --rate 250 --duration 86400`); it was not run here. A short
-   soak already reconciles exactly, so the remaining risk is resource growth
-   (connections, object count, table bloat), which a long run would expose.
-
-The local `500 ev/s` target is therefore **not met** by this single-process
-implementation in this environment. The zero-loss and guardrail-latency
-invariants are met.
+- 24 h soak at 250 ev/s and 1,000 ev/s burst (harness supports them; not run here).
+- Sustained local 500 ev/s throughput (M4.8 measured 82 ev/s flat under
+  concurrency; M5.5 addressed per-request latency and batch writes but did not
+  re-run the sustained high-concurrency capacity test).
+- Web LCP/INP on reference RUM data (see Lighthouse note above).
+- Ingest availability over a month, SSE freshness, nightly continuous
+  verification, and restore-drill RPO/RTO (restore drill was exercised in M4.9
+  with an 8 s RTO).

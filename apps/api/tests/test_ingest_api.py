@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
+import time
 import uuid
 from pathlib import Path
 
@@ -104,6 +106,70 @@ async def test_ingest_records_chained_encrypted_events(
         assert cur.fetchone()[0] == 2
         cur.execute("SELECT count(*) FROM decision_evidence WHERE org_id = %s", (org_id,))
         assert cur.fetchone()[0] == 1
+
+
+async def test_ingest_writes_payloads_in_one_batch(
+    api_client: httpx.AsyncClient, api_app, api_settings
+) -> None:
+    _user, key = await _ingest_auth(api_client)
+    agent_name = f"batch-{uuid.uuid4().hex[:8]}"
+    base = LocalFSStore(Path(api_settings.data_dir) / "objects")
+    batches: list[int] = []
+
+    class BatchStore:
+        def put_many_or_verify(self, items):  # type: ignore[no-untyped-def]
+            batches.append(len(items))
+            return base.put_many_or_verify(items)
+
+        def put_or_verify(self, key, data):  # type: ignore[no-untyped-def]
+            raise AssertionError("single-object write path used when batch store is available")
+
+        def __getattr__(self, name):  # type: ignore[no-untyped-def]
+            return getattr(base, name)
+
+    api_app.state.object_store = BatchStore()
+    response = await _ingest(api_client, key["key"], _ingest_body(agent_name))
+    assert response.status_code == 201, response.text
+    assert len(response.json()["receipts"]) == 4
+    assert batches == [4]
+
+
+async def test_ingest_overlaps_object_writes_with_database_work(
+    api_client: httpx.AsyncClient, api_app, api_settings, monkeypatch
+) -> None:
+    from veritas_api.ingest import service as ingest_service
+
+    _user, key = await _ingest_auth(api_client)
+    agent_name = f"overlap-{uuid.uuid4().hex[:8]}"
+    base = LocalFSStore(Path(api_settings.data_dir) / "objects")
+    db_started = threading.Event()
+    order: dict[str, float] = {}
+
+    class OverlapStore:
+        def put_many_or_verify(self, items):  # type: ignore[no-untyped-def]
+            # Regression check for sequential writes: if ingest awaited the
+            # object store before touching the DB, this wait would time out and
+            # the DB insert would only start after the write returned.
+            db_started.wait(timeout=2.0)
+            order["write_returned"] = time.monotonic()
+            return base.put_many_or_verify(items)
+
+        def __getattr__(self, name):  # type: ignore[no-untyped-def]
+            return getattr(base, name)
+
+    api_app.state.object_store = OverlapStore()
+    real_insert = ingest_service._insert_ledger_events
+
+    async def marking_insert(conn, rows):  # type: ignore[no-untyped-def]
+        order["db_started"] = time.monotonic()
+        db_started.set()
+        return await real_insert(conn, rows)
+
+    monkeypatch.setattr(ingest_service, "_insert_ledger_events", marking_insert)
+    response = await _ingest(api_client, key["key"], _ingest_body(agent_name))
+    assert response.status_code == 201, response.text
+    assert "db_started" in order and "write_returned" in order
+    assert order["write_returned"] >= order["db_started"]
 
 
 async def test_idempotent_replay_returns_original_receipts(

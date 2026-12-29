@@ -13,84 +13,27 @@ from typing import Any
 
 from ..db import DbConnection, DbRow, fetchall
 
+# The GIN expression indexes (0014_search.sql) can only be used when the
+# tsquery predicate reaches the index as an index qual. Forced RLS treats
+# non-leakproof operators such as tsvector @@ tsquery as security-barrier
+# quals, so an inline tenant query scanned the whole hot window. vl_search
+# (0023_search_function.sql) runs the same explicitly org-scoped query as the
+# schema owner and builds ts_rank/ts_headline only for the final page.
 _SEARCH_SQL = """
-WITH q AS (SELECT websearch_to_tsquery('english', %(q)s) AS query)
-SELECT * FROM (
-    SELECT
-        'decision' AS kind,
-        d.decision_id AS id,
-        coalesce(d.summary, d.decision_type) AS title,
-        concat_ws(' · ', a.name, d.decision_type, d.outcome) AS subtitle,
-        d.project_id,
-        d.occurred_at,
-        ts_rank(
-            to_tsvector(
-                'english',
-                coalesce(d.summary, '') || ' ' || d.decision_type || ' ' || coalesce(d.outcome, '')
-            ),
-            q.query
-        ) AS rank,
-        ts_headline(
-            'english',
-            coalesce(d.summary, d.decision_type),
-            q.query,
-            'MaxFragments=2, MaxWords=24, MinWords=6'
-        ) AS snippet
-    FROM decisions d
-    LEFT JOIN agents a ON a.id = d.agent_id AND a.org_id = d.org_id
-    CROSS JOIN q
-    WHERE d.org_id = %(org_id)s
-      AND to_tsvector(
-              'english',
-              coalesce(d.summary, '') || ' ' || d.decision_type || ' ' || coalesce(d.outcome, '')
-          ) @@ q.query
-    UNION ALL
-    SELECT
-        'trace' AS kind,
-        t.trace_id AS id,
-        coalesce(t.name, t.trace_id) AS title,
-        concat_ws(' · ', t.status, ag.name) AS subtitle,
-        t.project_id,
-        t.started_at AS occurred_at,
-        ts_rank(to_tsvector('english', coalesce(t.name, '')), q.query) AS rank,
-        ts_headline(
-            'english', coalesce(t.name, t.trace_id), q.query,
-            'MaxFragments=2, MaxWords=24, MinWords=6'
-        ) AS snippet
-    FROM traces t
-    LEFT JOIN agents ag ON ag.id = t.agent_id AND ag.org_id = t.org_id
-    CROSS JOIN q
-    WHERE t.org_id = %(org_id)s
-      AND to_tsvector('english', coalesce(t.name, '')) @@ q.query
-    UNION ALL
-    SELECT
-        'agent' AS kind,
-        a.id::text AS id,
-        a.name AS title,
-        concat_ws(' · ', a.version, a.risk_class) AS subtitle,
-        a.project_id,
-        a.created_at AS occurred_at,
-        ts_rank(to_tsvector('english', a.name || ' ' || a.version), q.query) AS rank,
-        ts_headline(
-            'english', a.name || ' ' || a.version, q.query,
-            'MaxFragments=2, MaxWords=24, MinWords=6'
-        ) AS snippet
-    FROM agents a
-    CROSS JOIN q
-    WHERE a.org_id = %(org_id)s
-      AND to_tsvector('english', a.name || ' ' || a.version) @@ q.query
-) results
-WHERE (%(kind)s::text IS NULL OR kind = %(kind)s)
-  AND (%(project_id)s::uuid IS NULL OR project_id = %(project_id)s)
-  AND (%(from_time)s::timestamptz IS NULL OR occurred_at >= %(from_time)s)
-  AND (%(to_time)s::timestamptz IS NULL OR occurred_at <= %(to_time)s)
-  AND (
-      %(cursor_ts)s::timestamptz IS NULL
-      OR (occurred_at, kind, id) <
-         (%(cursor_ts)s, %(cursor_kind)s::text, %(cursor_id)s::text)
-  )
+SELECT kind, id, title, subtitle, project_id, occurred_at, snippet
+FROM vl_search(
+    %(org_id)s,
+    %(q)s,
+    %(kind)s,
+    %(project_id)s,
+    %(from_time)s,
+    %(to_time)s,
+    %(cursor_ts)s,
+    %(cursor_kind)s,
+    %(cursor_id)s,
+    %(limit)s
+)
 ORDER BY occurred_at DESC, kind, id
-LIMIT %(limit)s
 """
 
 

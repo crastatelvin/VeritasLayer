@@ -7,7 +7,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Query, Request
 
-from ..db import tenant_connection
+from ..db import pooled_tenant
 from ..errors import NotFound
 from ..identity.dependencies import ReadDep, scoped_project_id
 from ..ledger.schemas import (
@@ -51,7 +51,9 @@ async def list_decisions(
         if decoded is not None
         else None
     )
-    async with tenant_connection(_settings(request), org_id=principal.org_id) as conn:
+    async with pooled_tenant(
+        _settings(request), request.app.state.db_pool, org_id=principal.org_id
+    ) as conn:
         rows = await queries.list_decisions(
             conn,
             principal.org_id,
@@ -78,7 +80,9 @@ async def list_decisions(
 
 @router.get("/{decision_id}", response_model=DecisionDetail)
 async def get_decision(decision_id: str, request: Request, principal: ReadDep) -> DecisionDetail:
-    async with tenant_connection(_settings(request), org_id=principal.org_id) as conn:
+    async with pooled_tenant(
+        _settings(request), request.app.state.db_pool, org_id=principal.org_id
+    ) as conn:
         row = await queries.get_decision(conn, principal.org_id, decision_id)
         evidence = (
             await queries.get_decision_evidence(conn, principal.org_id, decision_id)
@@ -112,7 +116,9 @@ async def get_decision(decision_id: str, request: Request, principal: ReadDep) -
 async def get_decision_trace(
     decision_id: str, request: Request, principal: ReadDep
 ) -> DecisionTrace:
-    async with tenant_connection(_settings(request), org_id=principal.org_id) as conn:
+    async with pooled_tenant(
+        _settings(request), request.app.state.db_pool, org_id=principal.org_id
+    ) as conn:
         decision = await queries.get_decision(conn, principal.org_id, decision_id)
         if decision is None or (
             principal.project_id is not None and decision["project_id"] != principal.project_id

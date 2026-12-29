@@ -61,6 +61,49 @@ def test_put_or_verify_accepts_identical_orphan(store: LocalFSStore) -> None:
         store.put_or_verify(KEY, b"different bytes")
 
 
+def test_put_many_or_verify_batches_writes_and_fsyncs_each_parent_once(
+    store: LocalFSStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    items = [
+        (f"orgs/org_1/payloads/evt_{index}.json", f"payload-{index}".encode()) for index in range(4)
+    ] + [("orgs/org_1/checkpoints/stream_1/1.json", b"checkpoint")]
+    fsynced: list[Path] = []
+    real_fsync_dir = LocalFSStore._fsync_dir
+
+    def record_fsync(path: Path) -> None:
+        fsynced.append(path)
+        real_fsync_dir(path)
+
+    monkeypatch.setattr(LocalFSStore, "_fsync_dir", staticmethod(record_fsync))
+    assert store.put_many_or_verify([]) == []
+    assert store.put_many_or_verify(items) == [True] * len(items)
+
+    parent_dirs = {store.root / key for key, _data in items}
+    expected_dirs = {path.parent for path in parent_dirs}
+    assert sorted(fsynced) == sorted(expected_dirs)  # one dir fsync per parent, not per file
+    for key, data in items:
+        path = store.root / key
+        assert path.read_bytes() == data
+        assert stat.S_IMODE(path.stat().st_mode) == 0o444
+
+    # Re-running the batch reuses identical orphans without rewriting them.
+    assert store.put_many_or_verify(items) == [False] * len(items)
+
+
+def test_put_many_or_verify_rejects_mismatched_existing_object(store: LocalFSStore) -> None:
+    store.put("orgs/org_1/payloads/a.json", b"original")
+    with pytest.raises(ObjectHashMismatch):
+        store.put_many_or_verify(
+            [
+                ("orgs/org_1/payloads/b.json", b"new"),
+                ("orgs/org_1/payloads/a.json", b"changed"),
+            ]
+        )
+    # The new write is a harmless unreferenced orphan; the existing object is intact.
+    assert store.get("orgs/org_1/payloads/b.json") == b"new"
+    assert store.get("orgs/org_1/payloads/a.json") == b"original"
+
+
 def test_read_verified_checks_hash(store: LocalFSStore) -> None:
     data = b"payload"
     store.put(KEY, data)

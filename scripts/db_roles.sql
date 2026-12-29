@@ -85,6 +85,7 @@ GRANT SELECT, INSERT, UPDATE ON evidence_exports TO veritas_app;
 -- Worker job queue and checkpoint discovery (0004_jobs.sql).
 GRANT SELECT, INSERT, UPDATE, DELETE ON jobs TO veritas_app;
 GRANT EXECUTE ON FUNCTION vl_checkpoint_candidates(integer, integer, integer) TO veritas_app;
+GRANT EXECUTE ON FUNCTION vl_search(uuid, text, text, uuid, timestamptz, timestamptz, timestamptz, text, text, integer) TO veritas_app;
 
 -- Policies (0008_policies.sql): versions are immutable once activated (triggers).
 GRANT SELECT, INSERT, UPDATE ON policies, policy_versions TO veritas_app;

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from typing import Protocol, runtime_checkable
@@ -52,6 +53,8 @@ class ObjectStore(Protocol):
     def put(self, key: str, data: bytes) -> None: ...
 
     def put_or_verify(self, key: str, data: bytes) -> bool: ...
+
+    def put_many_or_verify(self, items: list[tuple[str, bytes]]) -> list[bool]: ...
 
     def get(self, key: str) -> bytes: ...
 
@@ -125,6 +128,66 @@ class LocalFSStore:
             return False
         return True
 
+    def put_many_or_verify(self, items: list[tuple[str, bytes]]) -> list[bool]:
+        """Write a batch of objects once, verifying any existing orphans.
+
+        The ingest hot path stores 100+ payloads per request. Fsyncing each file
+        and its parent directory serially is dominated by filesystem round trips;
+        this batch writes files concurrently, verifies existing objects with the
+        same SHA-256 rule as put_or_verify, and fsyncs each parent directory once
+        after every file is durable. A partial failure leaves unreferenced orphan
+        files, exactly like the single-object path.
+        """
+        if not items:
+            return []
+        paths: list[Path] = []
+        parents: dict[Path, None] = {}
+        for key, _data in items:
+            path = self._path(key)
+            paths.append(path)
+            parents[path.parent] = None
+        for parent in parents:
+            parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+
+        def write(path: Path, data: bytes) -> bool:
+            try:
+                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            except FileExistsError:
+                existing = path.read_bytes()
+                if hashlib.sha256(existing).digest() != hashlib.sha256(data).digest():
+                    raise ObjectHashMismatch(f"existing object content differs: {path}") from None
+                return False
+            try:
+                with os.fdopen(fd, "wb", closefd=False) as handle:
+                    handle.write(data)
+                    handle.flush()
+                    os.fsync(fd)
+            finally:
+                os.close(fd)
+            os.chmod(path, 0o444)
+            return True
+
+        workers = min(16, len(items))
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            futures = [
+                executor.submit(write, path, data)
+                for path, (_key, data) in zip(paths, items, strict=True)
+            ]
+            results: list[bool] = []
+            first_error: BaseException | None = None
+            for future in futures:
+                try:
+                    results.append(future.result())
+                except BaseException as exc:
+                    if first_error is None:
+                        first_error = exc
+                    results.append(False)
+        if first_error is not None:
+            raise first_error
+        for parent in parents:
+            self._fsync_dir(parent)
+        return results
+
     def get(self, key: str) -> bytes:
         path = self._path(key)
         try:
@@ -168,6 +231,11 @@ class S3ObjectStore:
     """
 
     def __init__(self, *args: object, **kwargs: object) -> None:
+        raise NotImplementedError(
+            "S3 object storage is not implemented yet (M4.9); use VERITAS_OBJECT_STORE=local"
+        )
+
+    def put_many_or_verify(self, items: list[tuple[str, bytes]]) -> list[bool]:
         raise NotImplementedError(
             "S3 object storage is not implemented yet (M4.9); use VERITAS_OBJECT_STORE=local"
         )

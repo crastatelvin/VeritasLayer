@@ -453,7 +453,11 @@ export function AppShell() {
             <Menu className="size-4" aria-hidden="true" />
           </button>
 
-          <Link to="/" className="flex shrink-0 items-center gap-2 rounded-md xl:hidden">
+          <Link
+            to="/"
+            className="flex shrink-0 items-center gap-2 rounded-md xl:hidden"
+            aria-label="VeritasLayer home"
+          >
             <BrandMark className="size-6" />
             <span className="hidden text-sm font-semibold tracking-tight text-ink sm:inline">
               VeritasLayer

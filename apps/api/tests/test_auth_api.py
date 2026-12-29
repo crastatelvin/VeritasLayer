@@ -249,6 +249,51 @@ async def test_api_key_last_used_is_touched_at_most_once_a_minute(
     assert refreshed > pinned
 
 
+async def test_session_last_used_is_touched_at_most_once_a_minute(
+    api_client: httpx.AsyncClient, db_conn
+) -> None:
+    user = await _register(api_client)
+    with db_conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, last_used_at FROM sessions
+            WHERE user_id = %s AND revoked_at IS NULL
+            """,
+            (user["user"]["id"],),
+        )
+        session_id, first_use = cur.fetchone()
+    db_conn.commit()
+    assert first_use is not None
+
+    # Within the throttle window a request leaves last_used_at untouched so the
+    # hot path does not rewrite the session row on every call.
+    with db_conn.cursor() as cur:
+        cur.execute("UPDATE sessions SET last_used_at = now() WHERE id = %s", (session_id,))
+        cur.execute("SELECT last_used_at FROM sessions WHERE id = %s", (session_id,))
+        pinned = cur.fetchone()[0]
+    db_conn.commit()
+    assert (await api_client.get("/v1/auth/me")).status_code == 200
+    with db_conn.cursor() as cur:
+        cur.execute("SELECT last_used_at FROM sessions WHERE id = %s", (session_id,))
+        unchanged = cur.fetchone()[0]
+    db_conn.commit()
+    assert unchanged == pinned
+
+    # Once stale, the next request refreshes it (idle expiry needs minute precision).
+    with db_conn.cursor() as cur:
+        cur.execute(
+            "UPDATE sessions SET last_used_at = now() - interval '2 minutes' WHERE id = %s",
+            (session_id,),
+        )
+    db_conn.commit()
+    assert (await api_client.get("/v1/auth/me")).status_code == 200
+    with db_conn.cursor() as cur:
+        cur.execute("SELECT last_used_at FROM sessions WHERE id = %s", (session_id,))
+        refreshed = cur.fetchone()[0]
+    db_conn.commit()
+    assert refreshed > pinned
+
+
 async def test_api_keys_are_tenant_isolated(
     api_client: httpx.AsyncClient, client_factory: ClientFactory
 ) -> None:

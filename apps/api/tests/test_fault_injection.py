@@ -10,7 +10,7 @@ import pytest
 
 from veritas_api.jobs.queue import claim, enqueue
 from veritas_api.jobs.worker import Worker
-from veritas_api.storage import LocalFSStore
+from veritas_api.storage import LocalFSStore, ObjectHashMismatch
 
 from .helpers import ingest as _ingest
 from .helpers import ingest_auth as _ingest_auth
@@ -39,16 +39,17 @@ async def test_object_store_failure_acknowledges_nothing_and_retry_is_clean(
     agent = f"fault-object-{uuid.uuid4().hex[:8]}"
     idempotency_key = uuid.uuid4().hex
 
-    state = {"fail_after": 1, "calls": 0}
-    real_put = LocalFSStore.put_or_verify
+    state = {"fail": True}
+    real_put_many = LocalFSStore.put_many_or_verify
 
-    def flaky_put(self, object_key, data):  # type: ignore[no-untyped-def]
-        state["calls"] += 1
-        if state["calls"] > state["fail_after"]:
+    def flaky_put_many(self, items):  # type: ignore[no-untyped-def]
+        if state["fail"]:
+            # Leave one durable orphan behind before reporting the disk failure.
+            real_put_many(self, items[:1])
             raise OSError("simulated disk full")
-        return real_put(self, object_key, data)
+        return real_put_many(self, items)
 
-    monkeypatch.setattr(LocalFSStore, "put_or_verify", flaky_put)
+    monkeypatch.setattr(LocalFSStore, "put_many_or_verify", flaky_put_many)
     failed = await _ingest(
         api_client, key["key"], _ingest_body(agent), idempotency_key=idempotency_key
     )
@@ -56,7 +57,7 @@ async def test_object_store_failure_acknowledges_nothing_and_retry_is_clean(
     assert failed.json()["code"] == "provider_unavailable"
     assert await _counts(db_conn, org_id) == (0, 0, 0)
 
-    state["fail_after"] = 10_000
+    state["fail"] = False
     retried = await _ingest(
         api_client, key["key"], _ingest_body(agent), idempotency_key=idempotency_key
     )
@@ -71,6 +72,23 @@ async def test_object_store_failure_acknowledges_nothing_and_retry_is_clean(
             (org_id,),
         )
         assert cur.fetchone() == (4, 4)
+
+
+async def test_object_hash_mismatch_is_an_integrity_failure(
+    api_client: httpx.AsyncClient, db_conn, monkeypatch
+) -> None:
+    user, key = await _ingest_auth(api_client)
+    org_id = user["org"]["id"]
+    agent = f"fault-hash-{uuid.uuid4().hex[:8]}"
+
+    def mismatched(self, items):  # type: ignore[no-untyped-def]
+        raise ObjectHashMismatch("existing object content differs")
+
+    monkeypatch.setattr(LocalFSStore, "put_many_or_verify", mismatched)
+    failed = await _ingest(api_client, key["key"], _ingest_body(agent))
+    assert failed.status_code == 500
+    assert failed.json()["code"] == "internal_error"
+    assert await _counts(db_conn, org_id) == (0, 0, 0)
 
 
 async def test_database_failure_mid_batch_rolls_back_everything(

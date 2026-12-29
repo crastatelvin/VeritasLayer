@@ -9,6 +9,7 @@ import { ErrorState } from "../components/ui/ErrorState";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Skeleton } from "../components/ui/Skeleton";
 import { ApiError } from "../lib/api";
+import { cn } from "../lib/cn";
 import { fetchDecisions } from "../lib/decisions";
 import { fetchLedgerStreams } from "../lib/ledger";
 import { formatRelative } from "../lib/format";
@@ -55,25 +56,64 @@ export function OverviewPage() {
         description="Verifiable evidence for AI decisions. This console is the read and governance surface for the ledger."
       />
 
-      {onboardingQuery.data !== undefined && !onboardingQuery.data.completed ? (
-        <section
-          aria-label="Setup reminder"
-          className="flex flex-col gap-2 rounded-lg border border-verdict/30 bg-verdict-bg px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <div>
-            <p className="text-sm font-medium text-ink">Finish workspace onboarding</p>
-            <p className="text-[13px] text-muted">
-              Connect an agent, record the first verifiable decision and invite your team.
-            </p>
-          </div>
-          <Link
-            to="/onboarding"
-            className={buttonClassName({ size: "sm", className: "shrink-0" })}
-          >
-            Continue onboarding
-          </Link>
-        </section>
-      ) : null}
+      <section
+        aria-label="Setup status"
+        className={cn(
+          "flex min-h-[8rem] flex-col gap-2 rounded-lg border px-4 py-3 sm:min-h-[4.75rem] sm:flex-row sm:items-center sm:justify-between",
+          onboardingQuery.isSuccess && !onboardingQuery.data.completed
+            ? "border-verdict/30 bg-verdict-bg"
+            : "border-hairline bg-surface",
+        )}
+      >
+        {onboardingQuery.isPending ? (
+          <>
+            <div role="status" aria-live="polite" className="flex min-w-0 flex-col gap-2">
+              <span className="sr-only">Loading setup status…</span>
+              <Skeleton className="h-5 w-48 max-w-full" />
+              <Skeleton className="h-4 w-full max-w-sm" />
+            </div>
+            <Skeleton className="h-8 w-28 shrink-0" />
+          </>
+        ) : onboardingQuery.isError ? (
+          <>
+            <div>
+              <p className="text-sm font-medium text-ink">Setup status unavailable</p>
+              <p className="text-[13px] text-muted">
+                We could not check onboarding progress right now.
+              </p>
+            </div>
+            <Badge tone="neutral">Unknown</Badge>
+          </>
+        ) : onboardingQuery.data.completed ? (
+          <>
+            <div>
+              <p className="text-sm font-medium text-ink">Workspace onboarding complete</p>
+              <p className="text-[13px] text-muted">
+                Your first verifiable decision is recorded and the ledger is ready for
+                production traffic.
+              </p>
+            </div>
+            <Badge tone="verified" icon={<CheckCircle2 className="size-3.5" />}>
+              Ready
+            </Badge>
+          </>
+        ) : (
+          <>
+            <div>
+              <p className="text-sm font-medium text-ink">Finish workspace onboarding</p>
+              <p className="text-[13px] text-muted">
+                Connect an agent, record the first verifiable decision and invite your team.
+              </p>
+            </div>
+            <Link
+              to="/onboarding"
+              className={buttonClassName({ size: "sm", className: "shrink-0" })}
+            >
+              Continue onboarding
+            </Link>
+          </>
+        )}
+      </section>
 
       <section
         aria-label="Ledger status"
