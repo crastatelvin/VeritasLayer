@@ -231,20 +231,21 @@ export function OverviewPage() {
           className="rounded-lg border border-hairline bg-surface p-4 shadow-elev-1"
         >
           <h2 id="next-heading" className="text-sm font-semibold text-ink">
-            Next milestones
+            Release readiness
           </h2>
           <ol className="mt-3 flex flex-col gap-2 text-[13px] text-muted">
             <li>
-              <span className="font-medium text-ink">M2</span> — evidence packs, template explainer
-              and provider-agnostic LLM adapters.
+              <span className="font-medium text-verified">API v1 frozen</span> — OpenAPI contract,
+              SDKs and verifier packages are versioned for the release candidate.
             </li>
             <li>
-              <span className="font-medium text-ink">M3</span> — policies, approvals, incidents,
-              compliance and audit packets.
+              <span className="font-medium text-ink">Launch gate</span> — internal security and
+              SOC 2 readiness evidence is complete; external pentest, auditor and counsel review
+              remain open.
             </li>
             <li>
-              <span className="font-medium text-ink">M4</span> — enterprise hardening, SSO/MFA,
-              load and deployment.
+              <span className="font-medium text-ink">GA</span> — production deployment, 30-day SLO
+              history, on-call and design-partner conversion remain before the v2.0.0 tag.
             </li>
           </ol>
         </section>

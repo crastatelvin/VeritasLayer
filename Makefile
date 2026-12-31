@@ -17,7 +17,8 @@ export VERITAS_TEST_DATABASE_URL ?= postgresql://$(PGUSER)@$(PGHOST):$(PGPORT)/$
 .DEFAULT_GOAL := help
 
 .PHONY: help bootstrap sync web-install web-check db db-stop db-status db-test migrate db-roles openapi tamper eval \
-        dev dev-api dev-worker dev-web seed test coverage lint fmt typecheck check e2e bench load smoke reset
+        dev dev-api dev-worker dev-web seed test coverage lint fmt typecheck check e2e bench load smoke reset \
+        demo-tamper screenshots
 
 help: ## list targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
@@ -53,6 +54,12 @@ openapi: ## regenerate the committed OpenAPI snapshot (docs/openapi.json)
 
 tamper: ## simulate bundle tampering and check the verifier detects all of it
 	$(UV) run python scripts/tamper_sim.py
+
+demo-tamper: ## run the one-command tamper-evidence demo
+	$(UV) run python scripts/demo_tamper.py
+
+screenshots: ## regenerate docs/screenshots from the seeded demo workspace
+	./scripts/screenshots/capture.sh
 
 eval: ## run the explanation eval harness (template baseline + mock provider)
 	$(UV) run python scripts/eval_explanations.py --provider mock

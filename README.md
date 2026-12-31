@@ -132,6 +132,8 @@ docs/
 - [`docs/compliance/README.md`](docs/compliance/README.md) — SOC 2 Type I readiness pack (draft; not a certification), control narratives, evidence collection SOP, vendor register and pentest findings tracker
 - [`docs/policies/README.md`](docs/policies/README.md) — security, access, change, incident, data protection, vendor, continuity and acceptable-use policies (drafts pending management approval)
 - [`docs/legal/DPIA_TEMPLATE.md`](docs/legal/DPIA_TEMPLATE.md) — GDPR Art. 35 DPIA template (draft, pending counsel review) alongside the legal drafts
+- [`docs/marketing/README.md`](docs/marketing/README.md) — launch-page copy, launch post, competitor comparisons and status-page draft
+- [`docs/screenshots/README.md`](docs/screenshots/README.md) — current synthetic-data product screenshots and regeneration steps
 - [`docs/TRUST_CENTER.md`](docs/TRUST_CENTER.md) — published artefacts, explicit non-claims, data practices and contacts
 - [`docs/adr/README.md`](docs/adr/README.md) — accepted architecture decisions and ADR policy
 - [`AGENTS.md`](AGENTS.md) — universal instructions for any coding agent or provider

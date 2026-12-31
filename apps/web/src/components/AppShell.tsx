@@ -97,10 +97,10 @@ interface PlannedNavItem {
 }
 
 const PLANNED_NAV: PlannedNavItem[] = [
-  { label: "Traces", icon: GitBranch, milestone: "M2" },
-  { label: "Agents", icon: Bot, milestone: "M2" },
-  { label: "Integrations", icon: Plug, milestone: "M3" },
-  { label: "Settings", icon: Settings, milestone: "M4" },
+  { label: "Traces", icon: GitBranch, milestone: "P1" },
+  { label: "Agents", icon: Bot, milestone: "P1" },
+  { label: "Integrations", icon: Plug, milestone: "P1" },
+  { label: "Settings", icon: Settings, milestone: "P2" },
 ];
 
 function routeTitle(pathname: string): string {
