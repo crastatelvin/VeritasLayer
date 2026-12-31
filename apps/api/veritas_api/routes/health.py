@@ -10,6 +10,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 
 from .. import __version__
+from ..api_versioning import API_MAJOR, API_SPEC_VERSION, EVENT_SPEC_VERSION
 from ..errors import Forbidden, Unauthenticated
 from ..metrics import render_metrics
 from ..settings import Settings
@@ -78,7 +79,8 @@ async def version(request: Request) -> dict[str, str]:
         "name": "veritaslayer",
         "service": settings.service_name,
         "version": __version__,
-        "api_version": "v1",
+        "api_version": API_MAJOR,
+        "api_spec_version": API_SPEC_VERSION,
         "environment": settings.env,
-        "event_spec_version": "vl:event:v1",
+        "event_spec_version": EVENT_SPEC_VERSION,
     }

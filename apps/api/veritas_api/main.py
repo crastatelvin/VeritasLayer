@@ -11,6 +11,7 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import __version__
+from .api_versioning import API_SPEC_VERSION
 from .approvals.routes import router as approvals_router
 from .audit.routes import router as audit_router
 from .billing.routes import router as billing_router
@@ -87,7 +88,7 @@ def create_app(
 
     app = FastAPI(
         title="VeritasLayer API",
-        version=__version__,
+        version=API_SPEC_VERSION,
         description="Verifiable evidence layer for AI decisions.",
         openapi_url="/openapi.json",
         docs_url="/docs",

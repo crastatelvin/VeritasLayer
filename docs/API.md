@@ -7,8 +7,11 @@ source of truth for fields and status codes.
 
 ## Base URL and versioning
 
-`https://<host>` with the `/v1` prefix. The ledger event format is versioned
-separately (`vl:event:v1`, reported by `GET /v1/version`).
+`https://<host>` with the `/v1` prefix. The OpenAPI contract version is
+`1.0.0` in `info.version`; the product release remains `2.0.0`. The ledger event
+format is versioned separately (`vl:event:v1`, reported by `GET /v1/version`).
+Compatibility, deprecation headers and the freeze policy are in
+[`VERSIONING.md`](./VERSIONING.md); release steps are in [`RELEASING.md`](./RELEASING.md).
 
 ## Authentication
 

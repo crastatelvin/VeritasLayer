@@ -1,7 +1,7 @@
 {
   "name": "@veritaslayer/sdk",
-  "version": "2.0.0-alpha.0",
-  "description": "VeritasLayer TypeScript SDK (alpha)",
+  "version": "1.0.0",
+  "description": "VeritasLayer TypeScript SDK",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

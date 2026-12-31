@@ -1,4 +1,4 @@
-/** VeritasLayer TypeScript SDK (alpha). */
+/** VeritasLayer TypeScript SDK for the /v1 ingest API. */
 
 export { Veritas, SpanHandle, TraceHandle, VeritasApiError, type VeritasOptions } from "./client.ts";
 export {

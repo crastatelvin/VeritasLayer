@@ -1,5 +1,5 @@
 /**
- * VeritasLayer TypeScript SDK configuration (alpha).
+ * VeritasLayer TypeScript SDK configuration.
  *
  * Every field is optional: the API key and base URL also come from
  * `VERITAS_API_KEY` / `VERITAS_BASE_URL`. `fetch`, `sleep` and `now` are

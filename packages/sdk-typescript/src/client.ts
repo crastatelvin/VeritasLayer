@@ -1,5 +1,5 @@
 /**
- * VeritasLayer TypeScript SDK client (alpha).
+ * VeritasLayer TypeScript SDK client for the /v1 ingest API.
  *
  * ```ts
  * const client = new Veritas({ apiKey: process.env.VERITAS_API_KEY });
@@ -124,7 +124,7 @@ export class Veritas {
 
   constructor(config: VeritasConfig = {}, options: VeritasOptions = {}) {
     this.config = resolveConfig(config);
-    this.agent = options.agent ?? { name: "typescript-sdk", version: "2.0.0-alpha.0" };
+    this.agent = options.agent ?? { name: "typescript-sdk", version: "1.0.0" };
     this.environment = options.environment ?? "production";
     if (this.config.flushIntervalMs > 0) {
       this.#timer = setInterval(() => {

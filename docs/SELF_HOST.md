@@ -38,6 +38,30 @@ The chart runs the API, worker and console Deployments, a pre-install/pre-upgrad
 migrate Job and optional ingress. It expects an external Postgres and a Secret
 with `database-url`, `session-secret` and `api-key-pepper`.
 
+## Option C — source/bare-metal evaluation (no Docker)
+
+For a source checkout or release tarball with Python 3.14, `uv`, Node 26 and
+PostgreSQL 18 server binaries:
+
+```bash
+make bootstrap     # uv workspace + web dependencies
+make db            # local Postgres on 127.0.0.1:55432 (or use an existing server)
+make migrate
+make db-roles
+make seed          # optional synthetic demo data
+make dev-api       # API on :8000
+make dev-worker    # separate shell: checkpoints, exports, retention and webhooks
+(cd apps/web && npm run dev)
+```
+
+To use an existing PostgreSQL 18 server instead of `make db`, set
+`VERITAS_DATABASE_URL` before running migrations. For a production-style bare-metal
+install, build the console with `npm run build`, serve `apps/web/dist` with the
+shipped [nginx configuration](../deploy/nginx.conf), run the API and worker under
+a process supervisor, and terminate TLS at nginx or an external proxy. The
+release runbook includes an isolated clean-archive install and package test:
+[Releasing VeritasLayer](./RELEASING.md).
+
 ## Configuration
 
 All settings use the `VERITAS_` prefix (see

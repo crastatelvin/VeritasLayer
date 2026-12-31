@@ -89,6 +89,7 @@ async def test_version_endpoint() -> None:
     assert body["name"] == "veritaslayer"
     assert body["version"] == "2.0.0"
     assert body["api_version"] == "v1"
+    assert body["api_spec_version"] == "1.0.0"
     assert body["environment"] == "test"
     assert body["event_spec_version"] == "vl:event:v1"
 

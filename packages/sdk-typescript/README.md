@@ -1,7 +1,8 @@
-# VeritasLayer TypeScript SDK (alpha)
+# VeritasLayer TypeScript SDK
 
-**Alpha:** the API surface may change before GA. It targets the v2 ingest API and
-mirrors the Python SDK's core concepts.
+**Stable API line:** `@veritaslayer/sdk` `1.0.0` targets the frozen VeritasLayer
+HTTP API major `/v1` and mirrors the Python SDK's core concepts. The package is
+built and tested in this repository; npm publication is a release step.
 
 ## Install
 
@@ -59,7 +60,7 @@ npm run build   # tsc -> dist
 node examples/quickstart.ts   # against a local API (VERITAS_API_KEY required)
 ```
 
-## Limitations (alpha)
+## Scope and limitations
 
 - Only the traces/ingest path is covered; there is no OTLP exporter or
   auto-instrumentation yet.

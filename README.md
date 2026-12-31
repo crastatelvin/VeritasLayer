@@ -13,7 +13,7 @@
 
 </div>
 
-> **v2 rebuild status:** M0 foundations are complete and verified; the ledger, explainability and governance features are being built milestone by milestone. [`docs/TRACKER.md`](docs/TRACKER.md) is the single source of truth for what is done versus planned — nothing in this README claims unbuilt features.
+> **v2 release status:** the rebuild is feature-complete through the M5.6 internal compliance pack and is in the M5.7 API-freeze/release-preparation phase. External pentest/retest, SOC 2 sign-off, counsel review, hosted billing/design partners and GA SLO gates remain open. [`docs/TRACKER.md`](docs/TRACKER.md) is the single source of truth for what is done versus planned — nothing in this README claims uncompleted launch gates.
 >
 > **Legacy v1 note:** the original v1 prototype (SQLite triggers + Gemini/ChromaDB demo) was removed from `master` in M0.9 and remains only in git history. Its claims are superseded by the v2 design. This repository is a ground-up rebuild under Apache-2.0.
 
@@ -36,23 +36,23 @@ VeritasLayer is a verifiable evidence layer for AI decisions. It is designed aro
 | Milestone | State | Highlights |
 |---|---|---|
 | **M0 — Foundations** | ✅ done | uv workspace, local Postgres 18 + migration runner, API skeleton, test harness, web console skeleton, CI pipeline, verifier core, security docs, legacy v1 removed |
-| **M1 — Verifiable ledger** | next | ledger schema/roles, crypto + object store, auth API, redaction, ingest, workers/checkpoints, query API, offline CLI, exports, tamper/fault suites, audit-of-auditors, web ledger flow |
-| **M2 — Explainability + Python SDK** | planned | evidence packs, template explainer, LLM provider abstraction/adapters, verification/abstention pipeline, eval harness, Python SDK |
-| **M3 — Governance workflows** | planned | policies (CEL), approvals, incidents, compliance center, data lifecycle (retention/legal hold/DSAR), exports/audit packets, search, real-time/webhooks, usage |
-| **M4 — Enterprise hardening** | planned | RBAC matrix, MFA/SSO, OTLP ingest, TypeScript SDK, hardening, observability, load/fault harness, deployment/DR, security review |
-| **M5 — Beta to GA** | planned | design partners, billing, email, onboarding, performance pass, launch gate, `v2.0.0` |
+| **M1 — Verifiable ledger** | ✅ done | ledger schema/roles, crypto + object store, auth API, redaction, ingest, workers/checkpoints, query API, offline CLI, exports, tamper/fault suites, audit-of-auditors, web ledger flow |
+| **M2 — Explainability + Python SDK** | ✅ done | evidence packs, template explainer, LLM provider abstraction/adapters, verification/abstention pipeline, eval harness, Python SDK |
+| **M3 — Governance workflows** | ✅ done | policies (CEL), approvals, incidents, compliance center, data lifecycle (retention/legal hold/DSAR), exports/audit packets, search, real-time/webhooks, usage |
+| **M4 — Enterprise hardening** | ✅ done* | RBAC matrix, MFA/SSO, OTLP ingest, TypeScript SDK, hardening, observability, load/fault harness, deployment/DR, security docs; *external pentest booking remains open |
+| **M5 — Beta to GA** | 🚧 in progress | M5.3 email, M5.4 onboarding, M5.5 performance and M5.6 internal compliance pack done; M5.7 release freeze in progress; M5.1/M5.2 need external accounts and M5.6/M5.9 need pentest, sign-off, production and SLO gates |
 
-**What exists in the repository at M0**
+**What ships in the v2 release candidate**
 
-- `apps/api` — FastAPI skeleton: typed `VERITAS_*` settings with production validation, JSON logging + request IDs, RFC 9457 `problem+json`, security headers, CORS allowlist, `/healthz`, `/readyz` (DB + migrations probe), `/metrics`, `/v1/version`.
-- `packages/verifier` — offline verifier core: RFC 8785 JCS wrapper, `vl:event:v1` hash chain, RFC 6962/9162 Merkle tree with inclusion/consistency proofs, checkpoint hash/signature verification (Ed25519 / ECDSA P-256) with pinned trust anchors, bundle manifest/key schema and file digest verification. 79 tests including RFC vectors and Hypothesis mutation properties; 100% branch coverage on the verifier core.
-- `packages/sdk-python` — package skeleton (the capture SDK arrives in M2.7).
-- `packages/sdk-typescript` — `@veritaslayer/sdk` TypeScript SDK **alpha** (traces, spans, decisions, batching, retries, basic redaction; see its README).
-- `apps/web` — React 19 + Vite 8 + strict TypeScript + Tailwind v4 console skeleton ("The Ledger" token layer, light/dark themes): overview with honest not-connected states, login placeholder, 404, `/design/tokens` token sheet. No fabricated metrics, no telemetry.
-- `db/migrations/0001_identity.sql` — identity/tenancy schema (`orgs`, `users`, memberships, projects, environments, sessions, API keys) with RLS enabled and forced on all tenant tables.
-- `.github/workflows/ci.yml` — backend (Postgres 18 service, ruff, mypy strict, pytest coverage, pip-audit), web (`npm ci`, typecheck, build, npm audit), full-history gitleaks and docs link check; actions pinned by commit SHA.
+- `apps/api` is a FastAPI modular monolith covering identity/RBAC/MFA/SSO, ingest and OTLP, ledger/query/proofs, policy governance, approvals, incidents, compliance reports/attestations, data lifecycle/DSAR, exports, audit log, search, SSE live tail, webhooks, usage metering, transactional email and health/version/metrics.
+- A separate worker runs checkpoints, exports, retention/DSAR jobs, webhook delivery and scheduled governance work.
+- PostgreSQL 18 migrations provide the ledger, projections, governance, compliance and lifecycle schemas with forced RLS, append-only triggers and separate runtime/migration roles.
+- `packages/verifier` provides the `veritas-verify` CLI and offline library; `packages/sdk-python` and `packages/sdk-typescript` provide the two ingest SDKs.
+- `apps/web` is the React 19 + Vite 8 + strict TypeScript console with onboarding, decisions, policy studio, approvals, incidents, compliance, data lifecycle, exports, audit/search, live stream, tokens, usage and integrity views.
+- `deploy/` contains Dockerfiles, Compose, Helm and Terraform skeleton artifacts; `scripts/` contains local Postgres, backup/restore, restore drill, SBOM, security baseline, load/perf, access-review and compliance-evidence tooling.
+- `docs/` contains the design, plan, tracker, handoff, API/verifier/self-host/runbook guides, security/data-map/threat-model documents, legal drafts, SOC 2 readiness pack, policy drafts and release/versioning runbooks.
 
-Only these M0 foundations are implemented. Everything else in the design is tracked in [`docs/TRACKER.md`](docs/TRACKER.md) and is not claimed as shipped until its box is ticked with verification evidence.
+The release candidate is zero-key for local development, tests and demos: no LLM API key, Docker or broker is required for `make check`. It does **not** claim SOC 2 certification, a completed external pentest, legal approval, a hosted production service, 30-day SLO history or paying design partners; those open gates are tracked in [`docs/TRACKER.md`](docs/TRACKER.md), [`docs/HANDOFF.md`](docs/HANDOFF.md) and the [SOC 2 readiness checklist](docs/compliance/SOC2_READINESS_CHECKLIST.md).
 
 ---
 
@@ -99,7 +99,7 @@ apps/
 packages/
   verifier/                # veritas_verify: shared JCS/hash/Merkle/checkpoint/bundle library
   sdk-python/              # veritaslayer Python SDK
-  sdk-typescript/          # @veritaslayer/sdk TypeScript SDK (alpha; M4.5)
+  sdk-typescript/          # @veritaslayer/sdk TypeScript SDK 1.0.0 for the /v1 API
 db/
   migrations/              # PostgreSQL migrations (0001_identity.sql, ...)
   migrate.py               # idempotent migration runner
@@ -124,6 +124,9 @@ docs/
 - [`docs/TRACKER.md`](docs/TRACKER.md) — living checklist; a box is ticked only with passing acceptance evidence
 - [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) — engineering, API, security, testing, git and provider-switch rules; CI required checks in §7.1
 - [`docs/HANDOFF.md`](docs/HANDOFF.md) — current snapshot, session log and resume protocol for any human or coding agent
+- [`CHANGELOG.md`](CHANGELOG.md) — notable changes for the v2 release line
+- [`docs/VERSIONING.md`](docs/VERSIONING.md) — product/API/package version map, API freeze and deprecation policy
+- [`docs/RELEASING.md`](docs/RELEASING.md) — package/source/container release and clean-install verification runbook
 - [`docs/security/THREAT_MODEL.md`](docs/security/THREAT_MODEL.md) — trust boundaries, STRIDE + supply chain review, ledger abuse cases, OWASP LLM Top 10 mapping, residual risks
 - [`docs/security/DATA_MAP.md`](docs/security/DATA_MAP.md) — data inventory, flows, storage, encryption, retention, legal hold, DSAR, sub-processors and residency
 - [`docs/compliance/README.md`](docs/compliance/README.md) — SOC 2 Type I readiness pack (draft; not a certification), control narratives, evidence collection SOP, vendor register and pentest findings tracker

@@ -1787,7 +1787,7 @@ requires-dist = [
 
 [[package]]
 name = "veritas-verify"
-version = "2.0.0"
+version = "1.0.0"
 source = { editable = "packages/verifier" }
 dependencies = [
     { name = "cryptography" },
@@ -1804,7 +1804,7 @@ requires-dist = [
 
 [[package]]
 name = "veritaslayer-sdk"
-version = "2.0.0"
+version = "1.0.0"
 source = { editable = "packages/sdk-python" }
 dependencies = [
     { name = "httpx" },

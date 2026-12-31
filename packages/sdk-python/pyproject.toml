@@ -1,7 +1,8 @@
 [project]
 name = "veritaslayer-sdk"
-version = "2.0.0"
+version = "1.0.0"
 description = "VeritasLayer Python SDK"
+readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "httpx>=0.28",

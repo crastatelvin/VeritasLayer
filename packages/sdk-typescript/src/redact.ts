@@ -1,5 +1,5 @@
 /**
- * Basic client-side redaction (alpha). Runs before anything leaves the process;
+ * Basic client-side redaction. Runs before anything leaves the process;
  * the API redacts again server-side. Not reversible and not a substitute for
  * structured redaction policies.
  */
