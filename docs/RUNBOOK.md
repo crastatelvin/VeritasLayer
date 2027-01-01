@@ -16,9 +16,13 @@ Artifacts live in [`deploy/`](../deploy):
 | `deploy/helm/veritaslayer` | Kubernetes chart (API, worker, web, migrate hook, ingress) |
 | `deploy/terraform` | AWS skeleton: VPC, RDS Postgres 18, S3 Object Lock, KMS |
 
-The development environment has no Docker, Helm or Terraform binaries, so the
-container and chart artifacts were written but not built/rendered there; the
-backup/restore drill below was executed for real.
+The Compose path is proven end to end as of 2027-01-01: all four images build,
+and `docker compose up` brings up Postgres, the migrate job, the API, the worker
+and the console, after which `scripts/smoke.py` passes through the console origin
+on `:8080` (register, ingest, decision, explain, export, offline bundle
+verification) and the worker executes scheduled jobs. Helm and Terraform remain
+unrendered/unapplied here because those binaries are absent; the backup/restore
+drill below was also executed for real.
 
 ### Compose (single node)
 

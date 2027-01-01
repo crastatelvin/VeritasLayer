@@ -1,8 +1,8 @@
 """Deployment artifacts: structural checks for Docker, compose, Helm and Terraform.
 
-The development environment has no Docker, Helm or Terraform binaries, so these
-tests check the artifacts' structure and cross-references rather than building
-them. `scripts/restore_drill.py` provides the executable DR evidence.
+These tests check the artifacts' structure and cross-references. Image builds and
+Helm/Terraform applies are separate release-environment checks;
+`scripts/restore_drill.py` provides executable DR evidence.
 """
 
 from __future__ import annotations
@@ -23,17 +23,31 @@ def test_compose_is_well_formed_and_uses_no_latest_tags() -> None:
     assert services["worker"]["command"] == ["vl-worker"]
     text = (DEPLOY / "compose.yaml").read_text()
     assert ":latest" not in text
+    # postgres:18+ keeps data in a major-version subdirectory, so the volume
+    # must target the parent directory or the server refuses to start.
+    assert "pgdata:/var/lib/postgresql\n" in text
+    assert "pgdata:/var/lib/postgresql/data" not in text
     # Secrets are required from the environment, never hardcoded defaults.
     assert "${VERITAS_SESSION_SECRET:?" in text
     assert "${VERITAS_API_KEY_PEPPER:?" in text
     assert (DEPLOY / "Dockerfile.api").is_file()
     assert (DEPLOY / "Dockerfile.web").is_file()
+    dockerignore = (ROOT / ".dockerignore").read_text()
+    for excluded in (".git", ".venv", "node_modules", ".pgdata", ".data"):
+        assert excluded in dockerignore
 
 
 def test_dockerfiles_run_non_root_and_pin_node_python() -> None:
     api = (DEPLOY / "Dockerfile.api").read_text()
     assert re.search(r"^USER 10001:10001$", api, re.MULTILINE)
     assert '"uvicorn", "veritas_api.main:app"' in api
+    # Dependencies and workspace members install in separate layers; the
+    # dependency layer must not install members, and the runtime install must
+    # not be editable or the packages would be missing from the image.
+    assert "--no-install-workspace" in api
+    assert "uv sync --frozen --no-dev --all-packages --no-editable" in api
+    assert "COPY packages/verifier/README.md packages/verifier/README.md" in api
+    assert "COPY packages/sdk-python/README.md packages/sdk-python/README.md" in api
     assert ":latest" not in api
     web = (DEPLOY / "Dockerfile.web").read_text()
     assert "FROM nginx:" in web
@@ -41,6 +55,12 @@ def test_dockerfiles_run_non_root_and_pin_node_python() -> None:
     nginx = (DEPLOY / "nginx.conf").read_text()
     assert "proxy_buffering off" in nginx  # SSE live tail
     assert "try_files $uri $uri/ /index.html" in nginx
+    # Everything the dev Vite proxy forwards must also be proxied on the
+    # container web origin, or the SPA catch-all answers with HTML instead.
+    vite = (ROOT / "apps" / "web" / "vite.config.ts").read_text()
+    for path in ("/v1", "/healthz", "/readyz"):
+        assert f'"{path}"' in vite
+        assert path in nginx
 
 
 def test_helm_chart_is_consistent() -> None:

@@ -3,9 +3,11 @@
 #   cd deploy && cp .env.example .env   # set the secrets
 #   docker compose -f compose.yaml up --build
 #
-# Terminate TLS in front of the web service (or set VERITAS_COOKIE_SECURE=false
-# for localhost evaluation only). Keys default to the local file provider in the
-# data volume; use a KMS provider for anything beyond evaluation.
+# Terminate TLS in front of the web service. For plain-HTTP localhost
+# evaluation set VERITAS_ENV=development and VERITAS_COOKIE_SECURE=false; the
+# default production mode rejects insecure cookies. Keys default to the local
+# file provider in the data volume; use a KMS provider for anything beyond
+# evaluation.
 name: veritaslayer
 
 services:
@@ -17,7 +19,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
       POSTGRES_DB: veritas
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # postgres:18+ stores data in a major-version subdirectory under
+      # /var/lib/postgresql, so the mount must be the parent directory.
+      - pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U veritas -d veritas"]
       interval: 5s
@@ -51,7 +55,7 @@ services:
         condition: service_completed_successfully
     environment:
       <<: *database
-      VERITAS_ENV: production
+      VERITAS_ENV: ${VERITAS_ENV:-production}
       VERITAS_DB_ROLE: veritas_app
       VERITAS_COOKIE_SECURE: ${VERITAS_COOKIE_SECURE:-true}
       VERITAS_CORS_ORIGINS: ${VERITAS_CORS_ORIGINS:-http://localhost:8080}

@@ -21,7 +21,9 @@ docker compose -f compose.yaml up --build
 
 This starts Postgres, a one-shot migrate job (migrations + runtime roles), the
 API (`:8000`), the worker and the console (`:8080`). Put TLS in front of the
-console. For localhost evaluation over HTTP set `VERITAS_COOKIE_SECURE=false`.
+console. For localhost evaluation over plain HTTP set both `VERITAS_ENV=development`
+and `VERITAS_COOKIE_SECURE=false`; production mode rejects insecure cookies at
+startup by design.
 
 Data lives in two volumes: `pgdata` (database) and `appdata` (payload objects and
 local keys). Back both up.

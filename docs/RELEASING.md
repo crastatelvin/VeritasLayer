@@ -175,11 +175,18 @@ docker compose -f deploy/compose.yaml config
 helm template veritaslayer deploy/helm/veritaslayer >/tmp/opencode/helm-rendered.yaml
 ```
 
-Push images only after the final release tag and credentials are available. In
-the M5.7 workspace Docker, Helm and Terraform binaries were unavailable, so
-image builds and Helm/Terraform application remain release-environment checks;
-the shipped Dockerfiles, Compose file, Helm chart and Terraform skeleton are
-covered by `apps/api/tests/test_deploy_artifacts.py`.
+Push images only after the final release tag and credentials are available.
+
+Image builds and the Compose stack were verified on 2027-01-01 on Docker 29.10.2
+with the classic builder: `migrate`, `api`, `worker` and `web` built, `docker
+compose up` reached a healthy API and console, `scripts/smoke.py` passed against
+`http://127.0.0.1:8080`, and the worker drained scheduled jobs. Three packaging
+defects were found and fixed by that run (missing `.dockerignore`, workspace
+members installed before their sources were copied, and `postgres:18` rejecting
+the legacy volume path). Buildx is absent in that environment, so the classic
+builder is used; Helm rendering and Terraform plan/apply remain
+release-environment checks, and the artifacts are covered structurally by
+`apps/api/tests/test_deploy_artifacts.py`.
 
 ## 7. Tag and GitHub release
 

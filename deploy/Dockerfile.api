@@ -23,17 +23,22 @@ RUN apt-get update \
 COPY pyproject.toml uv.lock ./
 COPY apps/api/pyproject.toml apps/api/
 COPY packages/verifier/pyproject.toml packages/verifier/
+COPY packages/verifier/README.md packages/verifier/README.md
 COPY packages/sdk-python/pyproject.toml packages/sdk-python/
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --all-packages --no-install-project
+COPY packages/sdk-python/README.md packages/sdk-python/README.md
+# Third-party dependencies only. Workspace members must not be installed here:
+# their source is not in the build context yet, and an empty editable install
+# would make the later sync below believe they are already satisfied.
+RUN uv sync --frozen --no-dev --no-install-project --no-install-workspace
 
-# Application code and the final install.
+# Application code and the final install. --all-packages is required because the
+# root workspace package is not installable itself; --no-editable so the image
+# contains the packages instead of pointing back at the build sources.
 COPY apps/api apps/api
 COPY packages packages
 COPY db db
 COPY scripts scripts
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --all-packages
+RUN uv sync --frozen --no-dev --all-packages --no-editable
 
 # Non-root runtime user owning only the data directories it writes.
 RUN groupadd --gid 10001 veritas \

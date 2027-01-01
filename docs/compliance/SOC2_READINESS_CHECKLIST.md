@@ -24,7 +24,7 @@ the external parties complete their review.
 | Key custody | Per-tenant KEK wrapping DEKs, checkpoint signing keys; KMS/Vault in production, local provider only for dev/CE with explicit opt-in | Yes |
 | Web console (`apps/web`) | React/Vite SPA with axe/WCAG checks | Yes (supporting) |
 | Offline verifier (`packages/verifier`) and SDKs | `veritas-verify` / proof bundle verification; Python and TypeScript SDKs | Supporting evidence |
-| Deployment artifacts (`deploy/`) | Dockerfiles, compose, Helm chart, Terraform skeleton, nginx config | Review only; no production cloud account provisioned |
+| Deployment artifacts (`deploy/`) | Dockerfiles, compose, Helm chart, Terraform skeleton, nginx config | Builds and CE Compose stack exercised 2027-01-01 (images build, stack healthy, smoke passes, worker drains jobs); Helm/Terraform unapplied and no production cloud account provisioned |
 | Hosted infrastructure and workforce laptops/identity provider | Not provisioned in this repository; required for hosted-service audit | **Gap — to define with auditor** |
 
 **Scope caveat:** the in-product `soc2_subset` pack covers five controls
@@ -85,8 +85,8 @@ exists but requires management/counsel/auditor action.
 
 | ID | Requirement | Evidence / artefact | Status | Owner |
 |---|---|---|---|---|
-| CHG-01 | Version control, branching/review workflow and traceable commits | Git history; [Change Management Policy](../policies/CHANGE_MANAGEMENT_POLICY.md) (draft) | **Partial** — policy pending; branch-protection evidence not captured | Engineering |
-| CHG-02 | Required CI gates: lint, typecheck, tests/coverage, OpenAPI, web build/tests, dependency audit, gitleaks, docs | `.github/workflows/ci.yml`; checks run on `master`; `make check` | **Ready** (automated); branch protection enforcement to record | Engineering |
+| CHG-01 | Version control, branching/review workflow and traceable commits | Git history; [Change Management Policy](../policies/CHANGE_MANAGEMENT_POLICY.md) (draft); master branch protection enabled 2026-12-31 with the five CI checks required and force-push/deletion blocked | **Partial** — policy/PR-review workflow pending; solo direct-push flow retained | Engineering |
+| CHG-02 | Required CI gates: lint, typecheck, tests/coverage, OpenAPI, web build/tests, dependency audit, gitleaks, docs | `.github/workflows/ci.yml`; checks run on `master`; `make check`; branch protection requires all five GitHub check runs as of 2026-12-31 | **Ready** (automated and enforced) | Engineering |
 | CHG-03 | Migrations numbered, forward-only, tested from empty DB; grants separate | `db/migrations/`, `db/migrate.py`, `test_migrate.py`, `test_db_integration.py` | **Ready** | Engineering |
 | CHG-04 | Governance policy versioning and two-person activation with ledger evidence | `policy/service.py`, `0008_policies.sql`, `test_policy_api.py`, automated `policy_governance` check | **Ready** | Engineering |
 | CHG-05 | Rollback/restore and release procedure documented | [RUNBOOK](../RUNBOOK.md), [IMPLEMENTATION_PLAN](../IMPLEMENTATION_PLAN.md), deploy artifacts | **Ready** (docs); production deployment not executed | Engineering |
